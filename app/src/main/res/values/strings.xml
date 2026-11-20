@@ -56,6 +56,21 @@
     <string name="action_config_menu_settings">Settings</string>
     <string name="action_config_menu_sessions">Sessions</string>
     <string name="action_config_menu_reload">Reload extra keys</string>
+    <string name="action_config_menu_extra_keys">Edit extra keys</string>
+    <string name="title_extra_keys_settings">Extra keys</string>
+    <string name="msg_extra_keys_settings_hint">Tap a key to replace, move or delete it. Tap + to add a key. The MENU key is kept automatically. Saved layout overrides extra-keys in termux.properties; Reset returns to it.</string>
+    <string name="label_extra_keys_row">Row %1$d</string>
+    <string name="action_extra_keys_add_row">Add row</string>
+    <string name="action_extra_keys_delete_row">Delete row</string>
+    <string name="action_extra_keys_reset">Reset to default</string>
+    <string name="action_extra_keys_save">Save</string>
+    <string name="action_extra_keys_replace">Choose key</string>
+    <string name="action_extra_keys_move_left">Move left</string>
+    <string name="action_extra_keys_move_right">Move right</string>
+    <string name="action_extra_keys_delete">Delete</string>
+    <string name="action_extra_keys_custom">Custom text…</string>
+    <string name="msg_extra_keys_saved">Extra keys saved</string>
+    <string name="msg_extra_keys_reset">Custom extra keys removed</string>
 
     <string name="msg_enabling_terminal_toolbar">Enabling Terminal Toolbar</string>
     <string name="msg_disabling_terminal_toolbar">Disabling Terminal Toolbar</string>

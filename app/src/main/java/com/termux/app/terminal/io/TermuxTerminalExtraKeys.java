@@ -1,6 +1,7 @@
 package com.termux.app.terminal.io;
 
 import android.annotation.SuppressLint;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 
@@ -8,6 +9,8 @@ import androidx.annotation.NonNull;
 import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.termux.app.TermuxActivity;
+import com.termux.app.extrakeys.ExtraKeysLayout;
+import com.termux.app.extrakeys.ExtraKeysLayoutStore;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.TermuxTerminalViewClient;
 import com.termux.shared.logger.Logger;
@@ -20,9 +23,13 @@ import com.termux.view.TerminalView;
 
 import org.json.JSONException;
 
+import java.util.List;
+
 public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
 
     private ExtraKeysInfo mExtraKeysInfo;
+    /** Encoded in-app layout that was last applied (null = termux.properties value used). */
+    private String mAppliedCustomLayout;
 
     final TermuxActivity mActivity;
     final TermuxTerminalViewClient mTermuxTerminalViewClient;
@@ -54,6 +61,10 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
             // Check {@link #getExtraKeysInternalPropertyValueFromValue(String)} and
             // {@link #getExtraKeysStyleInternalPropertyValueFromValue(String)}
             String extrakeys = (String) mActivity.getProperties().getInternalPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS, true);
+            mAppliedCustomLayout = ExtraKeysLayoutStore.getEncoded(mActivity);
+            List<List<String>> customRows = ExtraKeysLayout.decode(mAppliedCustomLayout);
+            if (customRows != null)
+                extrakeys = ExtraKeysLayout.toExtraKeysJson(ExtraKeysLayout.ensureMenuKey(customRows));
             String extraKeysStyle = (String) mActivity.getProperties().getInternalPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS_STYLE, true);
 
             ExtraKeysConstants.ExtraKeyDisplayMap extraKeyDisplayMap = ExtraKeysInfo.getCharDisplayMapForStyle(extraKeysStyle);
@@ -75,6 +86,11 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
                 mExtraKeysInfo = null;
             }
         }
+    }
+
+    /** Whether the saved in-app layout differs from the one currently applied. */
+    public boolean isCustomLayoutChanged() {
+        return !TextUtils.equals(mAppliedCustomLayout, ExtraKeysLayoutStore.getEncoded(mActivity));
     }
 
     public ExtraKeysInfo getExtraKeysInfo() {

@@ -11,6 +11,7 @@ import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
+import com.termux.app.activities.ExtraKeysSettingsActivity;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.shared.activity.ActivityUtils;
 
@@ -21,6 +22,7 @@ public final class TermuxConfigMenu {
     private static final int ID_KEYBOARD = 2;
     private static final int ID_DRAWER = 3;
     private static final int ID_RELOAD = 4;
+    private static final int ID_EXTRA_KEYS = 5;
 
     private TermuxConfigMenu() {}
 
@@ -30,6 +32,7 @@ public final class TermuxConfigMenu {
         PopupMenu popup = new PopupMenu(activity, anchor);
         Menu menu = popup.getMenu();
         menu.add(Menu.NONE, ID_SETTINGS, 10, R.string.action_config_menu_settings);
+        menu.add(Menu.NONE, ID_EXTRA_KEYS, 15, R.string.action_config_menu_extra_keys);
         menu.add(Menu.NONE, ID_KEYBOARD, 20, R.string.action_toggle_soft_keyboard);
         menu.add(Menu.NONE, ID_DRAWER, 30, R.string.action_config_menu_sessions);
         menu.add(Menu.NONE, ID_RELOAD, 40, R.string.action_config_menu_reload);
@@ -37,6 +40,9 @@ public final class TermuxConfigMenu {
             switch (item.getItemId()) {
                 case ID_SETTINGS:
                     ActivityUtils.startActivity(activity, new Intent(activity, SettingsActivity.class));
+                    return true;
+                case ID_EXTRA_KEYS:
+                    ActivityUtils.startActivity(activity, new Intent(activity, ExtraKeysSettingsActivity.class));
                     return true;
                 case ID_KEYBOARD:
                     if (activity.getTermuxTerminalViewClient() != null)

@@ -315,6 +315,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTermuxTerminalViewClient != null)
             mTermuxTerminalViewClient.onResume();
 
+        // Apply extra keys edited in ExtraKeysSettingsActivity
+        if (mTermuxTerminalExtraKeys != null && mTermuxTerminalExtraKeys.isCustomLayoutChanged())
+            reloadExtraKeys();
+
         // Check if a crash happened on last run of the app or if a plugin crashed and show a
         // notification with the crash details if it did
         TermuxCrashUtils.notifyAppCrashFromCrashLogFile(this, LOG_TAG);
