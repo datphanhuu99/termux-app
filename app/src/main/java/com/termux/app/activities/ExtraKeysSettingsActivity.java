@@ -26,6 +26,9 @@ import java.util.List;
 /** Simple editor for the extra keys rows. Changes are saved to SharedPreferences. */
 public class ExtraKeysSettingsActivity extends AppCompatActivity {
 
+    private static final String STATE_ROW_COUNT = "extra_keys_row_count";
+    private static final String STATE_ROW = "extra_keys_row_";
+
     private List<List<String>> mRows;
     private LinearLayout mRowsContainer;
 
@@ -34,6 +37,13 @@ public class ExtraKeysSettingsActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         List<List<String>> saved = ExtraKeysLayoutStore.load(this);
         mRows = ExtraKeysLayout.copyOf(saved != null ? saved : ExtraKeysLayout.DEFAULT_ROWS);
+        if (savedInstanceState != null && savedInstanceState.containsKey(STATE_ROW_COUNT)) {
+            mRows = new ArrayList<>();
+            for (int i = 0; i < savedInstanceState.getInt(STATE_ROW_COUNT); i++) {
+                ArrayList<String> row = savedInstanceState.getStringArrayList(STATE_ROW + i);
+                if (row != null) mRows.add(row);
+            }
+        }
 
         int pad = dp(12);
         LinearLayout root = new LinearLayout(this);
@@ -66,9 +76,8 @@ public class ExtraKeysSettingsActivity extends AppCompatActivity {
         }));
         actions.addView(button(R.string.action_extra_keys_reset, v -> {
             ExtraKeysLayoutStore.reset(this);
-            mRows = ExtraKeysLayout.copyOf(ExtraKeysLayout.DEFAULT_ROWS);
-            render();
             Toast.makeText(this, R.string.msg_extra_keys_reset, Toast.LENGTH_SHORT).show();
+            finish();
         }));
         actions.addView(button(R.string.action_extra_keys_save, v -> {
             ExtraKeysLayoutStore.save(this, mRows);
@@ -81,6 +90,14 @@ public class ExtraKeysSettingsActivity extends AppCompatActivity {
         scroll.addView(root);
         setContentView(scroll);
         render();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        outState.putInt(STATE_ROW_COUNT, mRows.size());
+        for (int i = 0; i < mRows.size(); i++)
+            outState.putStringArrayList(STATE_ROW + i, new ArrayList<>(mRows.get(i)));
+        super.onSaveInstanceState(outState);
     }
 
     private void render() {
@@ -106,6 +123,7 @@ public class ExtraKeysSettingsActivity extends AppCompatActivity {
             }
             Button add = new Button(this);
             add.setText("+");
+            add.setContentDescription(getString(R.string.action_extra_keys_add_key, r + 1));
             add.setOnClickListener(v -> pickKey(key -> { mRows.get(rowIndex).add(key); render(); }));
             row.addView(add);
             if (mRows.size() > 1) {

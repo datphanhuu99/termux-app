@@ -57,6 +57,8 @@
     <string name="action_config_menu_sessions">Sessions</string>
     <string name="action_config_menu_reload">Reload extra keys</string>
     <string name="action_config_menu_extra_keys">Edit extra keys</string>
+    <string name="summary_extra_keys_settings">Choose, add, remove and reorder terminal extra keys</string>
+    <string name="action_extra_keys_add_key">Add key to row %1$d</string>
     <string name="title_extra_keys_settings">Extra keys</string>
     <string name="msg_extra_keys_settings_hint">Tap a key to replace, move or delete it. Tap + to add a key. The MENU key is kept automatically. Saved layout overrides extra-keys in termux.properties; Reset returns to it.</string>
     <string name="label_extra_keys_row">Row %1$d</string>

@@ -4,6 +4,12 @@
         app:key="keyboard"
         app:title="@string/termux_keyboard_header">
 
+        <Preference
+            app:key="extra_keys_layout"
+            app:persistent="false"
+            app:title="@string/title_extra_keys_settings"
+            app:summary="@string/summary_extra_keys_settings" />
+
         <SwitchPreferenceCompat
             app:key="ime_text_editing_enabled"
             app:title="@string/termux_ime_text_editing_title"
