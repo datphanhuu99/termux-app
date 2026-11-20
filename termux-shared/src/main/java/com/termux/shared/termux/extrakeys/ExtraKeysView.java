@@ -410,6 +410,9 @@ public final class ExtraKeysView extends GridLayout {
                 }
 
                 button.setText(buttonInfo.getDisplay());
+                if (!buttonInfo.isMacro() && "MENU".equals(buttonInfo.getKey())) {
+                    button.setContentDescription(getContext().getString(R.string.extra_keys_config_menu));
+                }
                 button.setTextColor(mButtonTextColor);
                 button.setAllCaps(mButtonTextAllCaps);
                 button.setPadding(0, 0, 0, 0);
