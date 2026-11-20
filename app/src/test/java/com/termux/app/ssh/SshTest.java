@@ -75,4 +75,85 @@ public class SshTest {
         assertTrue(s.contains("~/'.ssh/id_ed25519.pub'"));
         assertTrue(s.contains("authorized_keys"));
     }
+    @Test
+    public void connectionUsesKeysEvenIfUserConfigEnablesPasswords() {
+        String script = SshCommandBuilder.connectScript(host());
+        assertTrue(script.contains("PreferredAuthentications=publickey"));
+        assertTrue(script.contains("PasswordAuthentication=no"));
+        assertTrue(script.contains("KbdInteractiveAuthentication=no"));
+    }
+
+    @Test
+    public void failedAmuxCanFallBackToTmux() {
+        String remote = SshCommandBuilder.remoteAttachCommand("main");
+        assertFalse(remote.contains("exec amux"));
+        assertFalse(remote.contains("elif command -v tmux"));
+    }
+
+    @Test
+    public void reconnectCanBeCancelledAndDelayIsBounded() {
+        String script = SshCommandBuilder.connectScript(host());
+        assertTrue(script.contains("trap 'exit 130' INT"));
+        assertTrue(script.contains("[ \"$delay\" -gt 30 ] && delay=30"));
+    }
+
+    private String runBash(String script) throws Exception {
+        Process process = new ProcessBuilder("bash", "-c", script).redirectErrorStream(true).start();
+        process.getOutputStream().close();
+        java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
+        byte[] buffer = new byte[4096];
+        int count;
+        while ((count = process.getInputStream().read(buffer)) != -1) output.write(buffer, 0, count);
+        process.waitFor();
+        return output.toString("UTF-8");
+    }
+
+    @Test
+    public void networkErrorsRetryButSuccessfulDetachStops() throws Exception {
+        String output = runBash("attempt=0; ssh() { attempt=$((attempt+1)); echo attempt:$attempt; "
+            + "[ $attempt -ge 3 ] && return 0; return 255; }; sleep() { echo delay:$1; }; "
+            + SshCommandBuilder.connectScript(host()));
+        assertTrue(output, output.contains("attempt:3"));
+        assertTrue(output, output.contains("delay:2"));
+        assertTrue(output, output.contains("delay:4"));
+        assertFalse(output, output.contains("attempt:4"));
+    }
+
+    @Test
+    public void authenticationFailuresHaveBoundedRetries() throws Exception {
+        String output = runBash("ssh() { return 255; }; sleep() { echo delay:$1; }; "
+            + SshCommandBuilder.connectScript(host()));
+        assertTrue(output, output.contains("too many failed attempts"));
+        assertTrue(output, output.contains("delay:30"));
+        assertFalse(output, output.contains("delay:32"));
+    }
+
+    @Test
+    public void remoteFallsBackAfterAmuxFailureButNotSuccessfulDetach() throws Exception {
+        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory(
+            new java.io.File(".").toPath(), ".ssh-test-").toAbsolutePath();
+        java.nio.file.Path amux = dir.resolve("amux");
+        java.nio.file.Path tmux = dir.resolve("tmux");
+        try {
+            java.nio.file.Files.write(tmux, "#!/bin/sh\necho tmux-attached\n".getBytes("UTF-8"));
+            tmux.toFile().setExecutable(true);
+            java.nio.file.Files.write(amux, "#!/bin/sh\nexit 1\n".getBytes("UTF-8"));
+            amux.toFile().setExecutable(true);
+            String setup = "export SHELL=/bin/bash; export PATH="
+                + SshCommandBuilder.shellQuote(dir.toString()) + ":$PATH; ";
+            // Isolate the attach logic from the test machine's login profile and PATH changes.
+            String command = SshCommandBuilder.remoteAttachCommand("main").replace(" -lc ", " -c ");
+            String failed = runBash(setup + command);
+            assertTrue(failed, failed.contains("tmux-attached"));
+            java.nio.file.Files.write(amux, "#!/bin/sh\necho amux-detached\n".getBytes("UTF-8"));
+            String detached = runBash(setup + command);
+            assertTrue(detached, detached.contains("amux-detached"));
+            assertFalse(detached, detached.contains("tmux-attached"));
+        } finally {
+            java.nio.file.Files.deleteIfExists(amux);
+            java.nio.file.Files.deleteIfExists(tmux);
+            java.nio.file.Files.deleteIfExists(dir);
+        }
+    }
+
 }

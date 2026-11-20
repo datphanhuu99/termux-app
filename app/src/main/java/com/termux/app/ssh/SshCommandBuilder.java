@@ -14,8 +14,8 @@ public final class SshCommandBuilder {
 
     /** Remote command: attach/create session with amux, fall back to tmux, then a login shell. */
     public static String remoteAttachCommand(String sessionName) {
-        String inner = "if command -v amux >/dev/null 2>&1; then exec amux new -A -s " + sessionName + "; "
-            + "elif command -v tmux >/dev/null 2>&1; then exec tmux new -A -s " + sessionName + "; "
+        String inner = "if command -v amux >/dev/null 2>&1; then amux new -A -s " + sessionName + " && exit 0; fi; "
+            + "if command -v tmux >/dev/null 2>&1; then exec tmux new -A -s " + sessionName + "; "
             + "else echo 'amux/tmux not found, opening plain shell'; exec \"${SHELL:-sh}\" -l; fi";
         // Run via a login shell so PATH from the user's profile (e.g. ~/.local/bin) is available.
         return "exec \"${SHELL:-sh}\" -lc " + shellQuote(inner);
@@ -24,6 +24,7 @@ public final class SshCommandBuilder {
     static String sshOptions(SshHost h) {
         StringBuilder sb = new StringBuilder();
         sb.append("-o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o ConnectTimeout=10");
+        sb.append(" -o PreferredAuthentications=publickey -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no");
         sb.append(" -p ").append(h.port);
         if (!h.identityFile.isEmpty()) sb.append(" -i ").append(identityArg(h.identityFile));
         return sb.toString();
@@ -47,6 +48,8 @@ public final class SshCommandBuilder {
         String target = shellQuote(h.user + "@" + h.host);
         return ENSURE_SSH
             + "remote=" + shellQuote(remoteAttachCommand(h.sessionName)) + "\n"
+            + "trap 'exit 130' INT\n"
+            + "trap 'exit 143' TERM\n"
             + "fails=0; delay=2\n"
             + "while true; do\n"
             + "  start=$(date +%s)\n"
@@ -57,6 +60,7 @@ public final class SshCommandBuilder {
             + "  if [ \"$fails\" -ge 20 ]; then echo '[ssh] too many failed attempts, giving up'; break; fi\n"
             + "  echo \"[ssh] connection lost, reconnecting in ${delay}s (Ctrl+C to stop)...\"\n"
             + "  sleep \"$delay\"; [ \"$delay\" -lt 30 ] && delay=$((delay*2))\n"
+            + "  [ \"$delay\" -gt 30 ] && delay=30\n"
             + "done\n"
             + "echo \"[ssh] finished (exit $rc). Press Enter to close.\"; read -r _\n";
     }

@@ -14,6 +14,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
+import android.widget.ScrollView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -119,9 +120,11 @@ public class SshHostsActivity extends AppCompatActivity {
         EditText key = field(form, R.string.label_ssh_identity, old == null ? "" : old.identityFile, InputType.TYPE_CLASS_TEXT);
         EditText session = field(form, R.string.label_ssh_session, old == null ? SshHost.DEFAULT_SESSION : old.sessionName, InputType.TYPE_CLASS_TEXT);
 
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(form);
         AlertDialog dialog = new AlertDialog.Builder(this)
             .setTitle(old == null ? R.string.action_ssh_add_host : R.string.action_ssh_edit)
-            .setView(form)
+            .setView(scroll)
             .setPositiveButton(android.R.string.ok, null)
             .setNegativeButton(android.R.string.cancel, null)
             .create();
@@ -167,6 +170,8 @@ public class SshHostsActivity extends AppCompatActivity {
         e.setSingleLine(true);
         e.setInputType(inputType | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         e.setText(value);
+        e.setId(android.view.View.generateViewId());
+        l.setLabelFor(e.getId());
         parent.addView(e);
         return e;
     }
