@@ -1,0 +1,23 @@
+services:
+  builder:
+    build: .
+    platform: linux/amd64
+    environment:
+      HOST_UID: ${HOST_UID:-1000}
+      HOST_GID: ${HOST_GID:-1000}
+      TERMUX_PACKAGE_VARIANT: ${TERMUX_PACKAGE_VARIANT:-apt-android-7}
+      TERMUX_SPLIT_APKS_FOR_DEBUG_BUILDS: "0"
+      TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS: "0"
+      RELEASE_KEYSTORE: ${RELEASE_KEYSTORE:-}
+      RELEASE_KEY_ALIAS: ${RELEASE_KEY_ALIAS:-}
+      RELEASE_STORE_PASSWORD: ${RELEASE_STORE_PASSWORD:-}
+      RELEASE_KEY_PASSWORD: ${RELEASE_KEY_PASSWORD:-}
+    volumes:
+      - .:/source:ro
+      - ./output:/output
+      - gradle-cache:/cache/gradle
+      - build-cache:/build
+
+volumes:
+  gradle-cache:
+  build-cache:

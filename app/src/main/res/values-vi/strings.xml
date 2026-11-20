@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="termux_ime_text_editing_title">Nhập tiếng Việt / Gboard (thử nghiệm)</string>
+    <string name="termux_ime_text_editing_off">Dùng cách nhập terminal thông thường. Bật để thử gõ tiếng Việt bằng Gboard.</string>
+    <string name="termux_ime_text_editing_on">Cho phép Gboard sửa chữ và thêm dấu. Nếu nhập sai trong Vim hoặc ứng dụng terminal khác, hãy tắt tùy chọn này.</string>
+</resources>
