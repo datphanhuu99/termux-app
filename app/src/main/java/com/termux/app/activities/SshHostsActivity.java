@@ -1,0 +1,184 @@
+package com.termux.app.activities;
+
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.os.Bundle;
+import android.text.InputType;
+import android.text.TextUtils;
+import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.termux.R;
+import com.termux.app.ssh.SshCommandBuilder;
+import com.termux.app.ssh.SshHost;
+import com.termux.app.ssh.SshHostStore;
+import com.termux.app.ssh.SshLauncher;
+import com.termux.shared.termux.TermuxConstants;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Saved SSH hosts: one tap connects and attaches amux/tmux session with auto-reconnect. */
+public class SshHostsActivity extends AppCompatActivity {
+
+    private List<SshHost> mHosts = new ArrayList<>();
+    private ArrayAdapter<String> mAdapter;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        int pad = dp(12);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(pad, pad, pad, pad);
+
+        TextView title = new TextView(this);
+        title.setText(R.string.title_ssh_hosts);
+        title.setTextSize(20);
+        root.addView(title);
+        TextView hint = new TextView(this);
+        hint.setText(R.string.msg_ssh_hosts_hint);
+        hint.setPadding(0, dp(4), 0, dp(8));
+        root.addView(hint);
+
+        root.addView(button(R.string.action_ssh_add_host, () -> editHost(-1)));
+        root.addView(button(R.string.action_ssh_generate_key, () ->
+            SshLauncher.runInNewSession(this, "ssh-keygen", SshCommandBuilder.generateKeyScript())));
+        root.addView(button(R.string.action_ssh_copy_public_key, this::copyPublicKey));
+
+        ListView list = new ListView(this);
+        mAdapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, new ArrayList<>());
+        list.setAdapter(mAdapter);
+        list.setOnItemClickListener((p, v, pos, id) -> connect(mHosts.get(pos)));
+        list.setOnItemLongClickListener((p, v, pos, id) -> { showHostActions(pos); return true; });
+        root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        setContentView(root);
+        reload();
+    }
+
+    private void reload() {
+        mHosts = SshHostStore.load(this);
+        List<String> labels = new ArrayList<>();
+        for (SshHost h : mHosts)
+            labels.add(h.displayName() + "\n" + h.user + "@" + h.host + ":" + h.port + "  [" + h.sessionName + "]");
+        mAdapter.clear();
+        mAdapter.addAll(labels);
+        mAdapter.notifyDataSetChanged();
+    }
+
+    private void connect(SshHost h) {
+        SshLauncher.runInNewSession(this, "ssh:" + h.displayName(), SshCommandBuilder.connectScript(h));
+        finish();
+    }
+
+    private void showHostActions(int pos) {
+        SshHost h = mHosts.get(pos);
+        String[] items = {getString(R.string.action_ssh_connect), getString(R.string.action_ssh_edit),
+            getString(R.string.action_ssh_install_key), getString(R.string.action_ssh_delete)};
+        new AlertDialog.Builder(this).setTitle(h.displayName()).setItems(items, (d, which) -> {
+            switch (which) {
+                case 0: connect(h); break;
+                case 1: editHost(pos); break;
+                case 2:
+                    SshLauncher.runInNewSession(this, "ssh-copy-key:" + h.displayName(), SshCommandBuilder.installKeyScript(h));
+                    finish();
+                    break;
+                case 3:
+                    mHosts.remove(pos);
+                    SshHostStore.save(this, mHosts);
+                    reload();
+                    break;
+            }
+        }).show();
+    }
+
+    private void editHost(int pos) {
+        SshHost old = pos >= 0 ? mHosts.get(pos) : null;
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(16), dp(8), dp(16), 0);
+        EditText name = field(form, R.string.label_ssh_name, old == null ? "" : old.name, InputType.TYPE_CLASS_TEXT);
+        EditText user = field(form, R.string.label_ssh_user, old == null ? "" : old.user, InputType.TYPE_CLASS_TEXT);
+        EditText host = field(form, R.string.label_ssh_host, old == null ? "" : old.host, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        EditText port = field(form, R.string.label_ssh_port, String.valueOf(old == null ? SshHost.DEFAULT_PORT : old.port), InputType.TYPE_CLASS_NUMBER);
+        EditText key = field(form, R.string.label_ssh_identity, old == null ? "" : old.identityFile, InputType.TYPE_CLASS_TEXT);
+        EditText session = field(form, R.string.label_ssh_session, old == null ? SshHost.DEFAULT_SESSION : old.sessionName, InputType.TYPE_CLASS_TEXT);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+            .setTitle(old == null ? R.string.action_ssh_add_host : R.string.action_ssh_edit)
+            .setView(form)
+            .setPositiveButton(android.R.string.ok, null)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create();
+        dialog.setOnShowListener(di -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            int p;
+            try { p = Integer.parseInt(port.getText().toString().trim()); } catch (NumberFormatException e) { p = -1; }
+            SshHost h = new SshHost(name.getText().toString(), user.getText().toString(), host.getText().toString(),
+                p, key.getText().toString(), session.getText().toString());
+            List<String> errors = h.validate();
+            if (!errors.isEmpty()) {
+                Toast.makeText(this, TextUtils.join(", ", errors), Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (pos >= 0) mHosts.set(pos, h); else mHosts.add(h);
+            SshHostStore.save(this, mHosts);
+            reload();
+            dialog.dismiss();
+        }));
+        dialog.show();
+    }
+
+    private void copyPublicKey() {
+        File pub = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".ssh/id_ed25519.pub");
+        try (FileInputStream in = new FileInputStream(pub)) {
+            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            byte[] b = new byte[4096];
+            int n;
+            while ((n = in.read(b)) > 0) buf.write(b, 0, n);
+            String text = new String(buf.toByteArray(), StandardCharsets.UTF_8).trim();
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(ClipData.newPlainText("ssh public key", text));
+            Toast.makeText(this, R.string.msg_ssh_public_key_copied, Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(this, R.string.msg_ssh_public_key_missing, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private EditText field(LinearLayout parent, int label, String value, int inputType) {
+        TextView l = new TextView(this);
+        l.setText(label);
+        parent.addView(l);
+        EditText e = new EditText(this);
+        e.setSingleLine(true);
+        e.setInputType(inputType | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        e.setText(value);
+        parent.addView(e);
+        return e;
+    }
+
+    private Button button(int text, Runnable r) {
+        Button b = new Button(this);
+        b.setText(text);
+        b.setOnClickListener(v -> r.run());
+        return b;
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+}

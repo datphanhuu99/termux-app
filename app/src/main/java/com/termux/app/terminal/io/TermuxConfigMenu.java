@@ -13,6 +13,7 @@ import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.activities.ExtraKeysSettingsActivity;
 import com.termux.app.activities.SettingsActivity;
+import com.termux.app.activities.SshHostsActivity;
 import com.termux.shared.activity.ActivityUtils;
 
 /** Popup config menu opened by the "MENU" extra key. */
@@ -23,6 +24,7 @@ public final class TermuxConfigMenu {
     private static final int ID_DRAWER = 3;
     private static final int ID_RELOAD = 4;
     private static final int ID_EXTRA_KEYS = 5;
+    private static final int ID_SSH_HOSTS = 6;
 
     private TermuxConfigMenu() {}
 
@@ -31,6 +33,7 @@ public final class TermuxConfigMenu {
         if (activity == null || anchor == null) return;
         PopupMenu popup = new PopupMenu(activity, anchor);
         Menu menu = popup.getMenu();
+        menu.add(Menu.NONE, ID_SSH_HOSTS, 5, R.string.action_config_menu_ssh_hosts);
         menu.add(Menu.NONE, ID_SETTINGS, 10, R.string.action_config_menu_settings);
         menu.add(Menu.NONE, ID_EXTRA_KEYS, 15, R.string.action_config_menu_extra_keys);
         menu.add(Menu.NONE, ID_KEYBOARD, 20, R.string.action_toggle_soft_keyboard);
@@ -40,6 +43,9 @@ public final class TermuxConfigMenu {
             switch (item.getItemId()) {
                 case ID_SETTINGS:
                     ActivityUtils.startActivity(activity, new Intent(activity, SettingsActivity.class));
+                    return true;
+                case ID_SSH_HOSTS:
+                    ActivityUtils.startActivity(activity, new Intent(activity, SshHostsActivity.class));
                     return true;
                 case ID_EXTRA_KEYS:
                     ActivityUtils.startActivity(activity, new Intent(activity, ExtraKeysSettingsActivity.class));

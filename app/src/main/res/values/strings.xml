@@ -71,6 +71,24 @@
     <string name="action_extra_keys_custom">Custom text…</string>
     <string name="msg_extra_keys_saved">Extra keys saved</string>
     <string name="msg_extra_keys_reset">Custom extra keys removed</string>
+    <string name="action_config_menu_ssh_hosts">SSH hosts</string>
+    <string name="title_ssh_hosts">SSH hosts</string>
+    <string name="msg_ssh_hosts_hint">Tap a host to connect and attach amux (fallback tmux). Reconnects automatically if the network drops. Long-press for edit / install key / delete. Only SSH keys are used; passwords are never stored.</string>
+    <string name="action_ssh_add_host">Add host</string>
+    <string name="action_ssh_generate_key">Generate SSH key (ed25519)</string>
+    <string name="action_ssh_copy_public_key">Copy public key</string>
+    <string name="action_ssh_connect">Connect</string>
+    <string name="action_ssh_edit">Edit host</string>
+    <string name="action_ssh_install_key">Install public key on host</string>
+    <string name="action_ssh_delete">Delete</string>
+    <string name="label_ssh_name">Name (optional)</string>
+    <string name="label_ssh_user">User</string>
+    <string name="label_ssh_host">Host / IP</string>
+    <string name="label_ssh_port">Port</string>
+    <string name="label_ssh_identity">Private key path (optional, e.g. ~/.ssh/id_ed25519)</string>
+    <string name="label_ssh_session">Remote session name</string>
+    <string name="msg_ssh_public_key_copied">Public key copied</string>
+    <string name="msg_ssh_public_key_missing">~/.ssh/id_ed25519.pub not found. Generate a key first.</string>
 
     <string name="msg_enabling_terminal_toolbar">Enabling Terminal Toolbar</string>
     <string name="msg_disabling_terminal_toolbar">Disabling Terminal Toolbar</string>
