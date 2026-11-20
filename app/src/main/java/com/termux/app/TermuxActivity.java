@@ -965,9 +965,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
+    /** Reload extra keys and styling, e.g. after the extra keys layout was changed in-app. */
+    public void reloadExtraKeys() {
+        reloadActivityStyling(false);
+    }
+
     private void reloadActivityStyling(boolean recreateActivity) {
         if (mProperties != null) {
             reloadProperties();
+
+            if (mTermuxTerminalExtraKeys != null)
+                mTermuxTerminalExtraKeys.setExtraKeys();
 
             if (mExtraKeysView != null) {
                 mExtraKeysView.setButtonTextAllCaps(mProperties.shouldExtraKeysTextBeAllCaps());
