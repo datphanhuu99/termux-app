@@ -12,6 +12,8 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 
 import static com.termux.app.ssh.SshCommandBuilder.shellQuote;
 
@@ -62,9 +64,13 @@ public final class RemoteMuxClient {
         builder.environment().clear();
         builder.environment().putAll(new TermuxShellEnvironment().getEnvironment(context, false));
         builder.directory(new File(TermuxConstants.TERMUX_HOME_DIR_PATH));
-        Process process = builder.start();
-        try {
-            process.getOutputStream().close();
+        return readProcess(builder.start());
+    }
+
+    static String readProcess(Process process) throws IOException, InterruptedException {
+        // A pipe read can block through an interrupt. Keep the request worker
+        // interruptible so cancellation can destroy SSH and release the queue.
+        FutureTask<String> stdout = new FutureTask<>(() -> {
             try (InputStream input = process.getInputStream()) {
                 ByteArrayOutputStream output = new ByteArrayOutputStream();
                 byte[] buffer = new byte[4096];
@@ -73,9 +79,19 @@ public final class RemoteMuxClient {
                     if (output.size() + count > 256 * 1024) throw new IOException("SSH output too large");
                     output.write(buffer, 0, count);
                 }
-                if (process.waitFor() != 0) throw new IOException("SSH command failed");
                 return output.toString("UTF-8");
             }
+        });
+        try {
+            process.getOutputStream().close();
+            Thread reader = new Thread(stdout, "TermuxRemoteMuxOutput");
+            reader.setDaemon(true);
+            reader.start();
+            String output = stdout.get();
+            if (process.waitFor() != 0) throw new IOException("SSH command failed");
+            return output;
+        } catch (ExecutionException e) {
+            throw new IOException("Could not read SSH output", e.getCause());
         } finally {
             process.destroy();
         }
