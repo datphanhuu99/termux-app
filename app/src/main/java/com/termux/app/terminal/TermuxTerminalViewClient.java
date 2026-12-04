@@ -73,6 +73,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     private boolean mShowSoftKeyboardWithDelayOnce;
 
     private boolean mTerminalCursorBlinkerStateAlreadySet;
+    private boolean mHighlightTerminalChat = true;
 
     private List<KeyboardShortcut> mSessionShortcuts;
 
@@ -115,6 +116,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      * Should be called when mActivity.onResume() is called
      */
     public void onResume() {
+        mHighlightTerminalChat = mActivity.getPreferences().shouldHighlightTerminalChat();
+        mActivity.getTerminalView().invalidate();
         // Recreate the keyboard connection after a Settings toggle, without reloading a file.
         mActivity.getTerminalView().refreshImeInputMode();
         // Show the soft keyboard if required
@@ -208,6 +211,11 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             else
                 Logger.logVerbose(LOG_TAG, "Not showing soft keyboard onSingleTapUp since its disabled");
         }
+    }
+
+    @Override
+    public boolean shouldHighlightTerminalChat() {
+        return mHighlightTerminalChat;
     }
 
     @Override

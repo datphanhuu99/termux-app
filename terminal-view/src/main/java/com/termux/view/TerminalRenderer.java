@@ -25,6 +25,7 @@ public final class TerminalRenderer {
     final int mTextSize;
     final Typeface mTypeface;
     private final Paint mTextPaint = new Paint();
+    private final TerminalChatHighlight mChatHighlight = new TerminalChatHighlight();
 
     /** The width of a single mono spaced character obtained by {@link Paint#measureText(String)} on a single 'X'. */
     final float mFontWidth;
@@ -81,6 +82,7 @@ public final class TerminalRenderer {
 
         float heightOffset = mFontLineSpacingAndAscent;
         boolean detectLinks = client != null && client.shouldDetectTerminalLinks() && !mEmulator.isMouseTrackingActive();
+        final boolean highlightChat = !reverseVideo && client != null && client.shouldHighlightTerminalChat();
         TerminalLinkLine linkLine = null;
         int linkIndex = 0;
         for (int row = topRow; row < endRow; row++) {
@@ -102,7 +104,11 @@ public final class TerminalRenderer {
                 linkIndex = 0;
             }
 
+            if (highlightChat) mChatHighlight.scan(line, charsUsedInLine);
+            final boolean promptRow = highlightChat && mChatHighlight.isPrompt();
+
             long lastRunStyle = 0;
+            int lastRunHighlight = 0;
             boolean lastRunInsideLink = false;
             boolean lastRunInsideCursor = false;
             boolean lastRunInsideSelection = false;
@@ -130,6 +136,7 @@ public final class TerminalRenderer {
                     column += 1;
                     measuredWidthForRun = 0.f;
                     lastRunStyle = 0;
+                    lastRunHighlight = 0;
                     lastRunInsideCursor = false;
                     lastRunInsideLink = false;
                     lastRunStartColumn = column + 1;
@@ -151,6 +158,14 @@ public final class TerminalRenderer {
                     insideLink = linkIndex < linkLine.ranges.size() && offset >= linkLine.ranges.get(linkIndex)[0];
                 }
 
+                int chatColor = highlightChat ? mChatHighlight.colorAt(currentCharIndex) : 0;
+                if (insideLink && chatColor == 0) chatColor = TerminalChatHighlight.ACCENT;
+                if (chatColor != 0 && !TerminalChatHighlight.canTint(TextStyle.decodeForeColor(style),
+                    TextStyle.COLOR_INDEX_FOREGROUND, TextStyle.decodeEffect(style),
+                    reverseVideo || insideCursor || insideSelection)) {
+                    chatColor = 0;
+                }
+
                 // Check if the measured text width for this code point is not the same as that expected by wcwidth().
                 // This could happen for some fonts which are not truly monospace, or for more exotic characters such as
                 // smileys which android font renders as wide.
@@ -159,7 +174,8 @@ public final class TerminalRenderer {
                     currentCharIndex, charsForCodePoint);
                 final boolean fontWidthMismatch = Math.abs(measuredCodePointWidth / mFontWidth - codePointWcWidth) > 0.01;
 
-                if (style != lastRunStyle || insideCursor != lastRunInsideCursor || insideSelection != lastRunInsideSelection || insideLink != lastRunInsideLink || fontWidthMismatch || lastRunFontWidthMismatch) {
+                if (style != lastRunStyle || insideCursor != lastRunInsideCursor || insideSelection != lastRunInsideSelection || insideLink != lastRunInsideLink
+                    || chatColor != lastRunHighlight || fontWidthMismatch || lastRunFontWidthMismatch) {
                     if (column == 0 || column == lastRunStartColumn) {
                         // Skip first column as there is nothing to draw, just record the current style.
                     } else {
@@ -173,10 +189,12 @@ public final class TerminalRenderer {
                         drawTextRun(canvas, line, palette, heightOffset, lastRunStartColumn, columnWidthSinceLastRun,
                             lastRunStartIndex, charsSinceLastRun, measuredWidthForRun,
                             cursorColor, cursorShape, lastRunStyle, reverseVideo || invertCursorTextColor || lastRunInsideSelection,
-                            lastRunInsideLink && !lastRunInsideCursor && !lastRunInsideSelection);
+                            lastRunInsideLink && !lastRunInsideCursor && !lastRunInsideSelection,
+                            lastRunHighlight, promptRow && !lastRunInsideCursor && !lastRunInsideSelection);
                     }
                     measuredWidthForRun = 0.f;
                     lastRunStyle = style;
+                    lastRunHighlight = chatColor;
                     lastRunInsideCursor = insideCursor;
                     lastRunInsideSelection = insideSelection;
                     lastRunInsideLink = insideLink;
@@ -203,13 +221,15 @@ public final class TerminalRenderer {
             }
             drawTextRun(canvas, line, palette, heightOffset, lastRunStartColumn, columnWidthSinceLastRun, lastRunStartIndex, charsSinceLastRun,
                 measuredWidthForRun, cursorColor, cursorShape, lastRunStyle, reverseVideo || invertCursorTextColor || lastRunInsideSelection,
-                lastRunInsideLink && !lastRunInsideCursor && !lastRunInsideSelection);
+                lastRunInsideLink && !lastRunInsideCursor && !lastRunInsideSelection,
+                lastRunHighlight, promptRow && !lastRunInsideCursor && !lastRunInsideSelection);
         }
     }
 
     private void drawTextRun(Canvas canvas, char[] text, int[] palette, float y, int startColumn, int runWidthColumns,
                              int startCharIndex, int runWidthChars, float mes, int cursor, int cursorStyle,
-                             long textStyle, boolean reverseVideo, boolean link) {
+                             long textStyle, boolean reverseVideo, boolean link, int chatColor,
+                             boolean promptBackground) {
         int foreColor = TextStyle.decodeForeColor(textStyle);
         final int effect = TextStyle.decodeEffect(textStyle);
         int backColor = TextStyle.decodeBackColor(textStyle);
@@ -218,6 +238,12 @@ public final class TerminalRenderer {
         final boolean italic = (effect & TextStyle.CHARACTER_ATTRIBUTE_ITALIC) != 0;
         final boolean strikeThrough = (effect & TextStyle.CHARACTER_ATTRIBUTE_STRIKETHROUGH) != 0;
         final boolean dim = (effect & TextStyle.CHARACTER_ATTRIBUTE_DIM) != 0;
+
+        if (chatColor != 0) foreColor = chatColor;
+        if (promptBackground && TerminalChatHighlight.canTint(backColor, TextStyle.COLOR_INDEX_BACKGROUND,
+            effect, reverseVideo)) {
+            backColor = TerminalChatHighlight.PROMPT_BACKGROUND;
+        }
 
         if ((foreColor & 0xff000000) != 0xff000000) {
             // Let bold have bright colors if applicable (one of the first 8):
@@ -281,7 +307,7 @@ public final class TerminalRenderer {
             mTextPaint.setUnderlineText(underline || link);
             mTextPaint.setTextSkewX(italic ? -0.35f : 0.f);
             mTextPaint.setStrikeThruText(strikeThrough);
-            mTextPaint.setColor(link ? 0xff89b4fa : foreColor);
+            mTextPaint.setColor(foreColor);
 
             // The text alignment is the default Paint.Align.LEFT.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {

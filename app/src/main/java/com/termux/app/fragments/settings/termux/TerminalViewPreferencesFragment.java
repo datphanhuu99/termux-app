@@ -11,6 +11,8 @@ import androidx.preference.PreferenceManager;
 import com.termux.R;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
+import static com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_CHAT_HIGHLIGHT;
+
 @Keep
 public class TerminalViewPreferencesFragment extends PreferenceFragmentCompat {
 
@@ -55,7 +57,10 @@ class TerminalViewPreferencesDataStore extends PreferenceDataStore {
 
         switch (key) {
             case "terminal_margin_adjustment":
-                    mPreferences.setTerminalMarginAdjustment(value);
+                mPreferences.setTerminalMarginAdjustment(value);
+                break;
+            case KEY_TERMINAL_CHAT_HIGHLIGHT:
+                mPreferences.setHighlightTerminalChat(value);
                 break;
             default:
                 break;
@@ -64,11 +69,13 @@ class TerminalViewPreferencesDataStore extends PreferenceDataStore {
 
     @Override
     public boolean getBoolean(String key, boolean defValue) {
-        if (mPreferences == null) return false;
+        if (mPreferences == null || key == null) return defValue;
 
         switch (key) {
             case "terminal_margin_adjustment":
                 return mPreferences.isTerminalMarginAdjustmentEnabled();
+            case KEY_TERMINAL_CHAT_HIGHLIGHT:
+                return mPreferences.shouldHighlightTerminalChat();
             default:
                 return false;
         }

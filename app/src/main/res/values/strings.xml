@@ -305,4 +305,6 @@
     <string name="terminal_link_share">Share</string>
     <string name="terminal_link_file_unavailable">This file is unavailable.</string>
     <string name="terminal_link_no_viewer">No app can open this file.</string>
+    <string name="terminal_chat_highlight_title">AI chat highlighting</string>
+    <string name="terminal_chat_highlight_summary">Highlight prompts, technical text, and errors in the terminal.</string>
 </resources>

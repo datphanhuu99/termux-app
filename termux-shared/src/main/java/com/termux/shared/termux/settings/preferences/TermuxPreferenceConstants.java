@@ -92,6 +92,9 @@ public final class TermuxPreferenceConstants {
          * keyboard from covering bottom part of terminal view on some devices is enabled or not.
          * Margin adjustment may cause screen flickering on some devices and so should be disabled.
          */
+        public static final String KEY_TERMINAL_CHAT_HIGHLIGHT = "terminal_chat_highlight";
+        public static final boolean DEFAULT_TERMINAL_CHAT_HIGHLIGHT = true;
+
         public static final String KEY_TERMINAL_MARGIN_ADJUSTMENT =  "terminal_margin_adjustment";
         public static final boolean DEFAULT_TERMINAL_MARGIN_ADJUSTMENT = true;
 

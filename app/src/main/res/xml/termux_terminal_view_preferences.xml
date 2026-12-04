@@ -10,6 +10,12 @@
             app:summaryOn="@string/termux_terminal_view_terminal_margin_adjustment_on"
             app:title="@string/termux_terminal_view_terminal_margin_adjustment_title" />
 
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="terminal_chat_highlight"
+            app:summary="@string/terminal_chat_highlight_summary"
+            app:title="@string/terminal_chat_highlight_title" />
+
     </PreferenceCategory>
 
 </PreferenceScreen>

@@ -35,6 +35,10 @@ public interface TerminalViewClient {
         return null;
     }
 
+    default boolean shouldHighlightTerminalChat() {
+        return false;
+    }
+
     default boolean shouldDetectTerminalLinks() {
         return false;
     }

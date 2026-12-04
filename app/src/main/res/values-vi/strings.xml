@@ -3,4 +3,6 @@
     <string name="termux_ime_text_editing_title">Nhập tiếng Việt / Gboard (thử nghiệm)</string>
     <string name="termux_ime_text_editing_off">Dùng cách nhập terminal thông thường. Bật để thử gõ tiếng Việt bằng Gboard.</string>
     <string name="termux_ime_text_editing_on">Cho phép Gboard sửa chữ và thêm dấu. Nếu nhập sai trong Vim hoặc ứng dụng terminal khác, hãy tắt tùy chọn này.</string>
+    <string name="terminal_chat_highlight_title">Tô màu hội thoại AI</string>
+    <string name="terminal_chat_highlight_summary">Làm nổi bật lời nhắc, nội dung kỹ thuật và lỗi trong terminal.</string>
 </resources>
