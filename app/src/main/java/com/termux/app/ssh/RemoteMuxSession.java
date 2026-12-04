@@ -33,7 +33,8 @@ public final class RemoteMuxSession {
     }
 
     public String rename(String newName) {
-        return change("rename-session -t " + shellQuote(target) + " -- " + shellQuote(newName));
+        // rename-session expands tmux formats after parsing its arguments.
+        return change("rename-session -t " + shellQuote(target) + " -- " + shellQuote(newName.replace("#", "##")));
     }
 
     public String close() {

@@ -39,4 +39,11 @@ public class RemoteMuxSessionTest {
         assertTrue(session.rename("a'b; $(whoami)").endsWith(
             SshCommandBuilder.shellQuote("rename-session -t '$5' -- 'a'\\''b; $(whoami)' ; display-message -p termux-mux-changed")));
     }
+
+    @Test public void escapesMuxFormatsInLiteralNames() {
+        RemoteMuxSession session = RemoteMuxSession.parse("tmux\t$1\twork\t345:12\t0").get(0);
+        assertTrue(session.rename("build #{pid} #(printf wrong) #").endsWith(
+            SshCommandBuilder.shellQuote(
+                "rename-session -t '$1' -- 'build ##{pid} ##(printf wrong) ##' ; display-message -p termux-mux-changed")));
+    }
 }
