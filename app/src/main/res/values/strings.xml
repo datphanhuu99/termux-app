@@ -336,4 +336,13 @@
     <string name="attachment_upload_progress">Uploading attachment to %1$s… %2$d%%</string>
     <string name="attachment_failed">Could not attach the file. Check file access or the SSH connection.</string>
     <string name="attachment_path_copied">Attachment path copied to clipboard.</string>
+    <string name="app_lock_title">App lock</string>
+    <string name="app_lock_locked">Termux is locked. Tap to unlock.</string>
+    <string-array name="app_lock_timeouts">
+        <item>Off</item>
+        <item>Immediately</item>
+        <item>After 1 minute</item>
+        <item>After 5 minutes</item>
+        <item>After 15 minutes</item>
+    </string-array>
 </resources>

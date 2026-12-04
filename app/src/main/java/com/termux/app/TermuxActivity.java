@@ -31,6 +31,7 @@ import com.termux.R;
 import com.termux.app.api.file.FileReceiverActivity;
 import com.termux.app.activities.SshHostsActivity;
 import com.termux.app.attachment.TerminalAttachments;
+import com.termux.app.lock.AppLock;
 import com.termux.app.home.RecentSessions;
 import com.termux.app.home.TermuxHomeView;
 import com.termux.app.ssh.SshCommandBuilder;
@@ -228,6 +229,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private Intent mPendingSshAction;
     private final TerminalAttachments attachments = new TerminalAttachments(this);
 
+    private final AppLock mAppLock = new AppLock(this);
+
+    public AppLock getAppLock() {
+        return mAppLock;
+    }
+
     public TerminalAttachments getAttachments() {
         return attachments;
     }
@@ -359,6 +366,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         if (mIsInvalidState) return;
 
+        mAppLock.onResume();
+
         if (mTermuxTerminalSessionActivityClient != null)
             mTermuxTerminalSessionActivityClient.onResume();
 
@@ -386,6 +395,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Logger.logDebug(LOG_TAG, "onStop");
 
         if (mIsInvalidState) return;
+
+        mAppLock.onStop();
 
         mIsVisible = false;
         if (mQuickSessions != null) mQuickSessions.dismiss();
