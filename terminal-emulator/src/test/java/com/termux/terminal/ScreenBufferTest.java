@@ -46,6 +46,24 @@ public class ScreenBufferTest extends TerminalTestCase {
 		assertEquals("ABC\nFG", mTerminal.getScreen().getSelectedText(0, 0, 1, 1, true, true));
 	}
 
+	public void testTapSelectionAcrossSoftWrapAndHardBreak() {
+		withTerminalSized(5, 4).enterString("ab cdef gh\r\nNEXT");
+		TerminalBuffer screen = mTerminal.getScreen();
+		int[] word = screen.getTapSelection(0, 1, false);
+		assertEquals("cdef", screen.getSelectedText(word[0], word[1], word[2], word[3]));
+		int[] line = screen.getTapSelection(0, 1, true);
+		assertEquals("ab cdef gh", screen.getSelectedText(line[0], line[1], line[2], line[3]));
+		int[] nextLine = screen.getTapSelection(1, 2, true);
+		assertEquals("NEXT", screen.getSelectedText(nextLine[0], nextLine[1], nextLine[2], nextLine[3]));
+	}
+
+	public void testTapSelectionWithinWideCharacter() {
+		withTerminalSized(8, 3).enterString("A \u754cZ B");
+		TerminalBuffer screen = mTerminal.getScreen();
+		int[] word = screen.getTapSelection(3, 0, false);
+		assertEquals("\u754cZ", screen.getSelectedText(word[0], word[1], word[2], word[3]));
+	}
+
 	public void testGetWordAtLocation() {
 		withTerminalSized(5, 3).enterString("ABCDEFGHIJ\r\nKLMNO");
 		assertEquals("ABCDEFGHIJKLMNO", mTerminal.getScreen().getWordAtLocation(0, 0));

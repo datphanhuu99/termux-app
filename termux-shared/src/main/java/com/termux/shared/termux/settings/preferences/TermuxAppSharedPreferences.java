@@ -84,6 +84,14 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
 
 
 
+    public boolean shouldAutoCopySelection() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_AUTO_COPY, false);
+    }
+
+    public void setAutoCopySelection(boolean value) {
+        SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_AUTO_COPY, value, false);
+    }
+
     public boolean shouldHighlightTerminalChat() {
         return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_CHAT_HIGHLIGHT,
             TERMUX_APP.DEFAULT_TERMINAL_CHAT_HIGHLIGHT);

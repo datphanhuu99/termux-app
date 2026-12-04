@@ -59,6 +59,10 @@ public interface TerminalViewClient {
 
     void copyModeChanged(boolean copyMode);
 
+    default boolean shouldAutoCopySelection() {
+        return false;
+    }
+
 
 
     boolean onKeyDown(int keyCode, KeyEvent e, TerminalSession session);

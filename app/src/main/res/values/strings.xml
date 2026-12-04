@@ -307,4 +307,8 @@
     <string name="terminal_link_no_viewer">No app can open this file.</string>
     <string name="terminal_chat_highlight_title">AI chat highlighting</string>
     <string name="terminal_chat_highlight_summary">Highlight prompts, technical text, and errors in the terminal.</string>
+    <string name="terminal_auto_copy_title">Auto-copy selection</string>
+    <string name="terminal_auto_copy_summary">Copy text when you finish selecting it in the terminal.</string>
+    <string name="recent_clipboard_title">Recent clipboard</string>
+    <string name="recent_clipboard_empty">No text copied in Termux yet.</string>
 </resources>

@@ -37,6 +37,7 @@ import com.termux.shared.activity.media.AppCompatActivityUtils;
 import com.termux.shared.data.IntentUtils;
 import com.termux.shared.android.PermissionUtils;
 import com.termux.shared.data.DataUtils;
+import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_ACTIVITY;
 import com.termux.app.activities.HelpActivity;
@@ -66,6 +67,7 @@ import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.viewpager.widget.ViewPager;
 
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * A terminal emulator activity.
@@ -188,6 +190,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static final int CONTEXT_MENU_HELP_ID = 7;
     private static final int CONTEXT_MENU_SETTINGS_ID = 8;
     private static final int CONTEXT_MENU_REPORT_ID = 9;
+    private static final int CONTEXT_MENU_RECENT_CLIPBOARD_ID = 12;
+    private static final RecentClipboard RECENT_CLIPBOARD = new RecentClipboard();
 
     private static final String ARG_TERMINAL_TOOLBAR_TEXT_INPUT = "terminal_toolbar_text_input";
     private static final String ARG_ACTIVITY_RECREATED = "activity_recreated";
@@ -639,6 +643,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         boolean autoFillEnabled = mTerminalView.isAutoFillEnabled();
 
+        menu.add(Menu.NONE, CONTEXT_MENU_RECENT_CLIPBOARD_ID, Menu.NONE, R.string.recent_clipboard_title);
         menu.add(Menu.NONE, CONTEXT_MENU_SELECT_URL_ID, Menu.NONE, R.string.action_select_url);
         menu.add(Menu.NONE, CONTEXT_MENU_SHARE_TRANSCRIPT_ID, Menu.NONE, R.string.action_share_transcript);
         if (!DataUtils.isNullOrEmpty(mTerminalView.getStoredSelectedText()))
@@ -656,6 +661,34 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         menu.add(Menu.NONE, CONTEXT_MENU_REPORT_ID, Menu.NONE, R.string.action_report_issue);
     }
 
+    public void copyTerminalText(String text, String toast) {
+        if (text == null) return;
+        String clipboardText = DataUtils.getTruncatedCommandOutput(text,
+            DataUtils.TRANSACTION_SIZE_LIMIT_IN_BYTES, true, false, false);
+        ShareUtils.copyTextToClipboard(this, clipboardText, toast);
+        RECENT_CLIPBOARD.record(clipboardText);
+    }
+
+    public void showRecentClipboard() {
+        List<String> entries = RECENT_CLIPBOARD.snapshot();
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this, R.style.TermuxTerminalLinkDialog)
+            .setTitle(R.string.recent_clipboard_title)
+            .setNegativeButton(android.R.string.cancel, null);
+        if (entries.isEmpty()) {
+            dialog.setMessage(R.string.recent_clipboard_empty);
+        } else {
+            CharSequence[] previews = new CharSequence[entries.size()];
+            for (int i = 0; i < entries.size(); i++) {
+                String text = entries.get(i);
+                int end = text.offsetByCodePoints(0, Math.min(100, text.codePointCount(0, text.length())));
+                previews[i] = text.substring(0, end).replace('\n', ' ').replace('\r', ' ')
+                    + (end < text.length() ? "…" : "");
+            }
+            dialog.setItems(previews, (ignored, index) -> copyTerminalText(entries.get(index), null));
+        }
+        dialog.show();
+    }
+
     /** Hook system menu to show context menu instead. */
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
@@ -668,6 +701,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         TerminalSession session = getCurrentSession();
 
         switch (item.getItemId()) {
+            case CONTEXT_MENU_RECENT_CLIPBOARD_ID:
+                showRecentClipboard();
+                return true;
             case CONTEXT_MENU_SELECT_URL_ID:
                 mTermuxTerminalViewClient.showUrlSelection();
                 return true;

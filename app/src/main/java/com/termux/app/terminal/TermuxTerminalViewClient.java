@@ -214,6 +214,11 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     }
 
     @Override
+    public boolean shouldAutoCopySelection() {
+        return mActivity.getPreferences().shouldAutoCopySelection();
+    }
+
+    @Override
     public boolean shouldHighlightTerminalChat() {
         return mHighlightTerminalChat;
     }
@@ -251,7 +256,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                         else ShareUtils.openUrl(mActivity, uri.normalizeScheme().toString());
                         break;
                     case 1: // Copy
-                        ShareUtils.copyTextToClipboard(mActivity, link);
+                        mActivity.copyTerminalText(link, null);
                         break;
                     case 2: // Share
                         if (isFile) handleTerminalFile(link, scheme == null ? null : uri, session, true);
@@ -820,7 +825,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         // Click to copy url to clipboard:
         final AlertDialog dialog = new AlertDialog.Builder(mActivity).setItems(urls, (di, which) -> {
             String url = (String) urls[which];
-            ShareUtils.copyTextToClipboard(mActivity, url, mActivity.getString(R.string.msg_select_url_copied_to_clipboard));
+            mActivity.copyTerminalText(url, mActivity.getString(R.string.msg_select_url_copied_to_clipboard));
         }).setTitle(R.string.title_select_url_dialog).create();
 
         // Long press to open URL:

@@ -143,6 +143,7 @@ public final class TerminalView extends View {
         mGestureRecognizer = new GestureAndScaleRecognizer(context, new GestureAndScaleRecognizer.Listener() {
 
             boolean scrolledWithFinger;
+            boolean selectedWithLongPress;
 
             @Override
             public boolean onUp(MotionEvent event) {
@@ -246,18 +247,31 @@ public final class TerminalView extends View {
             }
 
             @Override
-            public boolean onDoubleTap(MotionEvent event) {
-                // Do not treat is as a single confirmed tap - it may be followed by zoom.
-                return false;
+            public boolean canSelectWithTap(MotionEvent event) {
+                return mEmulator != null && !mEmulator.isMouseTrackingActive();
+            }
+
+            @Override
+            public void onMultiTap(MotionEvent event, boolean wholeLine) {
+                startTextSelectionMode(event, wholeLine);
+                autoCopySelection();
+            }
+
+            @Override
+            public void onLongPressUp() {
+                if (selectedWithLongPress) autoCopySelection();
+                selectedWithLongPress = false;
             }
 
             @Override
             public void onLongPress(MotionEvent event) {
+                selectedWithLongPress = false;
                 if (mGestureRecognizer.isInProgress()) return;
                 if (mClient.onLongPress(event)) return;
                 if (!isSelectingText()) {
                     performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                     startTextSelectionMode(event);
+                    selectedWithLongPress = isSelectingText();
                 }
             }
         });
@@ -294,6 +308,9 @@ public final class TerminalView extends View {
      */
     public boolean attachSession(TerminalSession session) {
         if (session == mTermSession) return false;
+
+        mGestureRecognizer.clearPendingTap();
+        stopTextSelectionMode();
 
         if (mImeTextInputConnection != null) {
             mImeTextInputConnection.closeConnection();
@@ -1470,14 +1487,6 @@ public final class TerminalView extends View {
         return mTextSelectionCursorController;
     }
 
-    private void showTextSelectionCursors(MotionEvent event) {
-        getTextSelectionCursorController().show(event);
-    }
-
-    private boolean hideTextSelectionCursors() {
-        return getTextSelectionCursorController().hide();
-    }
-
     private void renderTextSelection() {
         if (mTextSelectionCursorController != null)
             mTextSelectionCursorController.render();
@@ -1519,18 +1528,28 @@ public final class TerminalView extends View {
     }
 
     public void startTextSelectionMode(MotionEvent event) {
-        if (!requestFocus()) {
+        startTextSelectionMode(event, false);
+    }
+
+    private void startTextSelectionMode(MotionEvent event, boolean wholeLine) {
+        if (mEmulator == null || !requestFocus()) {
             return;
         }
 
-        showTextSelectionCursors(event);
+        getTextSelectionCursorController().show(event, wholeLine);
         mClient.copyModeChanged(isSelectingText());
 
         invalidate();
     }
 
+    public void autoCopySelection() {
+        if (isSelectingText() && mClient.shouldAutoCopySelection()) {
+            getTextSelectionCursorController().copySelection();
+        }
+    }
+
     public void stopTextSelectionMode() {
-        if (hideTextSelectionCursors()) {
+        if (mTextSelectionCursorController != null && mTextSelectionCursorController.hide()) {
             mClient.copyModeChanged(isSelectingText());
             invalidate();
         }
@@ -1554,6 +1573,7 @@ public final class TerminalView extends View {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        mGestureRecognizer.clearPendingTap();
 
         if (mTextSelectionCursorController != null) {
             // Might solve the following exception

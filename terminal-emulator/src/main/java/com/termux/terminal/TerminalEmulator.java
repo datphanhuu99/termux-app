@@ -311,6 +311,8 @@ public final class TerminalEmulator {
      * Can be enabled for OSC commands via {@link #setOscTypeVariables()}.
      */
     private boolean mIgnoreCrLfForOsc = false;
+    private static final int OSC_CLIPBOARD_MAX_LENGTH = 100 * 1024 + 10;
+    private boolean mDiscardOscClipboard;
 
 
     /**
@@ -757,6 +759,17 @@ public final class TerminalEmulator {
 
     public void processCodePoint(int b) {
         mScreen.doTerminalBitmapsGC(300000);
+
+        if (mDiscardOscClipboard) {
+            // The rest of this oversized payload still belongs to the escape sequence.
+            if (b == 7 || b == 24 || b == 26 || (mEscapeState == ESC_OSC__ESC && b == '\\')) {
+                clearOscTypeVariables();
+                finishSequence();
+            } else {
+                mEscapeState = b == 27 ? ESC_OSC__ESC : ESC_OSC;
+            }
+            return;
+        }
 
         if (mEscapeState == ESC_OSC && mIsFastPathOsc) {
             mContinueSequence = false;
@@ -2646,7 +2659,7 @@ public final class TerminalEmulator {
                 continueSequence(ESC_OSC__ESC);
                 break;
             default:
-                if (!collectTerminalControlArgs(b)) return;
+                if (!collectOscArg(b)) return;
                 if (mOscType == -1) {
                     setOscTypeVariables();
                 }
@@ -2666,11 +2679,21 @@ public final class TerminalEmulator {
             default:
                 // The ESC character was not followed by a \, so insert the ESC and
                 // the current character in arg buffer.
-                if (!collectTerminalControlArgs(27)) return;
-                if (!collectTerminalControlArgs(b)) return;
+                if (!collectOscArg(27)) return;
+                if (!collectOscArg(b)) return;
                 continueSequence(ESC_OSC);
                 break;
         }
+    }
+
+    private boolean collectOscArg(int b) {
+        if (mOscType == 52 && mTerminalControlArgs.length() >= OSC_CLIPBOARD_MAX_LENGTH) {
+            clearTerminalControlArgs();
+            mDiscardOscClipboard = true;
+            continueSequence(b == 27 ? ESC_OSC__ESC : ESC_OSC);
+            return false;
+        }
+        return collectTerminalControlArgs(b);
     }
 
     /**
@@ -2678,6 +2701,11 @@ public final class TerminalEmulator {
      */
     void setOscTypeVariables() {
         if (mOscType >= 0) return;
+        if (mTerminalControlArgs.length() == 3 && mTerminalControlArgs.indexOf("52;") == 0) {
+            mOscType = 52;
+            setTerminalControlArgsMaxLength(OSC_CLIPBOARD_MAX_LENGTH);
+            return;
+        }
         if (mTerminalControlArgs.indexOf(":") < 0) return;
 
         int value = -1;
@@ -2701,14 +2729,6 @@ public final class TerminalEmulator {
             Integer terminalControlArgsCapacity = null;
             Integer terminalControlArgsMaxLength = null;
             switch (mOscType) {
-                case 52:
-                    // Android has a `~100KB` limit for sharing/sending `UTF-16` encoded `String`
-                    // with binder tranasactions, including clipboard, otherwise can result in a
-                    // `TransactionTooLargeException`.
-                    // - https://www.reddit.com/r/tasker/comments/prro8t/autoshare_crashed_when_i_pasted_the_file_path/
-                    terminalControlArgsMaxLength = (100 * 1024)  +
-                        /* `52;Pc;` */ 10;
-                    break;
                 case 1337: // iTerm image command sends the base64 encoded image, do not run complex logic for each byte.
                     mIsFastPathOsc = true;
                     mIgnoreCrLfForOsc = true;
@@ -2738,6 +2758,7 @@ public final class TerminalEmulator {
      */
     public void clearOscTypeVariables() {
         mOscType = -1;
+        mDiscardOscClipboard = false;
         mIsFastPathOsc = false;
         mIgnoreCrLfForOsc = false;
     }
@@ -2847,14 +2868,19 @@ public final class TerminalEmulator {
                     }
                 }
                 break;
-            case 52: // Manipulate Selection Data. Skip the optional first selection parameter(s).
-                int startIndex = textParameter.indexOf(";") + 1;
+            case 52: // Write selection data. Clipboard reads are unsupported.
+                int separator = textParameter.indexOf(';');
+                if (separator < 0) break;
+                String payload = textParameter.substring(separator + 1);
+                if (!payload.matches("[A-Za-z0-9+/]*={0,2}")) break;
+
+                byte[] decoded;
                 try {
-                    String clipboardText = new String(Base64.decode(textParameter.substring(startIndex), Base64.DEFAULT), StandardCharsets.UTF_8);
-                    mSession.onCopyTextToClipboard(clipboardText);
-                } catch (Exception e) {
-                    Logger.logError(mClient, LOG_TAG, "OSC Manipulate selection, invalid string '" + textParameter + "'");
+                    decoded = Base64.decode(payload, Base64.DEFAULT);
+                } catch (IllegalArgumentException e) {
+                    break;
                 }
+                mSession.onCopyTextToClipboard(new String(decoded, StandardCharsets.UTF_8));
                 break;
             case 104:
                 // "104;$c" → Reset Color Number $c. It is reset to the color specified by the corresponding X

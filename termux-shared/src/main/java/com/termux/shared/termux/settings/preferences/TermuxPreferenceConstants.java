@@ -87,6 +87,7 @@ public final class TermuxPreferenceConstants {
      */
     public static final class TERMUX_APP {
 
+        public static final String KEY_TERMINAL_AUTO_COPY = "terminal_auto_copy";
         public static final String KEY_TERMINAL_CHAT_HIGHLIGHT = "terminal_chat_highlight";
         public static final boolean DEFAULT_TERMINAL_CHAT_HIGHLIGHT = true;
 

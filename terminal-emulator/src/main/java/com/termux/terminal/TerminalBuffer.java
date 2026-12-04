@@ -170,6 +170,50 @@ public final class TerminalBuffer {
         return builder.toString();
     }
 
+    /** Return inclusive selection coordinates in column, row, column, row order. */
+    public int[] getTapSelection(int column, int row, boolean wholeLine) {
+        int lastColumn = mColumns - 1;
+        int firstRow = -mActiveTranscriptRows;
+        int lastRow = mScreenRows - 1;
+        column = Math.max(0, Math.min(column, lastColumn));
+        row = Math.max(firstRow, Math.min(row, lastRow));
+
+        if (wholeLine) {
+            int startRow = row;
+            int endRow = row;
+            while (startRow > firstRow && getLineWrap(startRow - 1)) startRow--;
+            while (endRow < lastRow && getLineWrap(endRow)) endRow++;
+            return new int[] {0, startRow, lastColumn, endRow};
+        }
+
+        if (isWhitespaceCell(column, row)) return new int[] {column, row, column, row};
+
+        int startColumn = column;
+        int startRow = row;
+        while (startColumn > 0 || (startRow > firstRow && getLineWrap(startRow - 1))) {
+            int previousColumn = startColumn == 0 ? lastColumn : startColumn - 1;
+            int previousRow = startColumn == 0 ? startRow - 1 : startRow;
+            if (isWhitespaceCell(previousColumn, previousRow)) break;
+            startColumn = previousColumn;
+            startRow = previousRow;
+        }
+        int endColumn = column;
+        int endRow = row;
+        while (endColumn < lastColumn || (endRow < lastRow && getLineWrap(endRow))) {
+            int nextColumn = endColumn == lastColumn ? 0 : endColumn + 1;
+            int nextRow = endColumn == lastColumn ? endRow + 1 : endRow;
+            if (isWhitespaceCell(nextColumn, nextRow)) break;
+            endColumn = nextColumn;
+            endRow = nextRow;
+        }
+        return new int[] {startColumn, startRow, endColumn, endRow};
+    }
+
+    private boolean isWhitespaceCell(int column, int row) {
+        TerminalRow line = mLines[externalToInternalRow(row)];
+        return Character.isWhitespace(line.mText[line.findStartOfColumn(column)]);
+    }
+
     public String getWordAtLocation(int x, int y) {
         // Set y1 and y2 to the lines where the wrapped line starts and ends.
         // I.e. if a line that is wrapped to 3 lines starts at line 4, and this

@@ -25,6 +25,7 @@ public final class TermuxConfigMenu {
     private static final int ID_RELOAD = 4;
     private static final int ID_EXTRA_KEYS = 5;
     private static final int ID_SSH_HOSTS = 6;
+    private static final int ID_RECENT_CLIPBOARD = 7;
 
     private TermuxConfigMenu() {}
 
@@ -34,6 +35,7 @@ public final class TermuxConfigMenu {
         PopupMenu popup = new PopupMenu(activity, anchor);
         Menu menu = popup.getMenu();
         menu.add(Menu.NONE, ID_SSH_HOSTS, 5, R.string.action_config_menu_ssh_hosts);
+        menu.add(Menu.NONE, ID_RECENT_CLIPBOARD, 7, R.string.recent_clipboard_title);
         menu.add(Menu.NONE, ID_SETTINGS, 10, R.string.action_config_menu_settings);
         menu.add(Menu.NONE, ID_EXTRA_KEYS, 15, R.string.action_config_menu_extra_keys);
         menu.add(Menu.NONE, ID_KEYBOARD, 20, R.string.action_toggle_soft_keyboard);
@@ -41,6 +43,9 @@ public final class TermuxConfigMenu {
         menu.add(Menu.NONE, ID_RELOAD, 40, R.string.action_config_menu_reload);
         popup.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
+                case ID_RECENT_CLIPBOARD:
+                    activity.showRecentClipboard();
+                    return true;
                 case ID_SETTINGS:
                     ActivityUtils.startActivity(activity, new Intent(activity, SettingsActivity.class));
                     return true;

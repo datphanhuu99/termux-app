@@ -16,6 +16,12 @@
             app:summary="@string/terminal_chat_highlight_summary"
             app:title="@string/terminal_chat_highlight_title" />
 
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="terminal_auto_copy"
+            app:summary="@string/terminal_auto_copy_summary"
+            app:title="@string/terminal_auto_copy_title" />
+
     </PreferenceCategory>
 
 </PreferenceScreen>

@@ -314,6 +314,8 @@ public class TextSelectionHandleView extends View {
             }
 
             case MotionEvent.ACTION_UP:
+                if (mIsDragging) terminalView.autoCopySelection();
+                // Fall through to reset dragging for both release and cancellation.
             case MotionEvent.ACTION_CANCEL:
                 mIsDragging = false;
         }
