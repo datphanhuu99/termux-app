@@ -1,16 +1,23 @@
 package com.termux.app.home;
 
+import android.app.AlertDialog;
 import android.app.Application;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.view.KeyEvent;
 import android.view.View;
+import android.widget.EditText;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.TermuxService;
+import com.termux.app.ssh.SshCommandBuilder;
+import com.termux.app.ssh.SshHost;
+import com.termux.app.ssh.SshHostStore;
+import com.termux.app.ssh.SshLauncher;
+import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
 import com.termux.shared.termux.shell.TermuxShellManager;
 import com.termux.terminal.TerminalSession;
-import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -20,8 +27,10 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowAlertDialog;
 
 import java.util.ArrayList;
+import java.util.Collections;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -101,5 +110,68 @@ public class HomeLaunchTest {
             assertEquals(terminalVisibility,
                 activity.findViewById(R.id.activity_termux_root_relative_layout).getVisibility());
         }
+    }
+
+    @Test
+    public void homeOpensRunningLocalSessionAndRecentHistoryKeepsItsNewName() {
+        TermuxShellManager.init(RuntimeEnvironment.getApplication());
+        TermuxService service = Robolectric.buildService(TermuxService.class).create().get();
+        try (ActivityController<TermuxActivity> controller = Robolectric.buildActivity(
+            TermuxActivity.class, new Intent(Intent.ACTION_MAIN)).create()) {
+            TerminalSession session = service.createTermuxSession(null, null, null, "/", true,
+                "Local shell").getTerminalSession();
+            TermuxActivity activity = controller.get();
+            bind(activity, service);
+            clickHomeText(activity, "Local shell");
+            assertSame(session, activity.getCurrentSession());
+
+            activity.getTermuxTerminalSessionClient().renameSession(session);
+            AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+            ArrayList<View> inputs = new ArrayList<>();
+            dialog.getWindow().getDecorView().findViewsWithText(inputs, "Local shell", View.FIND_VIEWS_WITH_TEXT);
+            assertEquals(1, inputs.size());
+            EditText input = (EditText) inputs.get(0);
+            input.setText("Renamed shell");
+            input.onEditorAction(KeyEvent.KEYCODE_ENTER);
+
+            assertEquals("Renamed shell", session.mSessionName);
+            assertEquals("Renamed shell", RecentSessions.load(activity).get(0).name);
+        } finally {
+            service.getTermuxSessions().clear();
+        }
+    }
+
+    @Test
+    public void homeOpensTheExistingTerminalForAnActiveSavedHost() {
+        TermuxShellManager.init(RuntimeEnvironment.getApplication());
+        TermuxService service = Robolectric.buildService(TermuxService.class).create().get();
+        try (ActivityController<TermuxActivity> controller = Robolectric.buildActivity(
+            TermuxActivity.class, new Intent(Intent.ACTION_MAIN)).create()) {
+            TermuxActivity activity = controller.get();
+            SshHost host = new SshHost("Saved host", "user", "example.org", 22, "", "work");
+            SshHostStore.save(activity, Collections.singletonList(host));
+            TerminalSession session = SshLauncher.createSession(service, "ssh:" + host.displayName(),
+                SshCommandBuilder.connectScript(host));
+            bind(activity, service);
+            clickHomeText(activity, host.displayName());
+            assertSame(session, activity.getCurrentSession());
+            assertEquals(1, service.getTermuxSessionsSize());
+            assertEquals(SshLauncher.hostKey(host), RecentSessions.load(activity).get(0).hostKey);
+        } finally {
+            service.getTermuxSessions().clear();
+        }
+    }
+
+    private void bind(TermuxActivity activity, TermuxService service) {
+        Intent binding = new Intent(activity, TermuxService.class);
+        activity.onServiceConnected(new ComponentName(activity, TermuxService.class),
+            service.onBind(binding));
+    }
+
+    private void clickHomeText(TermuxActivity activity, String label) {
+        ArrayList<View> matches = new ArrayList<>();
+        activity.findViewById(R.id.termux_home).findViewsWithText(matches, label, View.FIND_VIEWS_WITH_TEXT);
+        assertEquals(1, matches.size());
+        assertTrue(((View) matches.get(0).getParent()).performClick());
     }
 }

@@ -41,6 +41,22 @@ public final class RecentSessions {
     public static void record(Context context, Entry entry) {
         List<Entry> entries = load(context);
         remember(entries, entry);
+        save(context, entries);
+    }
+
+    public static void renameLocalSession(Context context, String handle, String name) {
+        List<Entry> entries = load(context);
+        for (int i = 0; i < entries.size(); i++) {
+            Entry entry = entries.get(i);
+            if (entry.handle.equals(handle) && entry.hostKey.isEmpty()) {
+                entries.set(i, new Entry(handle, name, entry.hostKey, entry.failsafe));
+                save(context, entries);
+                return;
+            }
+        }
+    }
+
+    private static void save(Context context, List<Entry> entries) {
         JSONArray saved = new JSONArray();
         for (Entry item : entries) {
             saved.put(new JSONArray().put(item.handle).put(item.name).put(item.hostKey).put(item.failsafe));

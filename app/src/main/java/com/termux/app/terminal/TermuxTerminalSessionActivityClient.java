@@ -24,6 +24,8 @@ import com.termux.app.TermuxActivity;
 import com.termux.shared.termux.terminal.TermuxTerminalSessionClientBase;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.app.TermuxService;
+import com.termux.app.home.RecentSessions;
+import com.termux.app.home.TermuxHomeView;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 import com.termux.shared.termux.terminal.io.BellHandler;
 import com.termux.shared.logger.Logger;
@@ -360,8 +362,14 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         TermuxService service = mActivity.getTermuxService();
         if (service != null) {
             TermuxSession termuxSession = service.getTermuxSessionForTerminalSession(sessionToRename);
-            if (termuxSession != null)
+            if (termuxSession != null) {
                 termuxSession.getExecutionCommand().shellName = text;
+                if (TermuxHomeView.isLocalShell(termuxSession)) {
+                    String name = TermuxHomeView.sessionName(mActivity, sessionToRename,
+                        service.getIndexOfSession(sessionToRename) + 1);
+                    RecentSessions.renameLocalSession(mActivity, sessionToRename.mHandle, name);
+                }
+            }
         }
     }
 

@@ -768,7 +768,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     private Runnable getShowSoftKeyboardRunnable() {
         if (mShowSoftKeyboardRunnable == null) {
             mShowSoftKeyboardRunnable = () -> {
-                KeyboardUtils.showSoftKeyboard(mActivity, mActivity.getTerminalView());
+                if (!mActivity.isShowingHome())
+                    KeyboardUtils.showSoftKeyboard(mActivity, mActivity.getTerminalView());
             };
         }
         return mShowSoftKeyboardRunnable;

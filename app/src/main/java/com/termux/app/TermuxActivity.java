@@ -488,6 +488,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public void showHome() {
         mShowingHome = true;
         mTermuxTerminalViewClient.onStop();
+        mTerminalView.stopTextSelectionMode();
         KeyboardUtils.hideSoftKeyboard(this, mTerminalView);
         getDrawer().closeDrawers();
         findViewById(R.id.activity_termux_root_relative_layout).setVisibility(View.GONE);
