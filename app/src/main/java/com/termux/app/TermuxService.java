@@ -197,6 +197,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         // clients with references to the activity.
         if (mTermuxTerminalSessionActivityClient != null)
             unsetTermuxTerminalSessionClient();
+        if (!mWantsToStop && hasNoRunningCommandsOrWakeLock()) requestStopService();
         return false;
     }
 
@@ -221,6 +222,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
     /** Process action to stop service. */
     private void actionStopService() {
         mWantsToStop = true;
+        if (mTermuxTerminalSessionActivityClient != null)
+            mTermuxTerminalSessionActivityClient.onServiceStopRequested();
         killAllTermuxExecutionCommands();
         requestStopService();
     }
@@ -848,10 +851,17 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             TermuxConstants.TERMUX_APP_NOTIFICATION_CHANNEL_NAME, NotificationManager.IMPORTANCE_LOW);
     }
 
+    private boolean hasNoRunningCommandsOrWakeLock() {
+        return mWakeLock == null && mShellManager.mTermuxSessions.isEmpty()
+            && mShellManager.mTermuxTasks.isEmpty();
+    }
+
     /** Update the shown foreground service notification after making any changes that affect it. */
     private synchronized void updateNotification() {
-        if (mWakeLock == null && mShellManager.mTermuxSessions.isEmpty() && mShellManager.mTermuxTasks.isEmpty()) {
-            // Exit if we are updating after the user disabled all locks with no sessions or tasks running.
+        if (mWantsToStop) return;
+        // Home can open another session even after the last one exits. Keep the service started
+        // while the activity is bound so the next session also survives leaving the activity.
+        if (mTermuxTerminalSessionActivityClient == null && hasNoRunningCommandsOrWakeLock()) {
             requestStopService();
         } else {
             ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).notify(TermuxConstants.TERMUX_APP_NOTIFICATION_ID, buildNotification());

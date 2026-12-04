@@ -3,4 +3,7 @@
     <color name="extra_keys_surface">#1e1e2e</color>
     <color name="extra_keys_pressed">#45475a</color>
     <color name="extra_keys_accent">#89b4fa</color>
+    <color name="terminal_home_card">#29293b</color>
+    <color name="terminal_home_text">#e6e6ef</color>
+    <color name="terminal_home_secondary">#b5b5c7</color>
 </resources>

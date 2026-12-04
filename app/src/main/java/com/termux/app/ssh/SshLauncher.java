@@ -7,15 +7,42 @@ import android.net.Uri;
 import com.termux.app.TermuxService;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_SERVICE;
+import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
+import com.termux.terminal.TerminalSession;
+
+import java.util.Collections;
 
 /** Starts a new foreground Termux session running a bash script and switches to it. */
 public final class SshLauncher {
 
+    private static final String BASH = TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/bash";
+
     private SshLauncher() {}
+
+    /** Launch from the foreground activity through its already-bound service. */
+    public static TerminalSession createSession(TermuxService service, String name, String script) {
+        TermuxSession session = service.createTermuxSession(BASH,
+            new String[]{"-c", script}, null,
+            TermuxConstants.TERMUX_HOME_DIR_PATH, false, name);
+        return session == null ? null : session.getTerminalSession();
+    }
+
+    public static boolean matchesHost(TermuxSession session, SshHost host) {
+        String[] args = session.getExecutionCommand().arguments;
+        return BASH.equals(session.getExecutionCommand().executable) && args != null
+            && args.length == 3 && "-c".equals(args[1])
+            && SshCommandBuilder.connectScript(host).equals(args[2]);
+    }
+
+    /** Keep a recent launch target valid when the saved host's display name changes. */
+    public static String hostKey(SshHost host) {
+        return SshHostCodec.encode(Collections.singletonList(new SshHost("", host.user, host.host,
+            host.port, host.identityFile, host.sessionName)));
+    }
 
     public static void runInNewSession(Context context, String sessionName, String script) {
         Uri uri = new Uri.Builder().scheme(TERMUX_SERVICE.URI_SCHEME_SERVICE_EXECUTE)
-            .path(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/bash").build();
+            .path(BASH).build();
         Intent intent = new Intent(TERMUX_SERVICE.ACTION_SERVICE_EXECUTE, uri);
         intent.setClass(context, TermuxService.class);
         intent.putExtra(TERMUX_SERVICE.EXTRA_ARGUMENTS, new String[]{"-c", script});

@@ -13,7 +13,6 @@ import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.activities.ExtraKeysSettingsActivity;
 import com.termux.app.activities.SettingsActivity;
-import com.termux.app.activities.SshHostsActivity;
 import com.termux.shared.activity.ActivityUtils;
 
 /** Popup config menu opened by the "MENU" extra key. */
@@ -26,6 +25,7 @@ public final class TermuxConfigMenu {
     private static final int ID_EXTRA_KEYS = 5;
     private static final int ID_SSH_HOSTS = 6;
     private static final int ID_RECENT_CLIPBOARD = 7;
+    private static final int ID_HOME = 8;
 
     private TermuxConfigMenu() {}
 
@@ -34,6 +34,7 @@ public final class TermuxConfigMenu {
         if (activity == null || anchor == null) return;
         PopupMenu popup = new PopupMenu(activity, anchor);
         Menu menu = popup.getMenu();
+        menu.add(Menu.NONE, ID_HOME, 0, R.string.title_termux_home);
         menu.add(Menu.NONE, ID_SSH_HOSTS, 5, R.string.action_config_menu_ssh_hosts);
         menu.add(Menu.NONE, ID_RECENT_CLIPBOARD, 7, R.string.recent_clipboard_title);
         menu.add(Menu.NONE, ID_SETTINGS, 10, R.string.action_config_menu_settings);
@@ -43,6 +44,9 @@ public final class TermuxConfigMenu {
         menu.add(Menu.NONE, ID_RELOAD, 40, R.string.action_config_menu_reload);
         popup.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
+                case ID_HOME:
+                    activity.showHome();
+                    return true;
                 case ID_RECENT_CLIPBOARD:
                     activity.showRecentClipboard();
                     return true;
@@ -50,7 +54,7 @@ public final class TermuxConfigMenu {
                     ActivityUtils.startActivity(activity, new Intent(activity, SettingsActivity.class));
                     return true;
                 case ID_SSH_HOSTS:
-                    ActivityUtils.startActivity(activity, new Intent(activity, SshHostsActivity.class));
+                    activity.openSshHosts(false);
                     return true;
                 case ID_EXTRA_KEYS:
                     ActivityUtils.startActivity(activity, new Intent(activity, ExtraKeysSettingsActivity.class));

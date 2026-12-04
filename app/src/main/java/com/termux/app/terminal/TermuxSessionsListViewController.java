@@ -103,7 +103,10 @@ public class TermuxSessionsListViewController extends ArrayAdapter<TermuxSession
     public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
         final TermuxSession selectedSession = getItem(position);
         if (selectedSession == null) return true;
-        final TerminalSession session = selectedSession.getTerminalSession();
+        return showSessionActions(selectedSession.getTerminalSession(), position);
+    }
+
+    public boolean showSessionActions(TerminalSession session, int position) {
         String[] items = {mActivity.getString(R.string.action_session_rename), mActivity.getString(R.string.action_session_close)};
         new android.app.AlertDialog.Builder(mActivity)
             .setTitle(session.mSessionName == null || session.mSessionName.isEmpty() ? "[" + (position + 1) + "]" : session.mSessionName)

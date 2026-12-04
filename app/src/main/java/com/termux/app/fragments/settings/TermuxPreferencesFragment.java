@@ -9,7 +9,7 @@ import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceManager;
 
 import com.termux.R;
-import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.app.home.RecentSessions;
 
 @Keep
 public class TermuxPreferencesFragment extends PreferenceFragmentCompat {
@@ -30,13 +30,23 @@ public class TermuxPreferencesFragment extends PreferenceFragmentCompat {
 class TermuxPreferencesDataStore extends PreferenceDataStore {
 
     private final Context mContext;
-    private final TermuxAppSharedPreferences mPreferences;
 
     private static TermuxPreferencesDataStore mInstance;
 
     private TermuxPreferencesDataStore(Context context) {
-        mContext = context;
-        mPreferences = TermuxAppSharedPreferences.build(context, true);
+        mContext = context.getApplicationContext();
+    }
+
+    @Override
+    public void putBoolean(String key, boolean value) {
+        if (RecentSessions.KEY_SKIP_HOME.equals(key))
+            RecentSessions.preferences(mContext).edit().putBoolean(key, value).apply();
+    }
+
+    @Override
+    public boolean getBoolean(String key, boolean defaultValue) {
+        return RecentSessions.KEY_SKIP_HOME.equals(key)
+            ? RecentSessions.preferences(mContext).getBoolean(key, defaultValue) : defaultValue;
     }
 
     public static synchronized TermuxPreferencesDataStore getInstance(Context context) {

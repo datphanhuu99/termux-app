@@ -28,6 +28,15 @@ import android.widget.Toast;
 
 import com.termux.R;
 import com.termux.app.api.file.FileReceiverActivity;
+import com.termux.app.activities.SshHostsActivity;
+import com.termux.app.home.RecentSessions;
+import com.termux.app.home.TermuxHomeView;
+import com.termux.app.ssh.SshCommandBuilder;
+import com.termux.app.ssh.SshHost;
+import com.termux.app.ssh.SshHostStore;
+import com.termux.app.ssh.SshLauncher;
+import com.termux.app.terminal.io.TermuxConfigMenu;
+import com.termux.app.terminal.TerminalSessionTabs;
 import com.termux.app.terminal.TermuxActivityRootView;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
@@ -36,6 +45,8 @@ import com.termux.shared.activity.ActivityUtils;
 import com.termux.shared.activity.media.AppCompatActivityUtils;
 import com.termux.shared.data.IntentUtils;
 import com.termux.shared.android.PermissionUtils;
+import com.termux.shared.view.KeyboardUtils;
+import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.shared.data.DataUtils;
 import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.termux.TermuxConstants;
@@ -196,7 +207,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static final String ARG_TERMINAL_TOOLBAR_TEXT_INPUT = "terminal_toolbar_text_input";
     private static final String ARG_ACTIVITY_RECREATED = "activity_recreated";
 
+    private static final int REQUEST_SSH_HOSTS = 900;
+
+    private static final String ARG_SHOWING_HOME = "showing_home";
+
     private static final String LOG_TAG = "TermuxActivity";
+
+    private TermuxHomeView mHome;
+    private boolean mShowingHome;
+    private boolean mPreparingSession;
+    private Intent mPendingSshAction;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -254,6 +274,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         setNewSessionButtonView();
 
         setToggleKeyboardView();
+
+        mHome = findViewById(R.id.termux_home);
+        findViewById(R.id.terminal_menu_button).setOnClickListener(v -> TermuxConfigMenu.show(this, v));
+        boolean showHome = savedInstanceState == null
+            ? shouldShowHome(getIntent())
+            : savedInstanceState.getBoolean(ARG_SHOWING_HOME);
+        if (showHome) showHome();
 
         registerForContextMenu(mTerminalView);
 
@@ -327,6 +354,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // notification with the crash details if it did
         TermuxCrashUtils.notifyAppCrashFromCrashLogFile(this, LOG_TAG);
 
+        if (mShowingHome) mHome.render(this);
+
         mIsOnResumeAfterOnCreate = false;
     }
 
@@ -380,6 +409,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         super.onSaveInstanceState(savedInstanceState);
         saveTerminalToolbarTextInput(savedInstanceState);
         savedInstanceState.putBoolean(ARG_ACTIVITY_RECREATED, true);
+        savedInstanceState.putBoolean(ARG_SHOWING_HOME, mShowingHome);
     }
 
 
@@ -402,39 +432,167 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         final Intent intent = getIntent();
         setIntent(null);
 
-        if (mTermuxService.isTermuxSessionsEmpty()) {
-            if (mIsVisible) {
-                TermuxInstaller.setupBootstrapIfNeeded(TermuxActivity.this, () -> {
-                    if (mTermuxService == null) return; // Activity might have been destroyed.
-                    try {
-                        boolean launchFailsafe = false;
-                        if (intent != null && intent.getExtras() != null) {
-                            launchFailsafe = intent.getExtras().getBoolean(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false);
-                        }
-                        mTermuxTerminalSessionActivityClient.addNewSession(launchFailsafe, null);
-                    } catch (WindowManager.BadTokenException e) {
-                        // Activity finished - ignore.
-                    }
-                });
-            } else {
-                // The service connected while not in foreground - just bail out.
-                finishActivityIfNotFinishing();
-            }
+        // Update the TerminalSession and TerminalEmulator clients before opening a session.
+        mTermuxService.setTermuxTerminalSessionClient(mTermuxTerminalSessionActivityClient);
+
+        if (mPendingSshAction != null) {
+            Intent sshAction = mPendingSshAction;
+            mPendingSshAction = null;
+            launchSshAction(sshAction);
+        } else if (mShowingHome) {
+            mHome.render(this);
+        } else if (mIsVisible) {
+            openTerminalFromIntent(intent, !mIsActivityRecreated);
+        } else if (mTermuxService.isTermuxSessionsEmpty()) {
+            finishActivityIfNotFinishing();
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (mIsInvalidState) return;
+        if (shouldShowHome(intent)) {
+            setIntent(null);
+            showHome();
+        } else if (mTermuxService == null) {
+            setIntent(intent);
+            showTerminal();
         } else {
-            // If termux was started from launcher "New session" shortcut and activity is recreated,
-            // then the original intent will be re-delivered, resulting in a new session being re-added
-            // each time.
-            if (!mIsActivityRecreated && intent != null && Intent.ACTION_RUN.equals(intent.getAction())) {
-                // Android 7.1 app shortcut from res/xml/shortcuts.xml.
-                boolean isFailSafe = intent.getBooleanExtra(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false);
-                mTermuxTerminalSessionActivityClient.addNewSession(isFailSafe, null);
+            openTerminalFromIntent(intent, true);
+        }
+    }
+
+    private boolean shouldShowHome(Intent intent) {
+        return intent != null && Intent.ACTION_MAIN.equals(intent.getAction())
+            && !RecentSessions.preferences(this).getBoolean(RecentSessions.KEY_SKIP_HOME, false);
+    }
+
+    private void openTerminalFromIntent(Intent intent, boolean allowNewSessionShortcut) {
+        if (allowNewSessionShortcut && intent != null && Intent.ACTION_RUN.equals(intent.getAction())) {
+            createLocalSession(intent.getBooleanExtra(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false), null);
+        } else {
+            TerminalSession target = mTermuxTerminalSessionActivityClient.getCurrentStoredSessionOrLast();
+            if (target != null) {
+                openSession(target);
             } else {
-                mTermuxTerminalSessionActivityClient.setCurrentSession(mTermuxTerminalSessionActivityClient.getCurrentStoredSessionOrLast());
+                createLocalSession(false, null);
             }
         }
+    }
 
-        // Update the {@link TerminalSession} and {@link TerminalEmulator} clients.
-        mTermuxService.setTermuxTerminalSessionClient(mTermuxTerminalSessionActivityClient);
+    public boolean isShowingHome() {
+        return mShowingHome;
+    }
+
+    public void showHome() {
+        mShowingHome = true;
+        mTermuxTerminalViewClient.onStop();
+        KeyboardUtils.hideSoftKeyboard(this, mTerminalView);
+        getDrawer().closeDrawers();
+        findViewById(R.id.activity_termux_root_relative_layout).setVisibility(View.GONE);
+        mHome.setVisibility(View.VISIBLE);
+        mHome.render(this);
+    }
+
+    private void showTerminal() {
+        if (!mShowingHome) return;
+        mShowingHome = false;
+        mHome.setVisibility(View.GONE);
+        findViewById(R.id.activity_termux_root_relative_layout).setVisibility(View.VISIBLE);
+        mTermuxTerminalViewClient.onResume();
+    }
+
+    public void openSession(TerminalSession session) {
+        if (mTermuxService == null || mTermuxService.getIndexOfSession(session) < 0) return;
+        boolean openedFromHome = mShowingHome;
+        showTerminal();
+        boolean alreadySelected = getCurrentSession() == session;
+        mTermuxTerminalSessionActivityClient.setCurrentSession(session);
+        if (openedFromHome && alreadySelected) onTerminalSessionSelected(session);
+    }
+
+    public void createLocalSession(boolean failsafe, String name) {
+        prepareSession(() -> mTermuxTerminalSessionActivityClient.addNewSession(failsafe, name));
+    }
+
+    public void openSshHost(SshHost host) {
+        TerminalSession live = TermuxHomeView.findRunningHost(mTermuxService, host);
+        if (live != null) {
+            openSession(live);
+        } else {
+            runSshSession("ssh:" + host.displayName(), SshCommandBuilder.connectScript(host));
+        }
+    }
+
+    private void launchSshAction(Intent data) {
+        String name = data.getStringExtra(SshHostsActivity.EXTRA_SESSION_NAME);
+        String script = data.getStringExtra(SshHostsActivity.EXTRA_SESSION_SCRIPT);
+        if (name != null && script != null) runSshSession(name, script);
+    }
+
+    private void runSshSession(String name, String script) {
+        prepareSession(() -> {
+            if (!mTermuxTerminalSessionActivityClient.canAddSession()) return;
+            TerminalSession created = SshLauncher.createSession(mTermuxService, name, script);
+            if (created != null) {
+                openSession(created);
+            } else {
+                showToast(getString(R.string.error_home_ssh_start), true);
+            }
+        });
+    }
+
+    private void prepareSession(Runnable action) {
+        if (mTermuxService == null || mPreparingSession || isFinishing()) return;
+        mPreparingSession = true;
+        try {
+            TermuxInstaller.setupBootstrapIfNeeded(this, () -> {
+                mPreparingSession = false;
+                if (mTermuxService != null && !isFinishing()) action.run();
+            });
+        } catch (WindowManager.BadTokenException e) {
+            mPreparingSession = false;
+        }
+    }
+
+    public void openSettings() {
+        ActivityUtils.startActivity(this, new Intent(this, SettingsActivity.class));
+    }
+
+    public void openSshHosts(boolean addHost) {
+        Intent intent = new Intent(this, SshHostsActivity.class);
+        intent.putExtra(SshHostsActivity.EXTRA_ADD_HOST, addHost);
+        startActivityForResult(intent, REQUEST_SSH_HOSTS);
+    }
+
+    public void onTerminalSessionSelected(TerminalSession session) {
+        if (mShowingHome || mTermuxService == null) return;
+        mTermuxTerminalSessionActivityClient.setCurrentStoredSession();
+        TermuxSession item = mTermuxService.getTermuxSessionForTerminalSession(session);
+        if (item != null) {
+            for (SshHost host : SshHostStore.load(this)) {
+                if (SshLauncher.matchesHost(item, host)) {
+                    RecentSessions.record(this, new RecentSessions.Entry(session.mHandle, host.displayName(),
+                        SshLauncher.hostKey(host), false));
+                    updateSessionTabs();
+                    return;
+                }
+            }
+            if (TermuxHomeView.isLocalShell(item)) {
+                RecentSessions.record(this, new RecentSessions.Entry(session.mHandle,
+                    TermuxHomeView.sessionName(this, session, mTermuxService.getIndexOfSession(session) + 1),
+                    "", item.getExecutionCommand().isFailsafe));
+            }
+        }
+        updateSessionTabs();
+    }
+
+    private void updateSessionTabs() {
+        if (mTermuxService == null) return;
+        TerminalSessionTabs tabs = findViewById(R.id.terminal_tabs_scroll);
+        tabs.render(mTermuxService.getTermuxSessions(), getCurrentSession(), this::openSession,
+            mTermuxSessionListViewController::showSessionActions);
     }
 
     @Override
@@ -591,7 +749,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private void setToggleKeyboardView() {
-        for (int id : new int[]{R.id.toggle_keyboard_button, R.id.drawer_keyboard_button}) {
+        for (int id : new int[]{R.id.toggle_keyboard_button, R.id.drawer_keyboard_button,
+            R.id.terminal_keyboard_button}) {
             View button = findViewById(id);
             button.setOnClickListener(v -> {
                 mTermuxTerminalViewClient.onToggleSoftKeyboardRequest();
@@ -613,6 +772,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public void onBackPressed() {
         if (getDrawer().isDrawerOpen(Gravity.LEFT)) {
             getDrawer().closeDrawers();
+        } else if (!mShowingHome) {
+            showHome();
         } else {
             finishActivityIfNotFinishing();
         }
@@ -692,7 +853,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Hook system menu to show context menu instead. */
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        mTerminalView.showContextMenu();
+        if (!mShowingHome) mTerminalView.showContextMenu();
         return false;
     }
 
@@ -834,6 +995,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_SSH_HOSTS && resultCode == RESULT_OK && data != null) {
+            if (mTermuxService == null) {
+                mPendingSshAction = data;
+            } else {
+                launchSshAction(data);
+            }
+            return;
+        }
         Logger.logVerbose(LOG_TAG, "onActivityResult: requestCode: " + requestCode + ", resultCode: "  + resultCode + ", data: "  + IntentUtils.getIntentString(data));
         if (requestCode == PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) {
             requestStoragePermission(true);
@@ -898,7 +1067,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
 
     public void termuxSessionListNotifyUpdated() {
-        mTermuxSessionListViewController.notifyDataSetChanged();
+        if (mTermuxSessionListViewController != null) mTermuxSessionListViewController.notifyDataSetChanged();
+        updateSessionTabs();
+        if (mShowingHome && mIsVisible) mHome.render(this);
     }
 
     public boolean isVisible() {

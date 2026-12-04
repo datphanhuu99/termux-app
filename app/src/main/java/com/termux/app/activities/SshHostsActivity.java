@@ -43,6 +43,10 @@ import java.util.List;
 /** Saved SSH hosts: one tap connects and attaches amux/tmux session with auto-reconnect. */
 public class SshHostsActivity extends AppCompatActivity {
 
+    public static final String EXTRA_ADD_HOST = "add_host";
+    public static final String EXTRA_SESSION_NAME = "session_name";
+    public static final String EXTRA_SESSION_SCRIPT = "session_script";
+
     private List<SshHost> mHosts = new ArrayList<>();
     private ArrayAdapter<String> mAdapter;
 
@@ -65,7 +69,7 @@ public class SshHostsActivity extends AppCompatActivity {
 
         root.addView(button(R.string.action_ssh_add_host, () -> editHost(-1)));
         root.addView(button(R.string.action_ssh_generate_key, () ->
-            SshLauncher.runInNewSession(this, "ssh-keygen", SshCommandBuilder.generateKeyScript())));
+            runInTerminal("ssh-keygen", SshCommandBuilder.generateKeyScript())));
         root.addView(button(R.string.action_ssh_copy_public_key, this::copyPublicKey));
 
         ListView list = new ListView(this);
@@ -77,6 +81,7 @@ public class SshHostsActivity extends AppCompatActivity {
 
         setContentView(root);
         reload();
+        if (getIntent().getBooleanExtra(EXTRA_ADD_HOST, false)) editHost(-1);
     }
 
     private void reload() {
@@ -89,9 +94,18 @@ public class SshHostsActivity extends AppCompatActivity {
         mAdapter.notifyDataSetChanged();
     }
 
-    private void connect(SshHost h) {
-        SshLauncher.runInNewSession(this, "ssh:" + h.displayName(), SshCommandBuilder.connectScript(h));
+    private void runInTerminal(String name, String script) {
+        if (getCallingActivity() == null) {
+            SshLauncher.runInNewSession(this, name, script);
+        } else {
+            setResult(RESULT_OK, new Intent().putExtra(EXTRA_SESSION_NAME, name)
+                .putExtra(EXTRA_SESSION_SCRIPT, script));
+        }
         finish();
+    }
+
+    private void connect(SshHost h) {
+        runInTerminal("ssh:" + h.displayName(), SshCommandBuilder.connectScript(h));
     }
 
     private void showHostActions(int pos) {
@@ -105,8 +119,7 @@ public class SshHostsActivity extends AppCompatActivity {
                 case 0: connect(h); break;
                 case 1: editHost(pos); break;
                 case 2:
-                    SshLauncher.runInNewSession(this, "ssh-copy-key:" + h.displayName(), SshCommandBuilder.installKeyScript(h));
-                    finish();
+                    runInTerminal("ssh-copy-key:" + h.displayName(), SshCommandBuilder.installKeyScript(h));
                     break;
                 case 3:
                     mHosts.remove(pos);
@@ -115,8 +128,7 @@ public class SshHostsActivity extends AppCompatActivity {
                     break;
                 case 4:
                     askText(h, R.string.label_ssh_remote_path, "~/", path -> {
-                        SshLauncher.runInNewSession(this, "scp-get:" + h.displayName(), SshCommandBuilder.downloadScript(h, path));
-                        finish();
+                        runInTerminal("scp-get:" + h.displayName(), SshCommandBuilder.downloadScript(h, path));
                     });
                     break;
                 case 5:
@@ -127,8 +139,7 @@ public class SshHostsActivity extends AppCompatActivity {
                     startActivityForResult(pick, REQUEST_PICK_UPLOAD);
                     break;
                 case 6:
-                    SshLauncher.runInNewSession(this, "sftp:" + h.displayName(), SshCommandBuilder.sftpScript(h));
-                    finish();
+                    runInTerminal("sftp:" + h.displayName(), SshCommandBuilder.sftpScript(h));
                     break;
             }
         }).show();
@@ -165,9 +176,8 @@ public class SshHostsActivity extends AppCompatActivity {
             return;
         }
         askText(h, R.string.label_ssh_remote_dir, "~/", dir -> {
-            SshLauncher.runInNewSession(this, "scp-put:" + h.displayName(),
+            runInTerminal("scp-put:" + h.displayName(),
                 SshCommandBuilder.uploadScript(h, local.getAbsolutePath(), dir, true));
-            finish();
         });
     }
 
@@ -209,7 +219,9 @@ public class SshHostsActivity extends AppCompatActivity {
             .setTitle(old == null ? R.string.action_ssh_add_host : R.string.action_ssh_edit)
             .setView(scroll)
             .setPositiveButton(android.R.string.ok, null)
-            .setNegativeButton(android.R.string.cancel, null)
+            .setNegativeButton(android.R.string.cancel, (d, which) -> {
+                if (getIntent().getBooleanExtra(EXTRA_ADD_HOST, false)) finish();
+            })
             .create();
         dialog.setOnShowListener(di -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             int p;
@@ -225,7 +237,11 @@ public class SshHostsActivity extends AppCompatActivity {
             SshHostStore.save(this, mHosts);
             reload();
             dialog.dismiss();
+            if (getIntent().getBooleanExtra(EXTRA_ADD_HOST, false)) finish();
         }));
+        if (getIntent().getBooleanExtra(EXTRA_ADD_HOST, false)) {
+            dialog.setOnCancelListener(ignored -> finish());
+        }
         dialog.show();
     }
 

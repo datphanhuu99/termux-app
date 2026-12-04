@@ -69,7 +69,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         // The service has connected, but data may have changed since we were last in the foreground.
         // Get the session stored in shared preferences stored by {@link #onStop} if its valid,
         // otherwise get the last session currently running.
-        if (mActivity.getTermuxService() != null) {
+        if (mActivity.getTermuxService() != null && !mActivity.isShowingHome()) {
             setCurrentSession(getCurrentStoredSessionOrLast());
             termuxSessionListNotifyUpdated();
         }
@@ -95,7 +95,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     public void onStop() {
         // Store current session in shared preferences so that it can be restored later in
         // {@link #onStart} if needed.
-        setCurrentStoredSession();
+        if (!mActivity.isShowingHome()) setCurrentStoredSession();
 
         // Release mBellSoundPool resources, specially to prevent exceptions like the following to be thrown
         // java.util.concurrent.TimeoutException: android.media.SoundPool.finalize() timed out after 10 seconds
@@ -178,6 +178,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
                 removeFinishedSession(finishedSession);
             }
         }
+        termuxSessionListNotifyUpdated();
     }
 
     @Override
@@ -298,6 +299,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         if (mActivity.getTerminalView().attachSession(session)) {
             // notify about switched session if not already displaying the session
             notifyOfSessionChange();
+            mActivity.onTerminalSessionSelected(session);
         }
 
         // We call the following even when the session is already being displayed since config may
@@ -307,7 +309,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     }
 
     void notifyOfSessionChange() {
-        if (!mActivity.isVisible()) return;
+        if (!mActivity.isVisible() || mActivity.isShowingHome()) return;
 
         if (!mActivity.getProperties().areTerminalSessionChangeToastsDisabled()) {
             TerminalSession session = mActivity.getCurrentSession();
@@ -363,31 +365,29 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         }
     }
 
-    public void addNewSession(boolean isFailSafe, String sessionName) {
+    public boolean canAddSession() {
         TermuxService service = mActivity.getTermuxService();
-        if (service == null) return;
+        if (service == null) return false;
+        if (service.getTermuxSessionsSize() < MAX_SESSIONS) return true;
 
-        if (service.getTermuxSessionsSize() >= MAX_SESSIONS) {
-            new AlertDialog.Builder(mActivity).setTitle(R.string.title_max_terminals_reached).setMessage(R.string.msg_max_terminals_reached)
-                .setPositiveButton(android.R.string.ok, null).show();
-        } else {
-            TerminalSession currentSession = mActivity.getCurrentSession();
+        new AlertDialog.Builder(mActivity).setTitle(R.string.title_max_terminals_reached)
+            .setMessage(R.string.msg_max_terminals_reached)
+            .setPositiveButton(android.R.string.ok, null).show();
+        return false;
+    }
 
-            String workingDirectory;
-            if (currentSession == null) {
-                workingDirectory = mActivity.getProperties().getDefaultWorkingDirectory();
-            } else {
-                workingDirectory = currentSession.getCwd();
-            }
+    public void addNewSession(boolean isFailSafe, String sessionName) {
+        if (!canAddSession()) return;
+        TerminalSession currentSession = mActivity.getCurrentSession();
+        String workingDirectory = currentSession == null || mActivity.isShowingHome()
+            ? mActivity.getProperties().getDefaultWorkingDirectory() : currentSession.getCwd();
 
-            TermuxSession newTermuxSession = service.createTermuxSession(null, null, null, workingDirectory, isFailSafe, sessionName);
-            if (newTermuxSession == null) return;
+        TermuxSession newTermuxSession = mActivity.getTermuxService().createTermuxSession(
+            null, null, null, workingDirectory, isFailSafe, sessionName);
+        if (newTermuxSession == null) return;
 
-            TerminalSession newTerminalSession = newTermuxSession.getTerminalSession();
-            setCurrentSession(newTerminalSession);
-
-            mActivity.getDrawer().closeDrawers();
-        }
+        mActivity.openSession(newTermuxSession.getTerminalSession());
+        mActivity.getDrawer().closeDrawers();
     }
 
     public void setCurrentStoredSession() {
@@ -441,16 +441,18 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
         int size = service.getTermuxSessionsSize();
         if (size == 0) {
-            // There are no sessions to show, so finish the activity.
-            mActivity.finishActivityIfNotFinishing();
-        } else {
-            if (index >= size) {
-                index = size - 1;
-            }
-            TermuxSession termuxSession = service.getTermuxSession(index);
+            mActivity.getTerminalView().attachSession(null);
+            mActivity.getPreferences().setCurrentSession(null);
+            mActivity.showHome();
+        } else if (mActivity.getCurrentSession() == finishedSession && !mActivity.isShowingHome()) {
+            TermuxSession termuxSession = service.getTermuxSession(index < 0 ? size - 1 : Math.min(index, size - 1));
             if (termuxSession != null)
                 setCurrentSession(termuxSession.getTerminalSession());
         }
+    }
+
+    public void onServiceStopRequested() {
+        mActivity.finishActivityIfNotFinishing();
     }
 
     public void termuxSessionListNotifyUpdated() {

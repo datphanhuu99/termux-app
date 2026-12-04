@@ -120,6 +120,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         mActivity.getTerminalView().invalidate();
         // Recreate the keyboard connection after a Settings toggle, without reloading a file.
         mActivity.getTerminalView().refreshImeInputMode();
+        if (mActivity.isShowingHome()) return;
+
         // Show the soft keyboard if required
         setSoftKeyboardState(true, mActivity.isActivityRecreated());
 
@@ -155,6 +157,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      * Should be called when mActivity.reloadActivityStyling() is called
      */
     public void onReloadActivityStyling() {
+        if (mActivity.isShowingHome()) return;
+
         // Show the soft keyboard if required
         setSoftKeyboardState(false, true);
 
