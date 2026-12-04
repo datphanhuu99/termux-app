@@ -503,6 +503,10 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
                 try (InputStream in = new FileInputStream(colorsFile)) {
                     props.load(in);
                 }
+            } else {
+                try (InputStream in = mActivity.getAssets().open("default-colors.properties")) {
+                    props.load(in);
+                } catch (Exception ignored) {}
             }
 
             TerminalColors.COLOR_SCHEME.updateWith(props);
@@ -512,10 +516,18 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             }
             updateBackgroundColor();
 
-            final Typeface newTypeface = (fontFile.exists() && fontFile.length() > 0) ? Typeface.createFromFile(fontFile) : Typeface.MONOSPACE;
+            final Typeface newTypeface = (fontFile.exists() && fontFile.length() > 0) ? Typeface.createFromFile(fontFile) : defaultTypeface();
             mActivity.getTerminalView().setTypeface(newTypeface);
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Error in checkForFontAndColors()", e);
+        }
+    }
+
+    private Typeface defaultTypeface() {
+        try {
+            return Typeface.createFromAsset(mActivity.getAssets(), "default-font.ttf");
+        } catch (Exception e) {
+            return Typeface.MONOSPACE;
         }
     }
 
