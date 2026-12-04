@@ -4,6 +4,7 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 
 import static org.junit.Assert.assertEquals;
 
@@ -37,6 +38,22 @@ public class TermuxUrlUtilsTest {
         }
         assertEquals(Arrays.asList("/sdcard/report.txt", "./my notes.txt", "../archive/log.txt",
             "file:///sdcard/.notes.txt", "https://example.org/file.txt"), links);
+    }
+
+    @Test
+    public void preservesQuotedRelativePaths() {
+        String line = "cat \"notes/my report.txt\" '.config/settings backup.json'";
+        ArrayList<String> links = new ArrayList<>();
+        for (int[] range : TermuxUrlUtils.findLinks(line)) {
+            links.add(line.substring(range[0], range[1]));
+        }
+        assertEquals(Arrays.asList("notes/my report.txt", ".config/settings backup.json"), links);
+    }
+
+    @Test
+    public void extractsLongHostWithoutRecursiveMatching() {
+        String url = "https://" + String.join("", Collections.nCopies(8192, "a")) + ".org/path";
+        assertEquals(Collections.singletonList(url), new ArrayList<>(TermuxUrlUtils.extractUrls(url + ")")));
     }
 
     @Test

@@ -240,7 +240,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                 switch (which) {
                     case 0: // Open
                         if (isFile) handleTerminalFile(link, scheme == null ? null : uri, session, false);
-                        else ShareUtils.openUrl(mActivity, link);
+                        else ShareUtils.openUrl(mActivity, uri.normalizeScheme().toString());
                         break;
                     case 1: // Copy
                         ShareUtils.copyTextToClipboard(mActivity, link);

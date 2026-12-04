@@ -11,12 +11,11 @@ import java.util.regex.Pattern;
 public class TermuxUrlUtils {
 
     public static Pattern URL_MATCH_REGEX;
-    private static final String EXPLICIT_PATH = "(?:~?/|\\.{1,2}/)";
+    private static final String PATH_PREFIX = "(?:~?/|\\.{1,2}/|[\\p{L}\\p{N}_.-]+/)(?!/)";
     private static final String PATH_CHAR = "[^\\s\\p{Cntrl}\"'<>|{}]";
     private static final Pattern FILE_PATH_REGEX = Pattern.compile(
-        "(?<![\\p{L}\\p{N}_./~:%-])(?:\"(" + EXPLICIT_PATH + "[^\"\\r\\n]+)\"|'("
-            + EXPLICIT_PATH + "[^'\\r\\n]+)'|(" + EXPLICIT_PATH + "(?!/)" + PATH_CHAR + "+|"
-            + "[\\p{L}\\p{N}_-][\\p{L}\\p{N}_.-]*/" + PATH_CHAR + "+))");
+        "(?<![\\p{L}\\p{N}_./~:%-])(?:\"(" + PATH_PREFIX + "[^\"\\r\\n]+)\"|'("
+            + PATH_PREFIX + "[^'\\r\\n]+)'|(" + PATH_PREFIX + PATH_CHAR + "+))");
 
     public static Pattern getUrlMatchRegex() {
         if (URL_MATCH_REGEX != null) return URL_MATCH_REGEX;
@@ -66,14 +65,13 @@ public class TermuxUrlUtils {
         // Begin host group.
         regex_sb.append("(?:");
 
-        // IP address (from http://www.regular-expressions.info/examples.html).
-        regex_sb.append("(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)|");
-
         // Bracketed IPv6 address.
         regex_sb.append("\\[[0-9a-f:.]+(?:%[a-z0-9._~-]+)?\\]|");
 
-        // Host name or domain.
-        regex_sb.append("(?:(?:[a-z\\u00a1-\\uffff0-9]-*)*[a-z\\u00a1-\\uffff0-9]+)(?:(?:\\.(?:[a-z\\u00a1-\\uffff0-9]-*)*[a-z\\u00a1-\\uffff0-9]+)*(?:\\.(?:[a-z\\u00a1-\\uffff0-9]-*){1,}[a-z\\u00a1-\\uffff0-9]{1,}))?|");
+        // Host name, domain or IPv4 address. A character class avoids recursive matching on long output.
+        String hostChar = "a-z0-9\\p{L}\\p{M}\\p{N}";
+        regex_sb.append("[").append(hostChar).append("](?:[")
+            .append(hostChar).append(".-]*[").append(hostChar).append("])?|");
 
         // A local file URI can start with a hidden or percent-encoded path component.
         regex_sb.append("/[a-zA-Z0-9%._~-]+");
