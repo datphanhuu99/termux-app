@@ -22,8 +22,9 @@ public class RemoteMuxSessionTest {
 
     @Test public void operationsUseStableTmuxIdAndQuoteNames() {
         RemoteMuxSession session = RemoteMuxSession.parse("tmux\t$1\twork\t345:12\t0").get(0);
-        assertEquals("tmux attach-session -t '$1'", session.attach());
         String guard = "tmux if-shell -F -t '$1' '#{==:#{pid}:#{session_created},345:12}' ";
+        assertEquals(guard + SshCommandBuilder.shellQuote("attach-session -t '$1'") + " "
+            + SshCommandBuilder.shellQuote("display-message -p 'Session is no longer available.'"), session.attach());
         assertEquals(guard + SshCommandBuilder.shellQuote("kill-session -t '$1' ; display-message -p termux-mux-changed"),
             session.close());
         assertEquals(guard + SshCommandBuilder.shellQuote("rename-session -t '$1' -- '-new' ; display-message -p termux-mux-changed"),

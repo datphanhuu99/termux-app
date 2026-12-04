@@ -29,7 +29,10 @@ public final class RemoteMuxSession {
     }
 
     public String attach() {
-        return mux + " attach-session -t " + shellQuote(target);
+        String command = "attach-session -t " + shellQuote(target);
+        if (!canModify()) return mux + " " + command;
+        return sessionGuard() + shellQuote(command) + " "
+            + shellQuote("display-message -p 'Session is no longer available.'");
     }
 
     public String rename(String newName) {
@@ -51,9 +54,12 @@ public final class RemoteMuxSession {
 
     private String change(String command) {
         if (!canModify()) throw new IllegalStateException("Missing remote session identity");
+        return sessionGuard() + shellQuote(command + " ; display-message -p " + CHANGE_OK);
+    }
+
+    private String sessionGuard() {
         String sameSession = "#{==:#{pid}:#{session_created}," + generation + "}";
-        return mux + " if-shell -F -t " + shellQuote(target) + " " + shellQuote(sameSession)
-            + " " + shellQuote(command + " ; display-message -p " + CHANGE_OK);
+        return mux + " if-shell -F -t " + shellQuote(target) + " " + shellQuote(sameSession) + " ";
     }
 
     public static boolean validName(String name) {
