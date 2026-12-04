@@ -26,6 +26,7 @@ public final class TermuxConfigMenu {
     private static final int ID_SSH_HOSTS = 6;
     private static final int ID_RECENT_CLIPBOARD = 7;
     private static final int ID_HOME = 8;
+    private static final int ID_ATTACHMENT_FOLDER = 9;
 
     private TermuxConfigMenu() {}
 
@@ -43,6 +44,7 @@ public final class TermuxConfigMenu {
         menu.add(Menu.NONE, ID_RECENT_CLIPBOARD, 7, R.string.recent_clipboard_title);
         menu.add(Menu.NONE, ID_SETTINGS, 10, R.string.action_config_menu_settings);
         menu.add(Menu.NONE, ID_EXTRA_KEYS, 15, R.string.action_config_menu_extra_keys);
+        menu.add(Menu.NONE, ID_ATTACHMENT_FOLDER, 17, R.string.attachment_folder);
         menu.add(Menu.NONE, ID_KEYBOARD, 20, R.string.action_toggle_soft_keyboard);
         menu.add(Menu.NONE, ID_DRAWER, 30, R.string.action_config_menu_sessions);
         menu.add(Menu.NONE, ID_RELOAD, 40, R.string.action_config_menu_reload);
@@ -63,6 +65,9 @@ public final class TermuxConfigMenu {
                     return true;
                 case ID_EXTRA_KEYS:
                     ActivityUtils.startActivity(activity, new Intent(activity, ExtraKeysSettingsActivity.class));
+                    return true;
+                case ID_ATTACHMENT_FOLDER:
+                    activity.getAttachments().configure();
                     return true;
                 case ID_KEYBOARD:
                     if (activity.getTermuxTerminalViewClient() != null)

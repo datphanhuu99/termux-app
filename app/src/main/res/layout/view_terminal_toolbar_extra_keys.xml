@@ -23,6 +23,15 @@
     </HorizontalScrollView>
 
     <ImageButton
+        android:id="@+id/terminal_attachment_button"
+        android:layout_width="48dp"
+        android:layout_height="match_parent"
+        android:background="?attr/selectableItemBackground"
+        android:contentDescription="@string/attachment_pick"
+        android:src="@drawable/ic_terminal_attachment"
+        app:tint="@color/terminal_home_text" />
+
+    <ImageButton
         android:id="@+id/terminal_navigation_gesture_button"
         android:layout_width="48dp"
         android:layout_height="match_parent"

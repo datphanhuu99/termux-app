@@ -30,6 +30,7 @@ import android.widget.Toast;
 import com.termux.R;
 import com.termux.app.api.file.FileReceiverActivity;
 import com.termux.app.activities.SshHostsActivity;
+import com.termux.app.attachment.TerminalAttachments;
 import com.termux.app.home.RecentSessions;
 import com.termux.app.home.TermuxHomeView;
 import com.termux.app.ssh.SshCommandBuilder;
@@ -225,11 +226,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mShowingHome;
     private boolean mPreparingSession;
     private Intent mPendingSshAction;
+    private final TerminalAttachments attachments = new TerminalAttachments(this);
+
+    public TerminalAttachments getAttachments() {
+        return attachments;
+    }
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         Logger.logDebug(LOG_TAG, "onCreate");
         mIsOnResumeAfterOnCreate = true;
+        attachments.restore(savedInstanceState);
 
         if (savedInstanceState != null)
             mIsActivityRecreated = savedInstanceState.getBoolean(ARG_ACTIVITY_RECREATED, false);
@@ -398,6 +405,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     public void onDestroy() {
         if (mQuickSessions != null) mQuickSessions.destroy();
+        attachments.closeProgress();
         super.onDestroy();
 
         Logger.logDebug(LOG_TAG, "onDestroy");
@@ -423,6 +431,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         super.onSaveInstanceState(savedInstanceState);
         saveTerminalToolbarTextInput(savedInstanceState);
+        attachments.save(savedInstanceState);
         savedInstanceState.putBoolean(ARG_ACTIVITY_RECREATED, true);
         savedInstanceState.putBoolean(ARG_SHOWING_HOME, mShowingHome);
         if (mTerminalView != null) {
@@ -477,6 +486,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         } else if (mTermuxService.isTermuxSessionsEmpty()) {
             finishActivityIfNotFinishing();
         }
+        attachments.transferWhenConnected();
     }
 
     @Override
@@ -1093,6 +1103,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == TerminalAttachments.REQUEST_PICK) {
+            attachments.result(resultCode, data);
+            return;
+        }
         if (requestCode == REQUEST_SSH_HOSTS && resultCode == RESULT_OK && data != null) {
             if (mTermuxService == null) {
                 mPendingSshAction = data;

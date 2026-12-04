@@ -93,6 +93,10 @@ public class ShortcutBarTest {
         View gestureButton = toolbar.findViewById(R.id.terminal_navigation_gesture_button);
         assertSame(toolbar, gestureButton.getParent());
         assertEquals(240, gestureButton.getRight());
+        View attachmentButton = toolbar.findViewById(R.id.terminal_attachment_button);
+        assertSame(toolbar, attachmentButton.getParent());
+        assertEquals(gestureButton.getLeft(), attachmentButton.getRight());
+        assertEquals(context.getString(R.string.attachment_pick), attachmentButton.getContentDescription());
         assertTrue(scroll.canScrollHorizontally(1));
         scroll.scrollTo(keys.getWidth(), 0);
         assertTrue(scroll.canScrollHorizontally(-1));

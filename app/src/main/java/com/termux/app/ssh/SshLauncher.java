@@ -44,6 +44,13 @@ public final class SshLauncher {
         return null;
     }
 
+    /** Recognize saved SSH sessions even if the profile was edited or removed. */
+    public static boolean isManagedSshSession(TermuxSession session) {
+        String script = sessionScript(session);
+        return script != null && (script.startsWith("# termux-mux ")
+            || script.contains("echo '[ssh] connection lost, reconnecting"));
+    }
+
     private static String sessionScript(TermuxSession session) {
         if (session == null) return null;
         String[] args = session.getExecutionCommand().arguments;
