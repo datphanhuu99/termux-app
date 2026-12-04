@@ -45,6 +45,13 @@ public class OscClipboardTest {
     }
 
     @Test
+    public void controlBytesInMalformedPayloadDoNotAffectTheTerminalOrClipboard() {
+        append("A\033]52;c;aGVs\r\nbG8=\007B");
+        assertEquals(0, copies.size());
+        assertEquals("AB", emulator.getSelectedText(0, 0, 79, 0));
+    }
+
+    @Test
     public void acceptsLargeWritesAndDiscardsOversizedPayloadUntilTerminator() {
         char[] data = new char[24 * 1024];
         Arrays.fill(data, 'Y');

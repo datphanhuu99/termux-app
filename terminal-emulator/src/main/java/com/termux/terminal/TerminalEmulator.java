@@ -760,14 +760,8 @@ public final class TerminalEmulator {
     public void processCodePoint(int b) {
         mScreen.doTerminalBitmapsGC(300000);
 
-        if (mDiscardOscClipboard) {
-            // The rest of this oversized payload still belongs to the escape sequence.
-            if (b == 7 || b == 24 || b == 26 || (mEscapeState == ESC_OSC__ESC && b == '\\')) {
-                clearOscTypeVariables();
-                finishSequence();
-            } else {
-                mEscapeState = b == 27 ? ESC_OSC__ESC : ESC_OSC;
-            }
+        if (mOscType == 52 && (mEscapeState == ESC_OSC || mEscapeState == ESC_OSC__ESC)) {
+            receiveOscClipboard(b);
             return;
         }
 
@@ -2659,7 +2653,7 @@ public final class TerminalEmulator {
                 continueSequence(ESC_OSC__ESC);
                 break;
             default:
-                if (!collectOscArg(b)) return;
+                if (!collectTerminalControlArgs(b)) return;
                 if (mOscType == -1) {
                     setOscTypeVariables();
                 }
@@ -2679,22 +2673,31 @@ public final class TerminalEmulator {
             default:
                 // The ESC character was not followed by a \, so insert the ESC and
                 // the current character in arg buffer.
-                if (!collectOscArg(27)) return;
-                if (!collectOscArg(b)) return;
+                if (!collectTerminalControlArgs(27)) return;
+                if (!collectTerminalControlArgs(b)) return;
                 continueSequence(ESC_OSC);
                 break;
         }
     }
 
-    private boolean collectOscArg(int b) {
-        if (mOscType == 52 && mTerminalControlArgs.length() >= OSC_CLIPBOARD_MAX_LENGTH) {
+    private void receiveOscClipboard(int b) {
+        boolean afterEscape = mEscapeState == ESC_OSC__ESC;
+        if (b == 7 || (afterEscape && b == '\\') || b == 24 || b == 26) {
+            if (!mDiscardOscClipboard) {
+                if (b == 7 && !afterEscape) doOsc("\007");
+                if (b == '\\') doOsc("\033\\");
+            }
             clearTerminalControlArgs();
+            clearOscTypeVariables();
+            finishSequence();
+        } else if (mDiscardOscClipboard || afterEscape || (b < 32 && b != 27) || b == 127
+            || (b != 27 && mTerminalControlArgs.length() >= OSC_CLIPBOARD_MAX_LENGTH)) {
+            // Consume malformed or oversized data until the string ends.
             mDiscardOscClipboard = true;
-            // An ESC collected here is replayed only after a non-terminator has followed it.
-            continueSequence(ESC_OSC);
-            return false;
+            mEscapeState = b == 27 ? ESC_OSC__ESC : ESC_OSC;
+        } else {
+            receiveOsc(b);
         }
-        return collectTerminalControlArgs(b);
     }
 
     /**
