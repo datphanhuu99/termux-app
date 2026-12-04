@@ -12,6 +12,8 @@
     ]>
 
 <resources>
+    <string name="action_enable_navigation_gestures">Gesture navigation off. Turn on</string>
+    <string name="action_disable_navigation_gestures">Gesture navigation on. Turn off</string>
 
     <string name="application_name">&TERMUX_APP_NAME;</string>
     <string name="shared_user_label">&TERMUX_APP_NAME; user</string>

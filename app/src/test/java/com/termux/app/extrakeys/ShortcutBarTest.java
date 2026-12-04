@@ -63,9 +63,9 @@ public class ShortcutBarTest {
     public void allCapsPreferenceAppliesToKeysButPreservesCommandCase() throws Exception {
         ContextThemeWrapper context = new ContextThemeWrapper(RuntimeEnvironment.getApplication(),
             R.style.Theme_TermuxActivity_DayNight_NoActionBar);
-        HorizontalScrollView scroll = (HorizontalScrollView) LayoutInflater.from(context)
+        View toolbar = LayoutInflater.from(context)
             .inflate(R.layout.view_terminal_toolbar_extra_keys, null);
-        ExtraKeysView keys = scroll.findViewById(R.id.terminal_toolbar_extra_keys);
+        ExtraKeysView keys = toolbar.findViewById(R.id.terminal_toolbar_extra_keys);
         keys.setButtonTextAllCaps(true);
         keys.reload(layout("[['a',{text:'ls -a'}]]"), 48);
 
@@ -81,14 +81,18 @@ public class ShortcutBarTest {
     public void toolbarScrollsWhenButtonsExceedTheViewport() throws Exception {
         ContextThemeWrapper context = new ContextThemeWrapper(RuntimeEnvironment.getApplication(),
             R.style.Theme_TermuxActivity_DayNight_NoActionBar);
-        HorizontalScrollView scroll = (HorizontalScrollView) LayoutInflater.from(context)
+        View toolbar = LayoutInflater.from(context)
             .inflate(R.layout.view_terminal_toolbar_extra_keys, null);
+        HorizontalScrollView scroll = toolbar.findViewById(R.id.terminal_toolbar_extra_keys_scroll);
         ExtraKeysView keys = scroll.findViewById(R.id.terminal_toolbar_extra_keys);
         keys.reload(layout("[['F1','F2','F3','F4','F5','F6','F7','F8','F9','MENU']]"), 48);
-        scroll.measure(View.MeasureSpec.makeMeasureSpec(240, View.MeasureSpec.EXACTLY),
+        toolbar.measure(View.MeasureSpec.makeMeasureSpec(240, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(48, View.MeasureSpec.EXACTLY));
-        scroll.layout(0, 0, 240, 48);
+        toolbar.layout(0, 0, 240, 48);
 
+        View gestureButton = toolbar.findViewById(R.id.terminal_navigation_gesture_button);
+        assertSame(toolbar, gestureButton.getParent());
+        assertEquals(240, gestureButton.getRight());
         assertTrue(scroll.canScrollHorizontally(1));
         scroll.scrollTo(keys.getWidth(), 0);
         assertTrue(scroll.canScrollHorizontally(-1));

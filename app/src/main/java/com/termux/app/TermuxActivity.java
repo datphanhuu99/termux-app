@@ -212,6 +212,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static final int REQUEST_SSH_HOSTS = 900;
 
     private static final String ARG_SHOWING_HOME = "showing_home";
+    private static final String ARG_NAVIGATION_GESTURES = "navigation_gestures";
 
     private static final String LOG_TAG = "TermuxActivity";
 
@@ -274,6 +275,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         setTermuxTerminalViewAndClients();
 
+        mTerminalView.setNavigationGestureEnabled(savedInstanceState != null
+            && mPreferences.shouldShowTerminalToolbar()
+            && savedInstanceState.getBoolean(ARG_NAVIGATION_GESTURES));
         setTerminalToolbarView(savedInstanceState);
 
         setSettingsButtonView();
@@ -421,9 +425,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         saveTerminalToolbarTextInput(savedInstanceState);
         savedInstanceState.putBoolean(ARG_ACTIVITY_RECREATED, true);
         savedInstanceState.putBoolean(ARG_SHOWING_HOME, mShowingHome);
+        if (mTerminalView != null) {
+            savedInstanceState.putBoolean(ARG_NAVIGATION_GESTURES, mTerminalView.isNavigationGestureEnabled());
+        }
     }
 
+    public void bindNavigationGestureButton(View button) {
+        updateNavigationGestureButton(button);
+        button.setOnClickListener(v -> {
+            mTerminalView.setNavigationGestureEnabled(!mTerminalView.isNavigationGestureEnabled());
+            updateNavigationGestureButton(v);
+        });
+    }
 
+    private void updateNavigationGestureButton(View button) {
+        boolean enabled = mTerminalView.isNavigationGestureEnabled();
+        button.setSelected(enabled);
+        button.setContentDescription(getString(enabled
+            ? R.string.action_disable_navigation_gestures : R.string.action_enable_navigation_gestures));
+    }
 
 
 
@@ -784,6 +804,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         final boolean showNow = mPreferences.toogleShowTerminalToolbar();
         Logger.showToast(this, (showNow ? getString(R.string.msg_enabling_terminal_toolbar) : getString(R.string.msg_disabling_terminal_toolbar)), true);
         terminalToolbarViewPager.setVisibility(showNow ? View.VISIBLE : View.GONE);
+        if (!showNow) {
+            mTerminalView.setNavigationGestureEnabled(false);
+            View button = terminalToolbarViewPager.findViewById(R.id.terminal_navigation_gesture_button);
+            if (button != null) updateNavigationGestureButton(button);
+        }
         if (showNow && isTerminalToolbarTextInputViewSelected()) {
             // Focus the text input view if just revealed.
             findViewById(R.id.terminal_toolbar_text_input).requestFocus();

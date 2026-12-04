@@ -1,15 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
-<HorizontalScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/extra_keys_surface"
-    android:fillViewport="true"
-    android:scrollbars="horizontal">
+    android:orientation="horizontal">
 
-    <com.termux.shared.termux.extrakeys.ExtraKeysView
-        android:id="@+id/terminal_toolbar_extra_keys"
-        style="?android:attr/buttonBarStyle"
-        android:layout_width="wrap_content"
+    <HorizontalScrollView
+        android:id="@+id/terminal_toolbar_extra_keys_scroll"
+        android:layout_width="0dp"
         android:layout_height="match_parent"
-        android:orientation="horizontal" />
-</HorizontalScrollView>
+        android:layout_weight="1"
+        android:fillViewport="true"
+        android:scrollbars="horizontal">
+
+        <com.termux.shared.termux.extrakeys.ExtraKeysView
+            android:id="@+id/terminal_toolbar_extra_keys"
+            style="?android:attr/buttonBarStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
+
+    <ImageButton
+        android:id="@+id/terminal_navigation_gesture_button"
+        android:layout_width="48dp"
+        android:layout_height="match_parent"
+        android:background="?attr/selectableItemBackground"
+        android:contentDescription="@string/action_enable_navigation_gestures"
+        android:src="@drawable/ic_terminal_navigation_gestures"
+        app:tint="@color/terminal_navigation_gesture_tint" />
+</LinearLayout>

@@ -138,8 +138,26 @@ public final class TerminalView extends View {
     private boolean mSendingImeText;
     private boolean mImeTextWasModified;
 
+    private static final int NAVIGATION_REPEAT_DELAY_MS = 350;
+    private static final int NAVIGATION_REPEAT_INTERVAL_MS = 75;
+    private final TerminalNavigationGesture mNavigationGesture = new TerminalNavigationGesture();
+    private final float mNavigationSwipeThreshold;
+    private boolean mNavigationGestureEnabled;
+    private boolean mNavigationTouch;
+    private final Runnable mRepeatNavigationKey = new Runnable() {
+        @Override
+        public void run() {
+            int key = mNavigationGesture.getRepeatKey();
+            if (key == 0 || mEmulator == null || !isShown() || !hasWindowFocus()) return;
+            handleKeyCode(key, 0);
+            postDelayed(this, NAVIGATION_REPEAT_INTERVAL_MS);
+        }
+    };
+
     public TerminalView(Context context, AttributeSet attributes) { // NO_UCD (unused code)
         super(context, attributes);
+        mNavigationSwipeThreshold = Math.max(ViewConfiguration.get(context).getScaledTouchSlop(),
+            16 * getResources().getDisplayMetrics().density);
         mGestureRecognizer = new GestureAndScaleRecognizer(context, new GestureAndScaleRecognizer.Listener() {
 
             boolean scrolledWithFinger;
@@ -309,6 +327,7 @@ public final class TerminalView extends View {
     public boolean attachSession(TerminalSession session) {
         if (session == mTermSession) return false;
 
+        endNavigationGesture();
         mGestureRecognizer.clearPendingTap();
         stopTextSelectionMode();
 
@@ -702,6 +721,14 @@ public final class TerminalView extends View {
     @Override
     @TargetApi(23)
     public boolean onTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            mNavigationTouch = mNavigationGestureEnabled && mEmulator != null
+                && !isSelectingText() && event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN);
+        }
+        if (mNavigationTouch) {
+            onNavigationTouchEvent(event);
+            return true;
+        }
         if (mEmulator == null) return true;
         final int action = event.getAction();
 
@@ -741,6 +768,84 @@ public final class TerminalView extends View {
 
         mGestureRecognizer.onTouchEvent(event);
         return true;
+    }
+
+    public boolean isNavigationGestureEnabled() {
+        return mNavigationGestureEnabled;
+    }
+
+    public void setNavigationGestureEnabled(boolean enabled) {
+        if (mNavigationGestureEnabled == enabled) return;
+        endNavigationGesture();
+        mNavigationGestureEnabled = enabled;
+        if (enabled) {
+            mGestureRecognizer.clearPendingTap();
+            mScroller.forceFinished(true);
+            stopTextSelectionMode();
+        }
+    }
+
+    private void onNavigationTouchEvent(MotionEvent event) {
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                getParent().requestDisallowInterceptTouchEvent(true);
+                mNavigationGesture.begin(1, event.getX(), event.getY());
+                break;
+            case MotionEvent.ACTION_POINTER_DOWN:
+                boolean startPageSwipe = event.getPointerCount() == 2 && mNavigationGesture.isTap();
+                endNavigationGesture();
+                if (startPageSwipe) {
+                    mNavigationGesture.begin(2, (event.getX(0) + event.getX(1)) / 2,
+                        (event.getY(0) + event.getY(1)) / 2);
+                }
+                break;
+            case MotionEvent.ACTION_MOVE:
+                updateNavigationGesture(event);
+                break;
+            case MotionEvent.ACTION_UP:
+                updateNavigationGesture(event);
+                if (mNavigationGesture.isTap()
+                    && event.getEventTime() - event.getDownTime() < ViewConfiguration.getLongPressTimeout()) {
+                    requestFocus();
+                    mClient.onSingleTapUp(event);
+                }
+                endNavigationGesture();
+                break;
+            case MotionEvent.ACTION_POINTER_UP:
+                updateNavigationGesture(event);
+                endNavigationGesture();
+                break;
+            case MotionEvent.ACTION_CANCEL:
+                endNavigationGesture();
+                break;
+        }
+    }
+
+    private void updateNavigationGesture(MotionEvent event) {
+        float x = event.getX();
+        float y = event.getY();
+        if (event.getPointerCount() == 2) {
+            x = (x + event.getX(1)) / 2;
+            y = (y + event.getY(1)) / 2;
+        }
+        int key = mNavigationGesture.move(x, y, mNavigationSwipeThreshold);
+        if (key != 0 && mEmulator != null) {
+            handleKeyCode(key, 0);
+            if (event.getActionMasked() == MotionEvent.ACTION_MOVE && mNavigationGesture.getRepeatKey() != 0) {
+                postDelayed(mRepeatNavigationKey, NAVIGATION_REPEAT_DELAY_MS);
+            }
+        }
+    }
+
+    private void endNavigationGesture() {
+        removeCallbacks(mRepeatNavigationKey);
+        mNavigationGesture.end();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasWindowFocus) {
+        super.onWindowFocusChanged(hasWindowFocus);
+        if (!hasWindowFocus) endNavigationGesture();
     }
 
     @Override
@@ -1572,6 +1677,7 @@ public final class TerminalView extends View {
 
     @Override
     protected void onDetachedFromWindow() {
+        endNavigationGesture();
         super.onDetachedFromWindow();
         mGestureRecognizer.clearPendingTap();
 
