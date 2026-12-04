@@ -12,7 +12,7 @@ final class TerminalChatHighlight {
     static final int ERROR = 0xfff38ba8;
     static final int PROMPT_BACKGROUND = 0xff30303b;
 
-    private static final Pattern ERRORS = Pattern.compile("\\b(?:[Ee]rror:|FAILED\\b|Traceback\\b)");
+    private static final Pattern ERRORS = Pattern.compile("(?:^|(?<=[\\s(\\[]))(?:[Ee]rror:|FAILED\\b|Traceback\\b)");
     private static final Pattern TOKENS = Pattern.compile(
         "^[ \\t]*(?:\\$ +|(?:git|npm|npx|python3?|pip3?|docker|ssh|curl|make|gradle|adb|pkg|apt) +)\\S.*"
             + "|\\x60[^\\x60\\r\\n]++\\x60"
@@ -21,7 +21,7 @@ final class TerminalChatHighlight {
             + "|(?<![\\w.])(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?!\\w|\\.[0-9])"
             + "|(?<![\\w:])(?:(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}"
             + "|(?:(?:[0-9a-fA-F]{1,4}:){0,6}[0-9a-fA-F]{1,4})?::(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4}){0,6})?)(?![\\w:])"
-            + "|\\b[\\w-]++\\.(?:java|kt|py|js|ts|sh|xml|json|md|txt|ya?ml|properties)\\b");
+            + "|\\b[\\w-]++\\.(?:java|kt|py|js|ts|sh|xml|json|md|txt|ya?ml|properties|gradle)\\b");
 
     private final Matcher errors = ERRORS.matcher("");
     private final Matcher tokens = TOKENS.matcher("");
@@ -41,7 +41,14 @@ final class TerminalChatHighlight {
 
         CharBuffer row = CharBuffer.wrap(text, 0, length);
         error = !prompt && errors.reset(row).find();
-        if (!error) hasToken = tokens.reset(row).find();
+        if (!error) {
+            // Anchor command matching after the prompt marker while retaining row-relative offsets.
+            if (prompt) {
+                start++;
+                while (start < length && text[start] == ' ') start++;
+            }
+            hasToken = tokens.reset(row).region(start, length).find();
+        }
     }
 
     boolean isPrompt() {

@@ -45,6 +45,25 @@ public class TerminalChatHighlightTest {
     }
 
     @Test
+    public void highlightsCommandsAfterEitherPromptMarker() {
+        for (String marker : new String[]{"  ❯ ", "> "}) {
+            scan(marker + "git status");
+            assertTrue(highlight.isPrompt());
+            assertEquals(0, highlight.colorAt(marker.length() - 1));
+            assertEquals(TerminalChatHighlight.ACCENT, highlight.colorAt(marker.length()));
+        }
+    }
+
+    @Test
+    public void urlHostDoesNotTurnReplyIntoAnError() {
+        String row = "Open https://error:8080 and check build.gradle.";
+        scan(row);
+        assertEquals(0, highlight.colorAt(0));
+        assertEquals(TerminalChatHighlight.ACCENT, highlight.colorAt(row.indexOf("https://")));
+        assertEquals(TerminalChatHighlight.ACCENT, highlight.colorAt(row.indexOf("build.gradle")));
+    }
+
+    @Test
     public void errorsTakePriorityOverTechnicalTokens() {
         for (String row : new String[]{"Error: /tmp/file", "error: timed out", "tests FAILED", "Traceback (most recent call last):"}) {
             scan(row);
