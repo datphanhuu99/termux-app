@@ -9,7 +9,6 @@ import androidx.annotation.NonNull;
 import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.termux.app.TermuxActivity;
-import com.termux.app.extrakeys.ExtraKeysLayout;
 import com.termux.app.extrakeys.ExtraKeysLayoutStore;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.TermuxTerminalViewClient;
@@ -22,8 +21,6 @@ import com.termux.shared.termux.terminal.io.TerminalExtraKeys;
 import com.termux.view.TerminalView;
 
 import org.json.JSONException;
-
-import java.util.List;
 
 public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
 
@@ -62,9 +59,7 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
             // {@link #getExtraKeysStyleInternalPropertyValueFromValue(String)}
             String extrakeys = (String) mActivity.getProperties().getInternalPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS, true);
             mAppliedCustomLayout = ExtraKeysLayoutStore.getEncoded(mActivity);
-            List<List<String>> customRows = ExtraKeysLayout.decode(mAppliedCustomLayout);
-            if (customRows != null)
-                extrakeys = ExtraKeysLayout.toExtraKeysJson(ExtraKeysLayout.ensureMenuKey(customRows));
+            if (mAppliedCustomLayout != null) extrakeys = mAppliedCustomLayout;
             String extraKeysStyle = (String) mActivity.getProperties().getInternalPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS_STYLE, true);
 
             ExtraKeysConstants.ExtraKeyDisplayMap extraKeyDisplayMap = ExtraKeysInfo.getCharDisplayMapForStyle(extraKeysStyle);

@@ -60,7 +60,7 @@
     <string name="summary_extra_keys_settings">Choose, add, remove and reorder terminal extra keys</string>
     <string name="action_extra_keys_add_key">Add key to row %1$d</string>
     <string name="title_extra_keys_settings">Extra keys</string>
-    <string name="msg_extra_keys_settings_hint">Tap a key to replace, move or delete it. Tap + to add a key. The MENU key is kept automatically. Saved layout overrides extra-keys in termux.properties; Reset returns to it.</string>
+    <string name="msg_extra_keys_settings_hint">Tap a shortcut to edit or delete it. Touch and hold, then drag to reorder. Swipe sideways to see more shortcuts. Save applies to the terminal, and Reset restores the layout from termux.properties or the default.</string>
     <string name="label_extra_keys_row">Row %1$d</string>
     <string name="action_extra_keys_add_row">Add row</string>
     <string name="action_extra_keys_delete_row">Delete row</string>
@@ -70,7 +70,21 @@
     <string name="action_extra_keys_move_left">Move left</string>
     <string name="action_extra_keys_move_right">Move right</string>
     <string name="action_extra_keys_delete">Delete</string>
-    <string name="action_extra_keys_custom">Custom text…</string>
+    <string name="action_extra_keys_edit">Edit shortcut</string>
+    <string name="action_extra_keys_add_shortcut">Add shortcut</string>
+    <string name="label_extra_keys_shortcut_label">Label (optional)</string>
+    <string name="label_extra_keys_shortcut_action">Shortcut action</string>
+    <string name="hint_extra_keys_key">Key name, e.g. F1</string>
+    <string name="hint_extra_keys_combo">Keys in order, e.g. CTRL b %</string>
+    <string name="hint_extra_keys_text">Text or command</string>
+    <string name="action_extra_keys_append_enter">Press Enter after sending</string>
+    <string name="msg_extra_keys_invalid_action">Enter a value. A key sequence must end with a key.</string>
+    <string name="msg_extra_keys_save_failed">Could not save extra keys</string>
+    <string-array name="extra_keys_shortcut_types">
+        <item>Single key</item>
+        <item>Key sequence</item>
+        <item>Text or command</item>
+    </string-array>
     <string name="msg_extra_keys_saved">Extra keys saved</string>
     <string name="msg_extra_keys_reset">Custom extra keys removed</string>
     <string name="action_config_menu_ssh_hosts">SSH hosts</string>

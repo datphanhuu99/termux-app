@@ -19,6 +19,9 @@ public class ExtraKeyButton {
     /** The key name for the macro value of the extra key if using a dict to define the extra key. {macro: value, ...} */
     public static final String KEY_MACRO = "macro";
 
+    public static final String KEY_TEXT = "text";
+    public static final String KEY_APPEND_ENTER = "appendEnter";
+
     /** The key name for the alternate display name of the extra key if using a dict to define the extra key. {display: name, ...} */
     public static final String KEY_DISPLAY_NAME = "display";
 
@@ -36,6 +39,8 @@ public class ExtraKeyButton {
      * If the key is a macro, i.e. a sequence of keys separated by space.
      */
     private final boolean macro;
+    private final String textToSend;
+    private final boolean customDisplay;
 
     /**
      * The text that will be displayed on the button.
@@ -81,17 +86,20 @@ public class ExtraKeyButton {
                           @NonNull ExtraKeysConstants.ExtraKeyDisplayMap extraKeyAliasMap) throws JSONException {
         String keyFromConfig = getStringFromJson(config, KEY_KEY_NAME);
         String macroFromConfig = getStringFromJson(config, KEY_MACRO);
+        String text = getStringFromJson(config, KEY_TEXT);
+        textToSend = text == null ? null : text + (config.optBoolean(KEY_APPEND_ENTER) ? "\r" : "");
         String[] keys;
-        if (keyFromConfig != null && macroFromConfig != null) {
-            throw new JSONException("Both key and macro can't be set for the same key. key: \"" + keyFromConfig + "\", macro: \"" + macroFromConfig + "\"");
+        int actionCount = (keyFromConfig == null ? 0 : 1) + (macroFromConfig == null ? 0 : 1) + (text == null ? 0 : 1);
+        if (actionCount != 1) throw new JSONException("Specify exactly one of key, macro or text");
+        if (text != null) {
+            keys = new String[0];
+            this.macro = false;
         } else if (keyFromConfig != null) {
             keys = new String[]{keyFromConfig};
             this.macro = false;
-        } else if (macroFromConfig != null) {
+        } else {
             keys = macroFromConfig.split(" ");
             this.macro = true;
-        } else {
-            throw new JSONException("All keys have to specify either key or macro");
         }
 
         for (int i = 0; i < keys.length; i++) {
@@ -101,8 +109,11 @@ public class ExtraKeyButton {
         this.key = TextUtils.join(" ", keys);
 
         String displayFromConfig = getStringFromJson(config, KEY_DISPLAY_NAME);
-        if (displayFromConfig != null) {
+        customDisplay = displayFromConfig != null;
+        if (customDisplay) {
             this.display = displayFromConfig;
+        } else if (text != null) {
+            this.display = text;
         } else {
             this.display = Arrays.stream(keys)
                 .map(key -> extraKeyDisplayMap.get(key, key))
@@ -133,6 +144,16 @@ public class ExtraKeyButton {
     /** Get {@link #display}. */
     public String getDisplay() {
         return display;
+    }
+
+    /** The literal payload, including the optional Enter, or null for key actions. */
+    @Nullable
+    public String getTextToSend() {
+        return textToSend;
+    }
+
+    public boolean hasCustomDisplay() {
+        return customDisplay;
     }
 
     /** Get {@link #popup}. */

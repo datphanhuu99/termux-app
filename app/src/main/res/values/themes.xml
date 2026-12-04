@@ -15,6 +15,18 @@
     <style name="Theme.TermuxApp.DayNight.NoActionBar" parent="Theme.BaseActivity.DayNight.NoActionBar"/>
 
 
+    <style name="Theme.TermuxApp.ExtraKeys" parent="Theme.MaterialComponents.NoActionBar">
+        <item name="colorPrimary">@color/extra_keys_accent</item>
+        <item name="colorOnPrimary">@color/extra_keys_surface</item>
+        <item name="colorSecondary">@color/extra_keys_accent</item>
+        <item name="colorAccent">@color/extra_keys_accent</item>
+        <item name="android:colorAccent">@color/extra_keys_accent</item>
+        <item name="android:windowBackground">@color/extra_keys_surface</item>
+        <item name="android:statusBarColor">@color/extra_keys_surface</item>
+        <item name="android:navigationBarColor">@color/extra_keys_surface</item>
+        <item name="colorSurface">@color/extra_keys_surface</item>
+    </style>
+
     <!-- TermuxActivity DayNight NoActionBar theme. -->
     <style name="Theme.TermuxActivity.DayNight.NoActionBar" parent="Theme.TermuxApp.DayNight.NoActionBar">
         <!-- Primary brand color. -->
@@ -41,9 +53,9 @@
 
         <!-- Extra keys colors. -->
         <item name="extraKeysButtonTextColor">@color/white</item>
-        <item name="extraKeysButtonActiveTextColor">@color/red_400</item>
-        <item name="extraKeysButtonBackgroundColor">@color/black</item>
-        <item name="extraKeysButtonActiveBackgroundColor">@color/grey_500</item>
+        <item name="extraKeysButtonActiveTextColor">@color/extra_keys_accent</item>
+        <item name="extraKeysButtonBackgroundColor">@color/extra_keys_surface</item>
+        <item name="extraKeysButtonActiveBackgroundColor">@color/extra_keys_pressed</item>
     </style>
 
 </resources>

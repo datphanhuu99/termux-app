@@ -1,0 +1,82 @@
+package com.termux.app.extrakeys;
+
+import android.view.LayoutInflater;
+import android.view.View;
+import android.widget.HorizontalScrollView;
+
+import androidx.appcompat.view.ContextThemeWrapper;
+
+import com.termux.R;
+import com.termux.shared.termux.extrakeys.ExtraKeyButton;
+import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
+import com.termux.shared.termux.extrakeys.ExtraKeysInfo;
+import com.termux.shared.termux.extrakeys.ExtraKeysView;
+import com.termux.shared.termux.terminal.io.TerminalExtraKeys;
+import com.termux.view.TerminalView;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import static org.junit.Assert.*;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 28, application = android.app.Application.class)
+public class ShortcutBarTest {
+
+    @Test
+    public void textPreservesWhitespaceAndAddsEnterOnlyWhenRequested() throws Exception {
+        ExtraKeyButton[] keys = layout("[[{text:'  echo à  '},"
+            + "{text:'ENTER', display:'Literal', appendEnter:true}]]").getMatrix()[0];
+
+        assertEquals("  echo à  ", keys[0].getTextToSend());
+        assertEquals("ENTER\r", keys[1].getTextToSend());
+        assertEquals("Literal", keys[1].getDisplay());
+    }
+
+    @Test
+    public void comboAppliesControlOnlyToTheNextKey() throws Exception {
+        List<String> sent = new ArrayList<>();
+        TerminalView terminal = new TerminalView(RuntimeEnvironment.getApplication(), null);
+        TerminalExtraKeys dispatcher = new TerminalExtraKeys(terminal) {
+            @Override
+            protected void onTerminalExtraKeyButtonClick(View view, String key, boolean ctrl,
+                                                          boolean alt, boolean shift, boolean fn) {
+                sent.add((ctrl ? "CTRL " : "") + key);
+            }
+        };
+        ExtraKeyButton combo = layout("[[{macro:'CTRL b %', display:'Split'}]]").getMatrix()[0][0];
+
+        dispatcher.onExtraKeyButtonClick(null, combo, null);
+
+        assertEquals(Arrays.asList("CTRL b", "%"), sent);
+    }
+
+    @Test
+    public void toolbarScrollsWhenButtonsExceedTheViewport() throws Exception {
+        ContextThemeWrapper context = new ContextThemeWrapper(RuntimeEnvironment.getApplication(),
+            R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        HorizontalScrollView scroll = (HorizontalScrollView) LayoutInflater.from(context)
+            .inflate(R.layout.view_terminal_toolbar_extra_keys, null);
+        ExtraKeysView keys = scroll.findViewById(R.id.terminal_toolbar_extra_keys);
+        keys.reload(layout("[['F1','F2','F3','F4','F5','F6','F7','F8','F9','MENU']]"), 48);
+        scroll.measure(View.MeasureSpec.makeMeasureSpec(240, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(48, View.MeasureSpec.EXACTLY));
+        scroll.layout(0, 0, 240, 48);
+
+        assertTrue(scroll.canScrollHorizontally(1));
+        scroll.scrollTo(keys.getWidth(), 0);
+        assertTrue(scroll.canScrollHorizontally(-1));
+        assertFalse(scroll.canScrollHorizontally(1));
+    }
+
+    private ExtraKeysInfo layout(String json) throws Exception {
+        return new ExtraKeysInfo(json, "default", ExtraKeysConstants.CONTROL_CHARS_ALIASES);
+    }
+}

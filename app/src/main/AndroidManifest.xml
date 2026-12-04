@@ -106,7 +106,7 @@
             android:name=".app.activities.ExtraKeysSettingsActivity"
             android:exported="false"
             android:label="@string/title_extra_keys_settings"
-            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar" />
+            android:theme="@style/Theme.TermuxApp.ExtraKeys" />
 
         <activity
             android:name=".app.activities.SshHostsActivity"

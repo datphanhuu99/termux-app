@@ -27,6 +27,9 @@ import org.json.JSONObject;
  * key. This can be done by replacing `key` key/value pair of the dict with a `macro` key/value pair.
  * The syntax is `{macro: 'KEY COMBINATION'}`. For example {macro: 'HOME RIGHT', ...}.
  *
+ * Use {@code {text: 'command', appendEnter: true}} to send literal text. The optional
+ * {@code appendEnter} flag sends a carriage return after the text.
+ *
  * In advance json dict mode, you can define a nested json dict with the `popup` key which will be
  * used as the popup key and will be triggered on swipe up. The syntax can be
  * `{key: 'KEY', popup: 'POPUP_KEY'}` or `{key: 'KEY', popup: {macro: 'KEY COMBINATION', display: 'Key combo'}}`.

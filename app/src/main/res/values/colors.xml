@@ -1,3 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="extra_keys_surface">#1e1e2e</color>
+    <color name="extra_keys_pressed">#45475a</color>
+    <color name="extra_keys_accent">#89b4fa</color>
 </resources>

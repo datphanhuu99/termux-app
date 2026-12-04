@@ -1,6 +1,5 @@
 package com.termux.shared.termux.terminal.io;
 
-import android.os.Build;
 import android.view.KeyEvent;
 import android.view.View;
 
@@ -26,7 +25,14 @@ public class TerminalExtraKeys implements ExtraKeysView.IExtraKeysView {
 
     @Override
     public void onExtraKeyButtonClick(View view, ExtraKeyButton buttonInfo, MaterialButton button) {
-        if (buttonInfo.isMacro()) {
+        String text = buttonInfo.getTextToSend();
+        if (text != null) {
+            TerminalSession session = mTerminalView.getCurrentSession();
+            if (session != null && session.isRunning()) {
+                mTerminalView.resetImeInputContext();
+                session.write(text);
+            }
+        } else if (buttonInfo.isMacro()) {
             String[] keys = buttonInfo.getKey().split(" ");
             boolean ctrlDown = false;
             boolean altDown = false;
@@ -64,15 +70,11 @@ public class TerminalExtraKeys implements ExtraKeysView.IExtraKeysView {
             KeyEvent keyEvent = new KeyEvent(0, 0, KeyEvent.ACTION_UP, keyCode, 0, metaState);
             mTerminalView.onKeyDown(keyCode, keyEvent);
         } else {
-            // not a control char
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                key.codePoints().forEach(codePoint -> {
-                    mTerminalView.inputCodePoint(TerminalView.KEY_EVENT_SOURCE_VIRTUAL_KEYBOARD, codePoint, ctrlDown, altDown);
-                });
-            } else {
-                TerminalSession session = mTerminalView.getCurrentSession();
-                if (session != null && key.length() > 0)
-                    session.write(key);
+            for (int offset = 0; offset < key.length();) {
+                int codePoint = key.codePointAt(offset);
+                mTerminalView.inputCodePoint(TerminalView.KEY_EVENT_SOURCE_VIRTUAL_KEYBOARD,
+                    shiftDown ? Character.toUpperCase(codePoint) : codePoint, ctrlDown, altDown);
+                offset += Character.charCount(codePoint);
             }
         }
     }

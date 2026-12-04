@@ -7,6 +7,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
 import android.util.AttributeSet;
+import android.text.TextUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -387,8 +388,14 @@ public final class ExtraKeysView extends GridLayout {
         if (extraKeysInfo == null)
             return;
 
-        for(SpecialButtonState state : mSpecialButtons.values())
+        for (SpecialButtonState state : mSpecialButtons.values()) {
             state.buttons = new ArrayList<>();
+            state.setIsCreated(false);
+            state.setIsLocked(false);
+            state.setIsActive(false);
+        }
+        stopScheduledExecutors();
+        if (mPopupWindow != null) dismissPopup();
 
         removeAllViews();
 
@@ -414,7 +421,9 @@ public final class ExtraKeysView extends GridLayout {
                     button.setContentDescription(getContext().getString(R.string.extra_keys_config_menu));
                 }
                 button.setTextColor(mButtonTextColor);
-                button.setAllCaps(mButtonTextAllCaps);
+                button.setAllCaps(mButtonTextAllCaps && !buttonInfo.hasCustomDisplay());
+                button.setSingleLine();
+                button.setEllipsize(TextUtils.TruncateAt.END);
                 button.setPadding(0, 0, 0, 0);
 
                 button.setOnClickListener(view -> {
@@ -448,6 +457,7 @@ public final class ExtraKeysView extends GridLayout {
                         case MotionEvent.ACTION_CANCEL:
                             view.setBackgroundColor(mButtonBackgroundColor);
                             stopScheduledExecutors();
+                            if (mPopupWindow != null) dismissPopup();
                             return true;
 
                         case MotionEvent.ACTION_UP:
@@ -473,7 +483,14 @@ public final class ExtraKeysView extends GridLayout {
                 });
 
                 LayoutParams param = new GridLayout.LayoutParams();
-                param.width = 0;
+                float density = getResources().getDisplayMetrics().density;
+                if (getParent() instanceof android.widget.HorizontalScrollView) {
+                    int labelWidth = Math.round(button.getPaint().measureText(button.getText().toString())
+                        + 12 * density);
+                    param.width = Math.max(Math.round(48 * density), Math.min(Math.round(160 * density), labelWidth));
+                } else {
+                    param.width = 0;
+                }
                 if(Build.VERSION.SDK_INT == Build.VERSION_CODES.LOLLIPOP) {
                    param.height = (int)(heightPx + 0.5);
                 } else {
@@ -538,7 +555,7 @@ public final class ExtraKeysView extends GridLayout {
     public void startScheduledExecutors(View view, ExtraKeyButton buttonInfo, MaterialButton button) {
         stopScheduledExecutors();
         mLongPressCount = 0;
-        if (mRepetitiveKeys.contains(buttonInfo.getKey())) {
+        if (!buttonInfo.isMacro() && mRepetitiveKeys.contains(buttonInfo.getKey())) {
             // Auto repeat key if long pressed until ACTION_UP stops it by calling stopScheduledExecutors.
             // Currently, only one (last) repeat key can run at a time. Old ones are stopped.
             mScheduledExecutor = Executors.newSingleThreadScheduledExecutor();
@@ -629,7 +646,7 @@ public final class ExtraKeysView extends GridLayout {
 
     /** Check whether a {@link ExtraKeyButton} is a {@link SpecialButton}. */
     public boolean isSpecialButton(ExtraKeyButton button) {
-        return mSpecialButtonsKeys.contains(button.getKey());
+        return !button.isMacro() && mSpecialButtonsKeys.contains(button.getKey());
     }
 
     /**

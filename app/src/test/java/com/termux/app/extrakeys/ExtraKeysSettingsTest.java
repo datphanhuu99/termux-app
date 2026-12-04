@@ -4,6 +4,11 @@ import android.app.Activity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.Spinner;
+
+import androidx.appcompat.app.AlertDialog;
 
 import com.termux.R;
 import com.termux.app.activities.ExtraKeysSettingsActivity;
@@ -16,8 +21,13 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowDialog;
 
-import java.util.Arrays;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.Assert.*;
 
@@ -48,21 +58,78 @@ public class ExtraKeysSettingsTest {
         found.performClick();
     }
 
+    private <T extends View> List<T> viewsOfType(View view, Class<T> type) {
+        List<T> result = new ArrayList<>();
+        if (type.isInstance(view)) result.add(type.cast(view));
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++)
+                result.addAll(viewsOfType(group.getChildAt(i), type));
+        }
+        return result;
+    }
+
     @Test
-    public void unsavedRowsSurviveActivityRecreation() {
+    public void textShortcutCreatedInEditorPersistsLabelAndPayload() throws Exception {
+        ActivityController<ExtraKeysSettingsActivity> controller =
+            Robolectric.buildActivity(ExtraKeysSettingsActivity.class).setup();
+        click(controller.get(), R.string.action_extra_keys_add_shortcut);
+        AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
+        View form = dialog.getWindow().getDecorView();
+        viewsOfType(form, Spinner.class).get(0).setSelection(2);
+        List<EditText> fields = viewsOfType(form, EditText.class);
+        fields.get(0).setText("Show files");
+        fields.get(1).setText("ls -a  ");
+        viewsOfType(form, CheckBox.class).get(0).setChecked(true);
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        click(controller.get(), R.string.action_extra_keys_save);
+
+        JSONArray row = new JSONArray(ExtraKeysLayoutStore.getEncoded(controller.get())).getJSONArray(0);
+        JSONObject shortcut = row.getJSONObject(row.length() - 1);
+        assertEquals("Show files", shortcut.getString("display"));
+        assertEquals("ls -a  ", shortcut.getString("text"));
+        assertTrue(shortcut.getBoolean("appendEnter"));
+        controller.pause().stop().destroy();
+
+        ActivityController<ExtraKeysSettingsActivity> reopened =
+            Robolectric.buildActivity(ExtraKeysSettingsActivity.class).setup();
+        assertNotNull(button(reopened.get().getWindow().getDecorView(), "Show files"));
+        reopened.pause().stop().destroy();
+    }
+
+    @Test
+    public void legacyLayoutOpensInEditorAndKeepsSpecialKeysAfterSaving() {
+        RuntimeEnvironment.getApplication()
+            .getSharedPreferences("termux_extra_keys_layout", 0).edit()
+            .putString("layout", "F1\tPGUP\nCTRL\tKEYBOARD").commit();
+        ActivityController<ExtraKeysSettingsActivity> controller =
+            Robolectric.buildActivity(ExtraKeysSettingsActivity.class).setup();
+        click(controller.get(), R.string.action_extra_keys_save);
+        String saved = ExtraKeysLayoutStore.getEncoded(controller.get());
+        assertTrue(saved.startsWith("[["));
+        assertFalse(controller.get().getSharedPreferences("termux_extra_keys_layout", 0).contains("layout"));
+        assertTrue(saved.contains("PGUP"));
+        assertTrue(saved.contains("CTRL"));
+        assertTrue(saved.contains("KEYBOARD"));
+        assertTrue(saved.contains("MENU"));
+        controller.pause().stop().destroy();
+    }
+
+    @Test
+    public void unsavedRowsSurviveActivityRecreation() throws Exception {
         ActivityController<ExtraKeysSettingsActivity> controller =
             Robolectric.buildActivity(ExtraKeysSettingsActivity.class).setup();
         click(controller.get(), R.string.action_extra_keys_add_row);
         controller.recreate();
         click(controller.get(), R.string.action_extra_keys_save);
-        assertEquals(3, ExtraKeysLayoutStore.load(controller.get()).size());
+        assertEquals(3, new JSONArray(ExtraKeysLayoutStore.getEncoded(controller.get())).length());
         controller.pause().stop().destroy();
     }
 
     @Test
     public void saveIsAvailableToNewActivityAndKeepsMenu() {
-        ExtraKeysLayoutStore.save(RuntimeEnvironment.getApplication(),
-            Arrays.asList(Arrays.asList("F1", "PGUP")));
+        RuntimeEnvironment.getApplication().getSharedPreferences("termux_extra_keys_layout", 0)
+            .edit().putString("layout", "F1\tPGUP").commit();
         ActivityController<ExtraKeysSettingsActivity> controller =
             Robolectric.buildActivity(ExtraKeysSettingsActivity.class).setup();
         assertNotNull(button(controller.get().getWindow().getDecorView(), "PGUP"));
@@ -71,13 +138,13 @@ public class ExtraKeysSettingsTest {
     }
 
     @Test
-    public void resetRemovesOverrideAndReturnsToTerminal() {
+    public void resetRemovesOverrideAndReturnsToTerminal() throws Exception {
         ExtraKeysLayoutStore.save(RuntimeEnvironment.getApplication(),
-            Arrays.asList(Arrays.asList("F1")));
+            new JSONArray("[[\"F1\"]]"));
         ActivityController<ExtraKeysSettingsActivity> controller =
             Robolectric.buildActivity(ExtraKeysSettingsActivity.class).setup();
         click(controller.get(), R.string.action_extra_keys_reset);
-        assertNull(ExtraKeysLayoutStore.load(controller.get()));
+        assertNull(ExtraKeysLayoutStore.getEncoded(controller.get()));
         assertTrue(controller.get().isFinishing());
         controller.pause().stop().destroy();
     }
