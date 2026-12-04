@@ -1,6 +1,7 @@
 <resources>
     <string name="title_termux_home">Home</string>
     <string name="action_terminal_menu">Terminal menu</string>
+    <string name="action_home_resume_terminal">Resume terminal</string>
     <string name="action_home_new_local">New local session</string>
     <string name="action_home_new_host">New host</string>
     <string name="action_home_manage_hosts">Manage hosts</string>

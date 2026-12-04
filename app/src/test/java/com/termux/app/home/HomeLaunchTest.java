@@ -1,11 +1,15 @@
 package com.termux.app.home;
 
 import android.app.Application;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.view.View;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
+import com.termux.app.TermuxService;
+import com.termux.shared.termux.shell.TermuxShellManager;
+import com.termux.terminal.TerminalSession;
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
 
 import org.junit.Before;
@@ -17,7 +21,12 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 
+import java.util.ArrayList;
+
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
@@ -51,6 +60,33 @@ public class HomeLaunchTest {
             assertEquals(View.VISIBLE, activity.findViewById(R.id.termux_home).getVisibility());
             assertEquals(View.GONE,
                 activity.findViewById(R.id.activity_termux_root_relative_layout).getVisibility());
+        }
+    }
+
+    @Test
+    public void homeCanResumeACommandSessionWithoutASavedHost() {
+        TermuxShellManager.init(RuntimeEnvironment.getApplication());
+        TermuxService service = Robolectric.buildService(TermuxService.class).create().get();
+        try (ActivityController<TermuxActivity> controller = Robolectric.buildActivity(
+            TermuxActivity.class, new Intent(Intent.ACTION_MAIN)).create()) {
+            TerminalSession session = service.createTermuxSession("/system/bin/sh",
+                new String[]{"-c", "true"}, null, "/", false, "SFTP").getTerminalSession();
+            assertNotNull(session);
+
+            TermuxActivity activity = controller.get();
+            Intent binding = new Intent(activity, TermuxService.class);
+            activity.onServiceConnected(new ComponentName(activity, TermuxService.class),
+                service.onBind(binding));
+
+            ArrayList<View> actions = new ArrayList<>();
+            activity.findViewById(R.id.termux_home).findViewsWithText(
+                actions, activity.getString(R.string.action_home_resume_terminal), View.FIND_VIEWS_WITH_TEXT);
+            assertEquals(1, actions.size());
+            assertTrue(actions.get(0).performClick());
+            assertSame(session, activity.getCurrentSession());
+            assertEquals(View.GONE, activity.findViewById(R.id.termux_home).getVisibility());
+        } finally {
+            service.getTermuxSessions().clear();
         }
     }
 

@@ -503,6 +503,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTermuxTerminalViewClient.onResume();
     }
 
+    public void resumeTerminal() {
+        TerminalSession session = mTermuxTerminalSessionActivityClient.getCurrentStoredSessionOrLast();
+        if (session != null) openSession(session);
+    }
+
     public void openSession(TerminalSession session) {
         if (mTermuxService == null || mTermuxService.getIndexOfSession(session) < 0) return;
         boolean openedFromHome = mShowingHome;

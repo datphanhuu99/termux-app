@@ -42,14 +42,17 @@ public final class TermuxHomeView extends ScrollView {
     }
 
     public void render(TermuxActivity activity) {
+        TermuxService service = activity.getTermuxService();
         content.removeAllViews();
         content.addView(heading(R.string.title_termux_home, 26, 0));
+        if (service != null && !service.isTermuxSessionsEmpty()) {
+            action(R.string.action_home_resume_terminal, activity::resumeTerminal, true);
+        }
         action(R.string.action_home_new_local, () -> activity.createLocalSession(false, null),
-            activity.getTermuxService() != null);
+            service != null);
         action(R.string.action_home_new_host, () -> activity.openSshHosts(true), true);
         action(R.string.action_open_settings, activity::openSettings, true);
 
-        TermuxService service = activity.getTermuxService();
         List<SshHost> hosts = SshHostStore.load(activity);
         content.addView(heading(R.string.title_ssh_hosts, 18, 16));
         if (hosts.isEmpty()) empty(R.string.msg_home_no_hosts);
