@@ -2690,7 +2690,8 @@ public final class TerminalEmulator {
         if (mOscType == 52 && mTerminalControlArgs.length() >= OSC_CLIPBOARD_MAX_LENGTH) {
             clearTerminalControlArgs();
             mDiscardOscClipboard = true;
-            continueSequence(b == 27 ? ESC_OSC__ESC : ESC_OSC);
+            // An ESC collected here is replayed only after a non-terminator has followed it.
+            continueSequence(ESC_OSC);
             return false;
         }
         return collectTerminalControlArgs(b);

@@ -58,6 +58,15 @@ public class OscClipboardTest {
         assertEquals("visible", emulator.getSelectedText(0, 0, 79, 0));
     }
 
+    @Test
+    public void anEmbeddedEscapeAtTheSizeLimitDoesNotEndDiscardingEarly() {
+        char[] data = new char[100 * 1024 + 5];
+        Arrays.fill(data, 'A');
+        append("\033]52;c;" + new String(data) + "\033x\\hidden\033\\visible");
+        assertEquals(0, copies.size());
+        assertEquals("visible", emulator.getSelectedText(0, 0, 79, 0));
+    }
+
     private void append(String data) {
         byte[] bytes = data.getBytes(StandardCharsets.UTF_8);
         emulator.append(bytes, bytes.length);
