@@ -45,6 +45,28 @@ public class TerminalChatHighlightTest {
     }
 
     @Test
+    public void highlightsEntireDirectoryPath() {
+        String row = "Open /tmp/cache/ or src/main/ first.";
+        scan(row);
+        for (String path : new String[]{"/tmp/cache/", "src/main/"}) {
+            int start = row.indexOf(path);
+            assertEquals(TerminalChatHighlight.ACCENT, highlight.colorAt(start));
+            assertEquals(TerminalChatHighlight.ACCENT, highlight.colorAt(start + path.length() - 1));
+            assertEquals(0, highlight.colorAt(start + path.length()));
+        }
+    }
+
+    @Test
+    public void distinguishesMakeCommandsFromReplyText() {
+        scan("make sure the build passes.");
+        assertEquals(0, highlight.colorAt(0));
+        scan("  make test");
+        assertEquals(TerminalChatHighlight.ACCENT, highlight.colorAt(2));
+        scan("❯ make test");
+        assertEquals(TerminalChatHighlight.ACCENT, highlight.colorAt(2));
+    }
+
+    @Test
     public void highlightsCommandsAfterEitherPromptMarker() {
         for (String marker : new String[]{"  ❯ ", "> "}) {
             scan(marker + "git status");

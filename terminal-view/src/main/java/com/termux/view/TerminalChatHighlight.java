@@ -14,17 +14,18 @@ final class TerminalChatHighlight {
 
     private static final Pattern ERRORS = Pattern.compile("(?:^|(?<=[\\s(\\[]))(?:[Ee]rror:|FAILED\\b|Traceback\\b)");
     private static final Pattern TOKENS = Pattern.compile(
-        "^[ \\t]*(?:\\$ +|(?:git|npm|npx|python3?|pip3?|docker|ssh|curl|make|gradle|adb|pkg|apt) +)\\S.*"
+        "^[ \\t]*(?:\\$ +|(?:git|npm|npx|python3?|pip3?|docker|ssh|curl|gradle|adb|pkg|apt|(?<=[ \\t❯])make) +)\\S.*"
             + "|\\x60[^\\x60\\r\\n]++\\x60"
             + "|\\b[a-zA-Z][a-zA-Z0-9+.-]{0,15}://[^\\s<>\"'\\x60]*[^\\s<>\"'\\x60.,;!?)]"
-            + "|(?<![\\w./-])(?:[\\w.~-]*+/)++[\\w.~-]*[\\w~-]"
+            + "|(?<![\\w./-])(?=[\\w.~-]|/[\\w.~-])(?:[\\w.~-]*+/)++(?:[\\w.~-]*[\\w~-])?"
             + "|(?<![\\w.])(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?!\\w|\\.[0-9])"
             + "|(?<![\\w:])(?:(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}"
             + "|(?:(?:[0-9a-fA-F]{1,4}:){0,6}[0-9a-fA-F]{1,4})?::(?:[0-9a-fA-F]{1,4}(?::[0-9a-fA-F]{1,4}){0,6})?)(?![\\w:])"
             + "|\\b[\\w-]++\\.(?:java|kt|py|js|ts|sh|xml|json|md|txt|ya?ml|properties|gradle)\\b");
 
     private final Matcher errors = ERRORS.matcher("");
-    private final Matcher tokens = TOKENS.matcher("");
+    // Let the command pattern see indentation or a prompt marker before its matching region.
+    private final Matcher tokens = TOKENS.matcher("").useTransparentBounds(true);
     private boolean prompt;
     private boolean error;
     private boolean hasToken;
