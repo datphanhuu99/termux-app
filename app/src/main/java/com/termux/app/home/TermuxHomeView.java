@@ -51,6 +51,7 @@ public final class TermuxHomeView extends ScrollView {
         action(R.string.action_home_new_local, () -> activity.createLocalSession(false, null),
             service != null);
         action(R.string.action_home_new_host, () -> activity.openSshHosts(true), true);
+        action(R.string.files_title, () -> com.termux.app.files.FileBrowserActivity.open(activity, null), true);
         action(R.string.action_open_settings, activity::openSettings, true);
 
         List<SshHost> hosts = SshHostStore.load(activity);
@@ -65,6 +66,7 @@ public final class TermuxHomeView extends ScrollView {
                 live != null, service == null ? null : () -> activity.openSshHost(host));
         }
         action(R.string.action_home_manage_hosts, () -> activity.openSshHosts(false), true);
+        if (!hosts.isEmpty()) action(R.string.files_browse_host, () -> chooseHostFiles(activity, hosts), true);
 
         content.addView(heading(R.string.title_home_local_sessions, 18, 16));
         boolean foundLocal = false;
@@ -112,6 +114,15 @@ public final class TermuxHomeView extends ScrollView {
                 row(entry.name, null, R.string.status_home_host_unavailable, false, null);
             }
         }
+    }
+
+    private void chooseHostFiles(TermuxActivity activity, List<SshHost> hosts) {
+        String[] names = new String[hosts.size()];
+        for (int i = 0; i < names.length; i++) names[i] = hosts.get(i).displayName();
+        new android.app.AlertDialog.Builder(activity, R.style.TermuxTerminalLinkDialog)
+            .setTitle(R.string.files_browse_host)
+            .setItems(names, (d, w) -> com.termux.app.files.FileBrowserActivity.open(activity, hosts.get(w)))
+            .show();
     }
 
     public static String sessionName(Context context, TerminalSession session, int number) {

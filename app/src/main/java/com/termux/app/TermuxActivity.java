@@ -616,6 +616,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
+    /** Browse files of the current SSH host session, or local storage. */
+    public void openFiles() {
+        SshHost host = null;
+        TerminalSession session = getCurrentSession();
+        if (!mShowingHome && mTermuxService != null && session != null) {
+            com.termux.shared.termux.shell.command.runner.terminal.TermuxSession item =
+                mTermuxService.getTermuxSessionForTerminalSession(session);
+            if (item != null) host = com.termux.app.ssh.SshLauncher.sessionHost(this, item);
+        }
+        com.termux.app.files.FileBrowserActivity.open(this, host);
+    }
+
     public void openSettings() {
         ActivityUtils.startActivity(this, new Intent(this, SettingsActivity.class));
     }

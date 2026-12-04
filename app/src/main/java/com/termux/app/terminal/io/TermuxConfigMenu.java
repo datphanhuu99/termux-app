@@ -28,6 +28,7 @@ public final class TermuxConfigMenu {
     private static final int ID_HOME = 8;
     private static final int ID_ATTACHMENT_FOLDER = 9;
     private static final int ID_APP_LOCK = 10;
+    private static final int ID_FILES = 11;
 
     private TermuxConfigMenu() {}
 
@@ -42,6 +43,7 @@ public final class TermuxConfigMenu {
         Menu menu = popup.getMenu();
         menu.add(Menu.NONE, ID_HOME, 0, R.string.title_termux_home);
         menu.add(Menu.NONE, ID_SSH_HOSTS, 5, R.string.action_config_menu_ssh_hosts);
+        menu.add(Menu.NONE, ID_FILES, 6, R.string.files_title);
         menu.add(Menu.NONE, ID_RECENT_CLIPBOARD, 7, R.string.recent_clipboard_title);
         menu.add(Menu.NONE, ID_SETTINGS, 10, R.string.action_config_menu_settings);
         menu.add(Menu.NONE, ID_EXTRA_KEYS, 15, R.string.action_config_menu_extra_keys);
@@ -67,6 +69,9 @@ public final class TermuxConfigMenu {
                     return true;
                 case ID_EXTRA_KEYS:
                     ActivityUtils.startActivity(activity, new Intent(activity, ExtraKeysSettingsActivity.class));
+                    return true;
+                case ID_FILES:
+                    activity.openFiles();
                     return true;
                 case ID_APP_LOCK:
                     activity.getAppLock().configure();
