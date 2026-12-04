@@ -50,7 +50,10 @@ import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TerminalSessionClient;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
+import java.util.WeakHashMap;
 
 /**
  * A service holding a list of {@link TermuxSession} in {@link TermuxShellManager#mTermuxSessions} and background {@link AppShell}
@@ -628,13 +631,28 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         return newTermuxSession;
     }
 
-    /** Remove a TermuxSession. */
-    public synchronized int removeTermuxSession(TerminalSession sessionToRemove) {
+    private final Set<TerminalSession> unreadSessions = Collections.newSetFromMap(new WeakHashMap<>());
+
+    public boolean markSessionActivity(TerminalSession session) {
+        return unreadSessions.add(session);
+    }
+
+    public void markSessionSeen(TerminalSession session) {
+        unreadSessions.remove(session);
+    }
+
+    public boolean hasSessionActivity(TerminalSession session) {
+        return unreadSessions.contains(session);
+    }
+
+    /** Remove a finished session or explicitly close a running one. */
+    public synchronized int removeTermuxSession(TerminalSession sessionToRemove, boolean closeRunning) {
         int index = getIndexOfSession(sessionToRemove);
-
-        if (index >= 0)
-            mShellManager.mTermuxSessions.get(index).finish();
-
+        if (index >= 0) {
+            TermuxSession session = mShellManager.mTermuxSessions.get(index);
+            if (closeRunning && sessionToRemove.isRunning()) session.killIfExecuting(this, true);
+            else session.finish();
+        }
         return index;
     }
 
@@ -651,6 +669,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
                 TermuxPluginUtils.processPluginExecutionCommandResult(this, LOG_TAG, executionCommand);
 
             mShellManager.mTermuxSessions.remove(termuxSession);
+            markSessionSeen(termuxSession.getTerminalSession());
 
             // Notify {@link TermuxSessionsListViewController} that sessions list has been updated if
             // activity in is foreground

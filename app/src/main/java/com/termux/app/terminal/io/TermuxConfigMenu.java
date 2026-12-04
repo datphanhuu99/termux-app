@@ -29,8 +29,12 @@ public final class TermuxConfigMenu {
 
     private TermuxConfigMenu() {}
 
-    @SuppressLint("RtlHardcoded")
     public static void show(TermuxActivity activity, View anchor) {
+        show(activity, anchor, null);
+    }
+
+    @SuppressLint("RtlHardcoded")
+    public static void show(TermuxActivity activity, View anchor, Runnable beforeAction) {
         if (activity == null || anchor == null) return;
         PopupMenu popup = new PopupMenu(activity, anchor);
         Menu menu = popup.getMenu();
@@ -43,6 +47,7 @@ public final class TermuxConfigMenu {
         menu.add(Menu.NONE, ID_DRAWER, 30, R.string.action_config_menu_sessions);
         menu.add(Menu.NONE, ID_RELOAD, 40, R.string.action_config_menu_reload);
         popup.setOnMenuItemClickListener(item -> {
+            if (beforeAction != null) beforeAction.run();
             switch (item.getItemId()) {
                 case ID_HOME:
                     activity.showHome();

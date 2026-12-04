@@ -28,10 +28,27 @@ public final class SshLauncher {
     }
 
     public static boolean matchesHost(TermuxSession session, SshHost host) {
+        return SshCommandBuilder.connectScript(host).equals(sessionScript(session));
+    }
+
+    public static boolean matchesRemoteSession(TermuxSession session, SshHost host, RemoteMuxSession remote) {
+        return RemoteMuxClient.attachScript(host, remote).equals(sessionScript(session));
+    }
+
+    public static SshHost sessionHost(Context context, TermuxSession session) {
+        String script = sessionScript(session);
+        if (script == null) return null;
+        for (SshHost host : SshHostStore.load(context)) {
+            if (matchesHost(session, host) || script.startsWith(RemoteMuxClient.attachPrefix(host))) return host;
+        }
+        return null;
+    }
+
+    private static String sessionScript(TermuxSession session) {
+        if (session == null) return null;
         String[] args = session.getExecutionCommand().arguments;
         return BASH.equals(session.getExecutionCommand().executable) && args != null
-            && args.length == 3 && "-c".equals(args[1])
-            && SshCommandBuilder.connectScript(host).equals(args[2]);
+            && args.length == 3 && "-c".equals(args[1]) ? args[2] : null;
     }
 
     /** Keep a recent launch target valid when the saved host's display name changes. */

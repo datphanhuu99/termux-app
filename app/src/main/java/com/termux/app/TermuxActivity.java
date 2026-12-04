@@ -17,6 +17,7 @@ import android.view.ContextMenu.ContextMenuInfo;
 import android.view.Gravity;
 import android.view.Menu;
 import android.view.MenuItem;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -33,9 +34,8 @@ import com.termux.app.home.RecentSessions;
 import com.termux.app.home.TermuxHomeView;
 import com.termux.app.ssh.SshCommandBuilder;
 import com.termux.app.ssh.SshHost;
-import com.termux.app.ssh.SshHostStore;
 import com.termux.app.ssh.SshLauncher;
-import com.termux.app.terminal.io.TermuxConfigMenu;
+import com.termux.app.terminal.QuickSessionSheet;
 import com.termux.app.terminal.TerminalSessionTabs;
 import com.termux.app.terminal.TermuxActivityRootView;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
@@ -74,6 +74,8 @@ import com.termux.view.TerminalViewClient;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.viewpager.widget.ViewPager;
 
@@ -214,6 +216,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static final String LOG_TAG = "TermuxActivity";
 
     private TermuxHomeView mHome;
+    private QuickSessionSheet mQuickSessions;
+    private boolean mSessionEdgeCandidate;
+    private boolean mSessionEdgeConsumed;
+    private float mSessionEdgeX;
+    private float mSessionEdgeY;
     private boolean mShowingHome;
     private boolean mPreparingSession;
     private Intent mPendingSshAction;
@@ -276,7 +283,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         setToggleKeyboardView();
 
         mHome = findViewById(R.id.termux_home);
-        findViewById(R.id.terminal_menu_button).setOnClickListener(v -> TermuxConfigMenu.show(this, v));
+        mQuickSessions = new QuickSessionSheet(this);
+        findViewById(R.id.terminal_menu_button).setOnClickListener(v -> mQuickSessions.show());
         boolean showHome = savedInstanceState == null
             ? shouldShowHome(getIntent())
             : savedInstanceState.getBoolean(ARG_SHOWING_HOME);
@@ -355,6 +363,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         TermuxCrashUtils.notifyAppCrashFromCrashLogFile(this, LOG_TAG);
 
         if (mShowingHome) mHome.render(this);
+        else if (mTermuxService != null) mTermuxService.markSessionSeen(getCurrentSession());
 
         mIsOnResumeAfterOnCreate = false;
     }
@@ -368,6 +377,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mIsInvalidState) return;
 
         mIsVisible = false;
+        if (mQuickSessions != null) mQuickSessions.dismiss();
 
         if (mTermuxTerminalSessionActivityClient != null)
             mTermuxTerminalSessionActivityClient.onStop();
@@ -383,6 +393,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Override
     public void onDestroy() {
+        if (mQuickSessions != null) mQuickSessions.destroy();
         super.onDestroy();
 
         Logger.logDebug(LOG_TAG, "onDestroy");
@@ -487,6 +498,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     public void showHome() {
+        if (mQuickSessions != null) mQuickSessions.dismiss();
         mShowingHome = true;
         mTermuxTerminalViewClient.onStop();
         mTerminalView.stopTextSelectionMode();
@@ -538,7 +550,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (name != null && script != null) runSshSession(name, script);
     }
 
-    private void runSshSession(String name, String script) {
+    public void runSshSession(String name, String script) {
         prepareSession(() -> {
             if (!mTermuxTerminalSessionActivityClient.canAddSession()) return;
             TerminalSession created = SshLauncher.createSession(mTermuxService, name, script);
@@ -575,24 +587,78 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     public void onTerminalSessionSelected(TerminalSession session) {
         if (mShowingHome || mTermuxService == null) return;
+        mTermuxService.markSessionSeen(session);
         mTermuxTerminalSessionActivityClient.setCurrentStoredSession();
         TermuxSession item = mTermuxService.getTermuxSessionForTerminalSession(session);
         if (item != null) {
-            for (SshHost host : SshHostStore.load(this)) {
-                if (SshLauncher.matchesHost(item, host)) {
-                    RecentSessions.record(this, new RecentSessions.Entry(session.mHandle, host.displayName(),
-                        SshLauncher.hostKey(host), false));
-                    updateSessionTabs();
-                    return;
-                }
-            }
-            if (TermuxHomeView.isLocalShell(item)) {
+            SshHost host = SshLauncher.sessionHost(this, item);
+            if (host != null) {
+                RecentSessions.record(this, new RecentSessions.Entry(session.mHandle, host.displayName(),
+                    SshLauncher.hostKey(host), false));
+            } else if (TermuxHomeView.isLocalShell(item)) {
                 RecentSessions.record(this, new RecentSessions.Entry(session.mHandle,
                     TermuxHomeView.sessionName(this, session, mTermuxService.getIndexOfSession(session) + 1),
                     "", item.getExecutionCommand().isFailsafe));
             }
         }
         updateSessionTabs();
+        refreshQuickSessions();
+    }
+
+    public void refreshQuickSessions() {
+        if (mQuickSessions != null) mQuickSessions.refresh();
+    }
+
+    public void showSessionActions(TerminalSession session, int index) {
+        if (mTermuxSessionListViewController != null) {
+            mTermuxSessionListViewController.showSessionActions(session, index);
+        }
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            mSessionEdgeConsumed = false;
+            mSessionEdgeCandidate = false;
+            if (mQuickSessions != null && mTermuxService != null && !mShowingHome
+                && !getDrawer().isDrawerVisible(Gravity.LEFT) && !mTerminalView.isSelectingText()) {
+                int[] location = new int[2];
+                mTerminalView.getLocationOnScreen(location);
+                WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(mTerminalView);
+                int gestureInset = insets == null ? 0 : insets.getInsets(WindowInsetsCompat.Type.systemGestures()).right;
+                float right = location[0] + mTerminalView.getWidth() - gestureInset;
+                mSessionEdgeX = event.getRawX();
+                mSessionEdgeY = event.getRawY();
+                mSessionEdgeCandidate = mSessionEdgeX <= right && mSessionEdgeX >= right - sessionGestureDp(24)
+                    && mSessionEdgeY >= location[1] && mSessionEdgeY < location[1] + mTerminalView.getHeight();
+            }
+        } else if (mSessionEdgeConsumed) {
+            return true;
+        } else if (mSessionEdgeCandidate && action == MotionEvent.ACTION_MOVE) {
+            float inward = mSessionEdgeX - event.getRawX();
+            float vertical = Math.abs(event.getRawY() - mSessionEdgeY);
+            if (vertical > sessionGestureDp(20) && vertical > inward) {
+                mSessionEdgeCandidate = false;
+            } else if (inward >= sessionGestureDp(52) && inward > 2 * vertical) {
+                mSessionEdgeCandidate = false;
+                mSessionEdgeConsumed = true;
+                MotionEvent cancel = MotionEvent.obtain(event);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                super.dispatchTouchEvent(cancel);
+                cancel.recycle();
+                mQuickSessions.show();
+                return true;
+            }
+        } else if (action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_CANCEL
+            || action == MotionEvent.ACTION_UP) {
+            mSessionEdgeCandidate = false;
+        }
+        return super.dispatchTouchEvent(event);
+    }
+
+    private float sessionGestureDp(int dp) {
+        return dp * getResources().getDisplayMetrics().density;
     }
 
     private void updateSessionTabs() {
@@ -1076,6 +1142,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public void termuxSessionListNotifyUpdated() {
         if (mTermuxSessionListViewController != null) mTermuxSessionListViewController.notifyDataSetChanged();
         updateSessionTabs();
+        refreshQuickSessions();
         if (mShowingHome && mIsVisible) mHome.render(this);
     }
 

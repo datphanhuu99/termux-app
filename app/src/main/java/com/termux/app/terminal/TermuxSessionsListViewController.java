@@ -125,7 +125,7 @@ public class TermuxSessionsListViewController extends ArrayAdapter<TermuxSession
         new android.app.AlertDialog.Builder(mActivity)
             .setMessage(mActivity.getString(R.string.title_session_close_confirm, name))
             .setPositiveButton(R.string.action_session_close, (d, w) -> {
-                mActivity.getTermuxTerminalSessionClient().removeFinishedSession(session);
+                mActivity.getTermuxTerminalSessionClient().closeSession(session);
                 mActivity.getTermuxTerminalSessionClient().termuxSessionListNotifyUpdated();
             })
             .setNegativeButton(android.R.string.cancel, null)

@@ -2,6 +2,7 @@ package com.termux.app.home;
 
 import android.app.AlertDialog;
 import android.app.Application;
+import android.app.Dialog;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.view.KeyEvent;
@@ -29,6 +30,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowAlertDialog;
+import org.robolectric.shadows.ShadowDialog;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -45,6 +47,42 @@ public class HomeLaunchTest {
     @Before
     public void initializeProperties() {
         TermuxAppSharedProperties.init(RuntimeEnvironment.getApplication());
+    }
+
+    @Test
+    public void terminalMenuSwitchesToUnreadSessionAndClearsItsBadge() {
+        TermuxShellManager.init(RuntimeEnvironment.getApplication());
+        TermuxService service = Robolectric.buildService(TermuxService.class).create().get();
+        try (ActivityController<TermuxActivity> controller = Robolectric.buildActivity(
+            TermuxActivity.class, new Intent(Intent.ACTION_MAIN)).create()) {
+            TermuxActivity activity = controller.get();
+            TerminalSession first = service.createTermuxSession(null, null, null, "/", true,
+                "First shell").getTerminalSession();
+            TerminalSession second = service.createTermuxSession(null, null, null, "/", true,
+                "Second shell").getTerminalSession();
+            bind(activity, service);
+            activity.openSession(first);
+            activity.getTermuxTerminalSessionClient().onTextChanged(second);
+
+            assertTrue(activity.findViewById(R.id.terminal_menu_button).performClick());
+            Dialog sheet = ShadowDialog.getLatestDialog();
+            assertTrue(sheet.isShowing());
+            ArrayList<View> rows = new ArrayList<>();
+            String badge = activity.getString(R.string.quick_sessions_activity, "Second shell");
+            sheet.getWindow().getDecorView().findViewsWithText(rows, badge, View.FIND_VIEWS_WITH_TEXT);
+            assertEquals(1, rows.size());
+            assertTrue(rows.get(0).performClick());
+
+            assertSame(second, activity.getCurrentSession());
+            assertFalse(service.hasSessionActivity(second));
+            assertFalse(sheet.isShowing());
+
+            activity.getTermuxTerminalSessionClient().closeSession(second);
+            assertEquals(1, service.getTermuxSessionsSize());
+            assertSame(first, activity.getCurrentSession());
+        } finally {
+            service.getTermuxSessions().clear();
+        }
     }
 
     @Test

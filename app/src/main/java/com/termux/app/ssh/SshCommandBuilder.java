@@ -1,5 +1,8 @@
 package com.termux.app.ssh;
 
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+
 /** Builds the bash scripts run inside a Termux session for SSH actions. */
 public final class SshCommandBuilder {
 
@@ -18,7 +21,21 @@ public final class SshCommandBuilder {
             + "if command -v tmux >/dev/null 2>&1; then exec tmux new -A -s " + sessionName + "; "
             + "else echo 'amux/tmux not found, opening plain shell'; exec \"${SHELL:-sh}\" -l; fi";
         // Run via a login shell so PATH from the user's profile (e.g. ~/.local/bin) is available.
-        return "exec \"${SHELL:-sh}\" -lc " + shellQuote(inner);
+        return loginCommand(inner);
+    }
+
+    static String loginCommand(String command) {
+        return "exec \"${SHELL:-sh}\" -lc " + shellQuote(command);
+    }
+
+    static String connectionId(SshHost host) {
+        String endpoint = host.user + "\n" + host.host + "\n" + host.port + "\n" + host.identityFile;
+        return UUID.nameUUIDFromBytes(endpoint.getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
+    static String sharedConnectionOptions(SshHost host) {
+        return " -o ControlMaster=auto -o ControlPersist=60 -o ControlPath=\"$PREFIX/tmp/ssh-"
+            + connectionId(host) + "\"";
     }
 
     static String sshOptions(SshHost h) {
@@ -45,15 +62,19 @@ public final class SshCommandBuilder {
      * (e.g. wrong host or key not authorised).
      */
     public static String connectScript(SshHost h) {
+        return connectScript(h, remoteAttachCommand(h.sessionName), true);
+    }
+
+    static String connectScript(SshHost h, String remoteCommand, boolean waitOnExit) {
         String target = shellQuote(h.user + "@" + h.host);
         return ENSURE_SSH
-            + "remote=" + shellQuote(remoteAttachCommand(h.sessionName)) + "\n"
+            + "remote=" + shellQuote(remoteCommand) + "\n"
             + "trap 'exit 130' INT\n"
             + "trap 'exit 143' TERM\n"
             + "fails=0; delay=2\n"
             + "while true; do\n"
             + "  start=$(date +%s)\n"
-            + "  ssh -t " + sshOptions(h) + " " + target + " \"$remote\"\n"
+            + "  ssh -t " + sshOptions(h) + sharedConnectionOptions(h) + " " + target + " \"$remote\"\n"
             + "  rc=$?\n"
             + "  [ \"$rc\" -ne 255 ] && break\n"
             + "  if [ $(( $(date +%s) - start )) -ge 30 ]; then fails=0; delay=2; else fails=$((fails+1)); fi\n"
@@ -62,7 +83,8 @@ public final class SshCommandBuilder {
             + "  sleep \"$delay\"; [ \"$delay\" -lt 30 ] && delay=$((delay*2))\n"
             + "  [ \"$delay\" -gt 30 ] && delay=30\n"
             + "done\n"
-            + "echo \"[ssh] finished (exit $rc). Press Enter to close.\"; read -r _\n";
+            + (waitOnExit ? "echo \"[ssh] finished (exit $rc). Press Enter to close.\"; read -r _\n"
+                : "exit \"$rc\"\n");
     }
 
     /** Generate an ed25519 key if missing (ssh-keygen asks for an optional passphrase) and print the public key. */

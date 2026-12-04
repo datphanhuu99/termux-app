@@ -60,7 +60,7 @@
                             android:layout_width="48dp"
                             android:layout_height="match_parent"
                             android:background="?attr/selectableItemBackgroundBorderless"
-                            android:contentDescription="@string/action_terminal_menu"
+                            android:contentDescription="@string/action_config_menu_sessions"
                             android:src="@drawable/ic_terminal_menu"
                             app:tint="@color/terminal_home_text" />
 

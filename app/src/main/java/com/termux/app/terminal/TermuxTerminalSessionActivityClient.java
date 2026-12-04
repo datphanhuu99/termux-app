@@ -118,9 +118,16 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     @Override
     public void onTextChanged(@NonNull TerminalSession changedSession) {
-        if (!mActivity.isVisible()) return;
-
-        if (mActivity.getCurrentSession() == changedSession) mActivity.getTerminalView().onScreenUpdated();
+        boolean visibleSession = mActivity.isVisible() && mActivity.getCurrentSession() == changedSession;
+        if (visibleSession) {
+            mActivity.getTerminalView().onScreenUpdated();
+        }
+        if (!visibleSession || mActivity.isShowingHome()) {
+            TermuxService service = mActivity.getTermuxService();
+            if (service != null && service.markSessionActivity(changedSession)) {
+                mActivity.refreshQuickSessions();
+            }
+        }
     }
 
     @Override
@@ -441,19 +448,27 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     }
 
     public void removeFinishedSession(TerminalSession finishedSession) {
-        // Return pressed with finished session - remove it.
+        removeSession(finishedSession, false);
+    }
+
+    public void closeSession(TerminalSession session) {
+        removeSession(session, true);
+    }
+
+    private void removeSession(TerminalSession session, boolean closeRunning) {
         TermuxService service = mActivity.getTermuxService();
         if (service == null) return;
 
-        int index = service.removeTermuxSession(finishedSession);
+        int index = service.removeTermuxSession(session, closeRunning);
+        if (index < 0) return;
 
         int size = service.getTermuxSessionsSize();
         if (size == 0) {
             mActivity.getTerminalView().attachSession(null);
             mActivity.getPreferences().setCurrentSession(null);
             mActivity.showHome();
-        } else if (mActivity.getCurrentSession() == finishedSession && !mActivity.isShowingHome()) {
-            TermuxSession termuxSession = service.getTermuxSession(index < 0 ? size - 1 : Math.min(index, size - 1));
+        } else if (mActivity.getCurrentSession() == session && !mActivity.isShowingHome()) {
+            TermuxSession termuxSession = service.getTermuxSession(Math.min(index, size - 1));
             if (termuxSession != null)
                 setCurrentSession(termuxSession.getTerminalSession());
         }
