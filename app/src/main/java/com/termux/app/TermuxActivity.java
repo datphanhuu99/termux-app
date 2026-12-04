@@ -469,14 +469,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private void openTerminalFromIntent(Intent intent, boolean allowNewSessionShortcut) {
+        boolean failsafe = intent != null && intent.getBooleanExtra(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false);
         if (allowNewSessionShortcut && intent != null && Intent.ACTION_RUN.equals(intent.getAction())) {
-            createLocalSession(intent.getBooleanExtra(TERMUX_ACTIVITY.EXTRA_FAILSAFE_SESSION, false), null);
+            createLocalSession(failsafe, null);
         } else {
             TerminalSession target = mTermuxTerminalSessionActivityClient.getCurrentStoredSessionOrLast();
             if (target != null) {
                 openSession(target);
             } else {
-                createLocalSession(false, null);
+                createLocalSession(failsafe, null);
             }
         }
     }
@@ -556,7 +557,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             TermuxInstaller.setupBootstrapIfNeeded(this, () -> {
                 mPreparingSession = false;
                 if (mTermuxService != null && !isFinishing()) action.run();
-            });
+            }, () -> mPreparingSession = false);
         } catch (WindowManager.BadTokenException e) {
             mPreparingSession = false;
         }

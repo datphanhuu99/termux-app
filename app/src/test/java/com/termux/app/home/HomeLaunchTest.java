@@ -56,6 +56,31 @@ public class HomeLaunchTest {
     }
 
     @Test
+    public void skipHomeReopensSelectedSessionInsteadOfNewestSession() {
+        TermuxShellManager.init(RuntimeEnvironment.getApplication());
+        TermuxService service = Robolectric.buildService(TermuxService.class).create().get();
+        try (ActivityController<TermuxActivity> controller = Robolectric.buildActivity(
+            TermuxActivity.class, new Intent(Intent.ACTION_MAIN)).create()) {
+            TermuxActivity activity = controller.get();
+            TerminalSession selected = service.createTermuxSession(null, null, null, "/", true,
+                "Selected shell").getTerminalSession();
+            service.createTermuxSession(null, null, null, "/", true, "Newer shell");
+            bind(activity, service);
+            clickHomeText(activity, "Selected shell");
+            activity.showHome();
+            RecentSessions.preferences(activity).edit().putBoolean(RecentSessions.KEY_SKIP_HOME, true).apply();
+
+            controller.newIntent(new Intent(Intent.ACTION_MAIN));
+
+            assertSame(selected, activity.getCurrentSession());
+            assertEquals(View.GONE, activity.findViewById(R.id.termux_home).getVisibility());
+            assertEquals(2, service.getTermuxSessionsSize());
+        } finally {
+            service.getTermuxSessions().clear();
+        }
+    }
+
+    @Test
     public void newSessionShortcutShowsTerminalEvenWithHomeEnabled() {
         assertLaunchScreen(Intent.ACTION_RUN, false, View.GONE, View.VISIBLE);
     }
