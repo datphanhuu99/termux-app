@@ -45,6 +45,17 @@ public class TerminalChatHighlightTest {
     }
 
     @Test
+    public void highlightsCommonShellCommands() {
+        for (String command : new String[]{"pwd", "ls -la", "cd ..", "cat README"}) {
+            scan(command);
+            assertEquals(command, TerminalChatHighlight.ACCENT, highlight.colorAt(0));
+            assertEquals(command, TerminalChatHighlight.ACCENT, highlight.colorAt(command.length() - 1));
+        }
+        scan("pwd prints the working directory.");
+        assertEquals(0, highlight.colorAt(0));
+    }
+
+    @Test
     public void highlightsEntireDirectoryPath() {
         String row = "Open /tmp/cache/ or src/main/ first.";
         scan(row);

@@ -14,7 +14,9 @@ final class TerminalChatHighlight {
 
     private static final Pattern ERRORS = Pattern.compile("(?:^|(?<=[\\s(\\[]))(?:[Ee]rror:|FAILED\\b|Traceback\\b)");
     private static final Pattern TOKENS = Pattern.compile(
-        "^[ \\t]*(?:\\$ +|(?:git|npm|npx|python3?|pip3?|docker|ssh|curl|gradle|adb|pkg|apt|(?<=[ \\t❯])make) +)\\S.*"
+        "^[ \\t]*(?:\\$[ \\t]+\\S.*"
+            + "|(?:git|npm|npx|python3?|pip3?|docker|ssh|curl|gradle|adb|pkg|apt|ls|cd|cat|(?<=[ \\t❯])make)(?:[ \\t]+\\S.*)?$"
+            + "|pwd(?:[ \\t]+-[LP]+)?$)"
             + "|\\x60[^\\x60\\r\\n]++\\x60"
             + "|\\b[a-zA-Z][a-zA-Z0-9+.-]{0,15}://[^\\s<>\"'\\x60]*[^\\s<>\"'\\x60.,;!?)]"
             + "|(?<![\\w./-])(?=[\\w.~-]|/[\\w.~-])(?:[\\w.~-]*+/)++(?:[\\w.~-]*[\\w~-])?"
