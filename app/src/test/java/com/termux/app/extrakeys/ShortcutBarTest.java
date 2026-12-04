@@ -2,6 +2,7 @@ package com.termux.app.extrakeys;
 
 import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.Button;
 import android.widget.HorizontalScrollView;
 
 import androidx.appcompat.view.ContextThemeWrapper;
@@ -56,6 +57,24 @@ public class ShortcutBarTest {
         dispatcher.onExtraKeyButtonClick(null, combo, null);
 
         assertEquals(Arrays.asList("CTRL b", "%"), sent);
+    }
+
+    @Test
+    public void allCapsPreferenceAppliesToKeysButPreservesCommandCase() throws Exception {
+        ContextThemeWrapper context = new ContextThemeWrapper(RuntimeEnvironment.getApplication(),
+            R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        HorizontalScrollView scroll = (HorizontalScrollView) LayoutInflater.from(context)
+            .inflate(R.layout.view_terminal_toolbar_extra_keys, null);
+        ExtraKeysView keys = scroll.findViewById(R.id.terminal_toolbar_extra_keys);
+        keys.setButtonTextAllCaps(true);
+        keys.reload(layout("[['a',{text:'ls -a'}]]"), 48);
+
+        assertEquals("A", displayedText((Button) keys.getChildAt(0)));
+        assertEquals("ls -a", displayedText((Button) keys.getChildAt(1)));
+    }
+
+    private CharSequence displayedText(Button button) {
+        return button.getTransformationMethod().getTransformation(button.getText(), button).toString();
     }
 
     @Test

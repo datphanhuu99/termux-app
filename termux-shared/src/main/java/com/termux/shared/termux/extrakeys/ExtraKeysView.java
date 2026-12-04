@@ -421,8 +421,8 @@ public final class ExtraKeysView extends GridLayout {
                     button.setContentDescription(getContext().getString(R.string.extra_keys_config_menu));
                 }
                 button.setTextColor(mButtonTextColor);
-                button.setAllCaps(mButtonTextAllCaps && !buttonInfo.hasCustomDisplay());
                 button.setSingleLine();
+                if (shouldDisplayAllCaps(buttonInfo)) button.setAllCaps(true);
                 button.setEllipsize(TextUtils.TruncateAt.END);
                 button.setPadding(0, 0, 0, 0);
 
@@ -511,6 +511,10 @@ public final class ExtraKeysView extends GridLayout {
     public void onExtraKeyButtonClick(View view, ExtraKeyButton buttonInfo, MaterialButton button) {
         if (mExtraKeysViewClient != null)
             mExtraKeysViewClient.onExtraKeyButtonClick(view, buttonInfo, button);
+    }
+
+    private boolean shouldDisplayAllCaps(ExtraKeyButton buttonInfo) {
+        return mButtonTextAllCaps && !buttonInfo.hasCustomDisplay() && buttonInfo.getTextToSend() == null;
     }
 
     public void performExtraKeyButtonHapticFeedback(View view, ExtraKeyButton buttonInfo, MaterialButton button) {
@@ -618,7 +622,7 @@ public final class ExtraKeysView extends GridLayout {
             button.setTextColor(mButtonTextColor);
         }
         button.setText(extraButton.getDisplay());
-        button.setAllCaps(mButtonTextAllCaps);
+        button.setAllCaps(shouldDisplayAllCaps(extraButton));
         button.setPadding(0, 0, 0, 0);
         button.setMinHeight(0);
         button.setMinWidth(0);
