@@ -83,10 +83,11 @@ public class TermuxUrlUtils {
         regex_sb.append("(?::\\d{1,5})?");
 
         // Resource path with optional query string.
-        regex_sb.append("(?:[/?][a-zA-Z0-9:@%\\-._~!$&()*+,;=?/\\[\\]]*)?");
+        String urlTailChar = "[\\p{L}\\p{M}\\p{N}:@%\\-._~!$&'()*+,;=?/\\[\\]]";
+        regex_sb.append("(?:[/?]").append(urlTailChar).append("*)?");
 
         // Fragment.
-        regex_sb.append("(?:#[a-zA-Z0-9:@%\\-._~!$&()*+,;=?/\\[\\]]*)?");
+        regex_sb.append("(?:#").append(urlTailChar).append("*)?");
 
         // End second matching group.
         regex_sb.append(")");

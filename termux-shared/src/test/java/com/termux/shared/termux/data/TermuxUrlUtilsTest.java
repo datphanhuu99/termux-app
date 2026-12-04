@@ -29,6 +29,13 @@ public class TermuxUrlUtilsTest {
     }
 
     @Test
+    public void preservesApostrophesAndUnicodeInsideUrls() {
+        assertEquals(Arrays.asList("https://example.org/wiki/O'Brien", "https://en.wikipedia.org/wiki/Café_(disambiguation)"),
+            new ArrayList<>(TermuxUrlUtils.extractUrls(
+                "'https://example.org/wiki/O'Brien' (https://en.wikipedia.org/wiki/Café_(disambiguation))")));
+    }
+
+    @Test
     public void findsPathAndUrlRangesWithoutTheirWrappers() {
         String line = "📄 (/sdcard/report.txt), \"./my notes.txt\" ../archive/log.txt "
             + "file:///sdcard/.notes.txt https://example.org/file.txt)";
