@@ -73,8 +73,8 @@ public class TermuxUrlUtils {
         regex_sb.append("[").append(hostChar).append("](?:[")
             .append(hostChar).append(".-]*[").append(hostChar).append("])?|");
 
-        // A local file URI can start with a hidden or percent-encoded path component.
-        regex_sb.append("/[a-zA-Z0-9%._~-]+");
+        // A file URI may omit its host. Let the path matcher below consume the entire path.
+        regex_sb.append("(?<=file://)(?=/)");
 
         // End host group.
         regex_sb.append(")");

@@ -58,6 +58,13 @@ public class TermuxUrlUtilsTest {
     }
 
     @Test
+    public void extractsCompleteLocalFileUrisWithoutAcceptingHostlessWebUrls() {
+        assertEquals(Arrays.asList("file:///Café/report.txt", "file:///(draft).txt"),
+            new ArrayList<>(TermuxUrlUtils.extractUrls(
+                "(file:///Café/report.txt) file:///(draft).txt, https:///tmp/report.txt")));
+    }
+
+    @Test
     public void extractsLongHostWithoutRecursiveMatching() {
         String url = "https://" + String.join("", Collections.nCopies(8192, "a")) + ".org/path";
         assertEquals(Collections.singletonList(url), new ArrayList<>(TermuxUrlUtils.extractUrls(url + ")")));
