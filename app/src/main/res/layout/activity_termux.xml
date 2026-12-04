@@ -24,7 +24,8 @@
                 android:id="@+id/drawer_layout"
                 android:layout_width="match_parent"
                 android:layout_alignParentTop="true"
-                android:layout_above="@+id/terminal_toolbar_view_pager"
+                android:layout_above="@+id/terminal_suggestions_scroll"
+                android:layout_alignWithParentIfMissing="true"
                 android:layout_height="match_parent">
 
                 <LinearLayout
@@ -147,6 +148,23 @@
                 </LinearLayout>
 
             </androidx.drawerlayout.widget.DrawerLayout>
+
+            <HorizontalScrollView
+                android:id="@+id/terminal_suggestions_scroll"
+                android:layout_width="match_parent"
+                android:layout_height="30dp"
+                android:layout_above="@+id/terminal_toolbar_view_pager"
+                android:layout_alignWithParentIfMissing="true"
+                android:background="@color/extra_keys_surface"
+                android:scrollbars="none"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/terminal_suggestions"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
 
             <androidx.viewpager.widget.ViewPager
                 android:id="@+id/terminal_toolbar_view_pager"

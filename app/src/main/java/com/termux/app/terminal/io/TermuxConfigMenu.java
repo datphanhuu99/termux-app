@@ -29,6 +29,7 @@ public final class TermuxConfigMenu {
     private static final int ID_ATTACHMENT_FOLDER = 9;
     private static final int ID_APP_LOCK = 10;
     private static final int ID_FILES = 11;
+    private static final int ID_SUGGEST = 12;
 
     private TermuxConfigMenu() {}
 
@@ -48,6 +49,8 @@ public final class TermuxConfigMenu {
         menu.add(Menu.NONE, ID_SETTINGS, 10, R.string.action_config_menu_settings);
         menu.add(Menu.NONE, ID_EXTRA_KEYS, 15, R.string.action_config_menu_extra_keys);
         menu.add(Menu.NONE, ID_ATTACHMENT_FOLDER, 17, R.string.attachment_folder);
+        menu.add(Menu.NONE, ID_SUGGEST, 16, activity.getSuggestionBar() != null && activity.getSuggestionBar().isEnabled()
+            ? R.string.suggest_turn_off : R.string.suggest_turn_on);
         menu.add(Menu.NONE, ID_APP_LOCK, 18, R.string.app_lock_title);
         menu.add(Menu.NONE, ID_KEYBOARD, 20, R.string.action_toggle_soft_keyboard);
         menu.add(Menu.NONE, ID_DRAWER, 30, R.string.action_config_menu_sessions);
@@ -69,6 +72,9 @@ public final class TermuxConfigMenu {
                     return true;
                 case ID_EXTRA_KEYS:
                     ActivityUtils.startActivity(activity, new Intent(activity, ExtraKeysSettingsActivity.class));
+                    return true;
+                case ID_SUGGEST:
+                    if (activity.getSuggestionBar() != null) activity.getSuggestionBar().toggleEnabled();
                     return true;
                 case ID_FILES:
                     activity.openFiles();

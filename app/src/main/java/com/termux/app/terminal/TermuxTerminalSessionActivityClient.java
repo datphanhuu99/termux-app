@@ -121,6 +121,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         boolean visibleSession = mActivity.isVisible() && mActivity.getCurrentSession() == changedSession;
         if (visibleSession) {
             mActivity.getTerminalView().onScreenUpdated();
+            if (mActivity.getSuggestionBar() != null) mActivity.getSuggestionBar().update();
         }
         if (!visibleSession || mActivity.isShowingHome()) {
             TermuxService service = mActivity.getTermuxService();

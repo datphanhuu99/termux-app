@@ -230,6 +230,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final TerminalAttachments attachments = new TerminalAttachments(this);
 
     private final AppLock mAppLock = new AppLock(this);
+    private com.termux.app.suggest.SuggestionBar mSuggestionBar;
+
+    public com.termux.app.suggest.SuggestionBar getSuggestionBar() {
+        return mSuggestionBar;
+    }
 
     public AppLock getAppLock() {
         return mAppLock;
@@ -302,6 +307,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         mHome = findViewById(R.id.termux_home);
         mQuickSessions = new QuickSessionSheet(this);
+        mSuggestionBar = new com.termux.app.suggest.SuggestionBar(this,
+            findViewById(R.id.terminal_suggestions_scroll), findViewById(R.id.terminal_suggestions));
         findViewById(R.id.terminal_menu_button).setOnClickListener(v -> mQuickSessions.show());
         boolean showHome = savedInstanceState == null
             ? shouldShowHome(getIntent())
@@ -367,6 +374,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mIsInvalidState) return;
 
         mAppLock.onResume();
+        if (mSuggestionBar != null) { mSuggestionBar.invalidate(); mSuggestionBar.update(); }
 
         if (mTermuxTerminalSessionActivityClient != null)
             mTermuxTerminalSessionActivityClient.onResume();
@@ -639,6 +647,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     public void onTerminalSessionSelected(TerminalSession session) {
+        if (mSuggestionBar != null) mSuggestionBar.update();
         if (mShowingHome || mTermuxService == null) return;
         mTermuxService.markSessionSeen(session);
         mTermuxTerminalSessionActivityClient.setCurrentStoredSession();

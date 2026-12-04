@@ -381,4 +381,10 @@
         <item>Size</item>
         <item>Modified</item>
     </string-array>
+    <string name="suggest_turn_on">Show command suggestions</string>
+    <string name="suggest_turn_off">Hide command suggestions</string>
+    <string name="suggest_on">Command suggestions on</string>
+    <string name="suggest_off">Command suggestions off</string>
+    <string name="suggest_pinned">Pinned</string>
+    <string name="suggest_unpinned">Unpinned</string>
 </resources>

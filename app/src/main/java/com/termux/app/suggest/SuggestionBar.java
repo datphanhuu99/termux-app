@@ -1,0 +1,173 @@
+package com.termux.app.suggest;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.core.content.ContextCompat;
+
+import com.termux.R;
+import com.termux.app.TermuxActivity;
+import com.termux.app.TermuxService;
+import com.termux.app.ssh.RemoteFileBackend;
+import com.termux.app.ssh.SshHost;
+import com.termux.app.ssh.SshLauncher;
+import com.termux.shared.termux.TermuxConstants;
+import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
+import com.termux.terminal.TerminalEmulator;
+import com.termux.terminal.TerminalSession;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Subtle strip above the extra keys showing up to 3 history suggestions for the current prompt. */
+public final class SuggestionBar {
+    private static final String PREFS = "command_suggestions";
+    private static final String ENABLED = "enabled";
+    private static final String PINS = "pins";
+    private static final int MAX = 3;
+    private static final String REMOTE_HISTORY =
+        "tail -n 3000 ~/.zsh_history 2>/dev/null; tail -n 3000 ~/.bash_history 2>/dev/null; true";
+
+    private final TermuxActivity activity;
+    private final View scroll;
+    private final LinearLayout strip;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Map<String, CommandSuggester> cache = new HashMap<>();
+    private final Set<String> loading = new HashSet<>();
+    private final Runnable refresh = this::refreshNow;
+    private String lastShown = "";
+
+    public SuggestionBar(TermuxActivity activity, View scroll, LinearLayout strip) {
+        this.activity = activity;
+        this.scroll = scroll;
+        this.strip = strip;
+    }
+
+    private SharedPreferences prefs() { return activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
+
+    public boolean isEnabled() { return prefs().getBoolean(ENABLED, true); }
+
+    public void toggleEnabled() {
+        boolean on = !isEnabled();
+        prefs().edit().putBoolean(ENABLED, on).apply();
+        Toast.makeText(activity, on ? R.string.suggest_on : R.string.suggest_off, Toast.LENGTH_SHORT).show();
+        update();
+    }
+
+    /** Debounced; call on terminal text change or session switch. */
+    public void update() {
+        handler.removeCallbacks(refresh);
+        handler.postDelayed(refresh, 150);
+    }
+
+    private void hide() {
+        lastShown = "";
+        scroll.setVisibility(View.GONE);
+    }
+
+    private void refreshNow() {
+        TerminalSession session = activity.getCurrentSession();
+        TermuxService service = activity.getTermuxService();
+        if (!isEnabled() || activity.isShowingHome() || session == null || service == null
+            || session.getEmulator() == null || !session.isRunning()) { hide(); return; }
+        TerminalEmulator emu = session.getEmulator();
+        if (emu.isAlternateBufferActive()) { hide(); return; } // vim, less, TUIs
+        int row = emu.getCursorRow(), col = emu.getCursorCol();
+        String line = col <= 0 ? "" : emu.getScreen().getSelectedText(0, row, col - 1, row, false);
+        String prefix = CommandSuggester.typedPrefix(line);
+        if (prefix == null) { hide(); return; }
+
+        TermuxSession item = service.getTermuxSessionForTerminalSession(session);
+        SshHost host = item == null ? null : SshLauncher.sessionHost(activity, item);
+        String key = host == null ? "local" : SshLauncher.hostKey(host);
+        CommandSuggester suggester = cache.get(key);
+        if (suggester == null) { loadHistory(key, host); hide(); return; }
+
+        List<String> items = suggester.suggest(prefix, pins(), MAX);
+        if (items.isEmpty()) { hide(); return; }
+        String signature = prefix + "\n" + items;
+        if (signature.equals(lastShown) && scroll.getVisibility() == View.VISIBLE) return;
+        lastShown = signature;
+        strip.removeAllViews();
+        for (String cmd : items) strip.addView(chip(session, prefix, cmd));
+        scroll.setVisibility(View.VISIBLE);
+    }
+
+    private TextView chip(TerminalSession session, String prefix, String cmd) {
+        TextView v = new TextView(activity);
+        boolean pinned = pins().contains(cmd);
+        v.setText(pinned ? "★ " + cmd : cmd);
+        v.setSingleLine(true);
+        v.setMaxWidth(Math.round(220 * activity.getResources().getDisplayMetrics().density));
+        v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        v.setTextSize(13);
+        v.setTextColor(ContextCompat.getColor(activity, pinned ? R.color.extra_keys_accent : R.color.terminal_home_secondary));
+        int pad = Math.round(10 * activity.getResources().getDisplayMetrics().density);
+        v.setPadding(pad, 0, pad, 0);
+        v.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        v.setOnClickListener(x -> insert(session, prefix, cmd));
+        v.setOnLongClickListener(x -> { togglePin(cmd); return true; });
+        return v;
+    }
+
+    /** Insert without Enter: append the missing suffix, or clear the line (Ctrl+U) and type the command. */
+    private void insert(TerminalSession session, String prefix, String cmd) {
+        if (!session.isRunning()) return;
+        if (cmd.startsWith(prefix)) session.write(cmd.substring(prefix.length()));
+        else session.write("\u0015" + cmd);
+        update();
+    }
+
+    private Set<String> pins() { return prefs().getStringSet(PINS, new HashSet<>()); }
+
+    private void togglePin(String cmd) {
+        Set<String> pins = new HashSet<>(pins());
+        boolean added = pins.add(cmd);
+        if (!added) pins.remove(cmd);
+        prefs().edit().putStringSet(PINS, pins).apply();
+        Toast.makeText(activity, added ? R.string.suggest_pinned : R.string.suggest_unpinned, Toast.LENGTH_SHORT).show();
+        lastShown = "";
+        update();
+    }
+
+    private void loadHistory(String key, SshHost host) {
+        if (!loading.add(key)) return;
+        new Thread(() -> {
+            String text = "";
+            try {
+                if (host == null) {
+                    StringBuilder sb = new StringBuilder();
+                    for (String name : new String[]{".bash_history", ".zsh_history"}) {
+                        File f = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, name);
+                        if (f.isFile()) sb.append(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8)).append('\n');
+                    }
+                    text = sb.toString();
+                } else {
+                    text = new RemoteFileBackend(activity, host).run(REMOTE_HISTORY).out;
+                }
+            } catch (Exception ignored) {}
+            CommandSuggester s = new CommandSuggester();
+            s.load(text);
+            handler.post(() -> { cache.put(key, s); loading.remove(key); update(); });
+        }, "TermuxSuggestHistory").start();
+    }
+
+    /** Drop cached history so new commands show up (e.g. after resume). */
+    public void invalidate() {
+        cache.clear();
+    }
+}
