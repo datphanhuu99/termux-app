@@ -4,6 +4,10 @@ import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.OpenableColumns;
 import android.os.Bundle;
 import android.text.InputType;
 import android.text.TextUtils;
@@ -29,6 +33,9 @@ import com.termux.shared.termux.TermuxConstants;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -90,7 +97,9 @@ public class SshHostsActivity extends AppCompatActivity {
     private void showHostActions(int pos) {
         SshHost h = mHosts.get(pos);
         String[] items = {getString(R.string.action_ssh_connect), getString(R.string.action_ssh_edit),
-            getString(R.string.action_ssh_install_key), getString(R.string.action_ssh_delete)};
+            getString(R.string.action_ssh_install_key), getString(R.string.action_ssh_delete),
+            getString(R.string.action_ssh_download), getString(R.string.action_ssh_upload),
+            getString(R.string.action_ssh_sftp)};
         new AlertDialog.Builder(this).setTitle(h.displayName()).setItems(items, (d, which) -> {
             switch (which) {
                 case 0: connect(h); break;
@@ -104,8 +113,82 @@ public class SshHostsActivity extends AppCompatActivity {
                     SshHostStore.save(this, mHosts);
                     reload();
                     break;
+                case 4:
+                    askText(h, R.string.label_ssh_remote_path, "~/", path -> {
+                        SshLauncher.runInNewSession(this, "scp-get:" + h.displayName(), SshCommandBuilder.downloadScript(h, path));
+                        finish();
+                    });
+                    break;
+                case 5:
+                    mUploadHost = h;
+                    Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    pick.addCategory(Intent.CATEGORY_OPENABLE);
+                    pick.setType("*/*");
+                    startActivityForResult(pick, REQUEST_PICK_UPLOAD);
+                    break;
+                case 6:
+                    SshLauncher.runInNewSession(this, "sftp:" + h.displayName(), SshCommandBuilder.sftpScript(h));
+                    finish();
+                    break;
             }
         }).show();
+    }
+
+    private static final int REQUEST_PICK_UPLOAD = 4101;
+    private SshHost mUploadHost;
+
+    private interface TextCallback { void onText(String text); }
+
+    private void askText(SshHost h, int label, String initial, TextCallback cb) {
+        LinearLayout form = new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(16), dp(8), dp(16), 0);
+        EditText e = field(form, label, initial, InputType.TYPE_CLASS_TEXT);
+        new AlertDialog.Builder(this).setTitle(h.displayName()).setView(form)
+            .setPositiveButton(android.R.string.ok, (d, w) -> {
+                String t = e.getText().toString().trim();
+                if (!t.isEmpty()) cb.onText(t);
+            })
+            .setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_PICK_UPLOAD || resultCode != RESULT_OK || data == null || data.getData() == null || mUploadHost == null) return;
+        final SshHost h = mUploadHost;
+        final File local;
+        try {
+            local = copyToTemp(data.getData());
+        } catch (Exception e) {
+            Toast.makeText(this, R.string.msg_ssh_upload_failed, Toast.LENGTH_LONG).show();
+            return;
+        }
+        askText(h, R.string.label_ssh_remote_dir, "~/", dir -> {
+            SshLauncher.runInNewSession(this, "scp-put:" + h.displayName(),
+                SshCommandBuilder.uploadScript(h, local.getAbsolutePath(), dir, true));
+            finish();
+        });
+    }
+
+    /** Copy a picked document into $HOME/.cache/ssh-upload/<unique>/<name> so scp can read it. */
+    private File copyToTemp(Uri uri) throws Exception {
+        String name = null;
+        try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst()) name = c.getString(0);
+        }
+        if (name == null || name.isEmpty()) name = "upload.bin";
+        name = name.replace('/', '_');
+        File dir = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".cache/ssh-upload/" + System.currentTimeMillis());
+        if (!dir.mkdirs() && !dir.isDirectory()) throw new java.io.IOException("mkdir failed");
+        File out = new File(dir, name);
+        try (InputStream in = getContentResolver().openInputStream(uri); OutputStream os = new FileOutputStream(out)) {
+            if (in == null) throw new java.io.IOException("no stream");
+            byte[] b = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(b)) > 0) os.write(b, 0, n);
+        }
+        return out;
     }
 
     private void editHost(int pos) {

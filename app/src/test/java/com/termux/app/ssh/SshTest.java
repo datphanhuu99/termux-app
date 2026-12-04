@@ -156,4 +156,20 @@ public class SshTest {
         }
     }
 
+    @Test
+    public void transferScriptsUseScpPortAndQuotePaths() {
+        String get = SshCommandBuilder.downloadScript(host(), "~/my dir/a'b; rm -rf /");
+        assertTrue(get, get.contains("scp -r "));
+        assertTrue(get, get.contains(" -P 2222"));
+        assertFalse(get, get.contains(" -p 2222"));
+        assertTrue(get, get.contains("src='dat@192.168.1.10:~/my dir/a'\\''b; rm -rf /'"));
+
+        String put = SshCommandBuilder.uploadScript(host(), "/data/x/.cache/ssh-upload/1/f.txt", "~/in", true);
+        assertTrue(put, put.contains("dst='dat@192.168.1.10:~/in/'"));
+        assertTrue(put, put.contains("rm -rf \"$(dirname \"$src\")\""));
+        assertFalse(SshCommandBuilder.uploadScript(host(), "/x/f", "", false).contains("rm -rf"));
+
+        assertTrue(SshCommandBuilder.sftpScript(host()).contains("sftp "));
+    }
+
 }

@@ -46,7 +46,7 @@ import org.json.JSONObject;
  *
  * # 2 row:
  * [['ESC','/',{key: '-', popup: '|'},'HOME','UP','END','MENU'],
- * ['TAB','CTRL','ALT','LEFT','DOWN','RIGHT']]
+ * ['TAB','CTRL','ALT','LEFT','DOWN','RIGHT','KEYBOARD']]
  *
  * # Advance:
  * [[

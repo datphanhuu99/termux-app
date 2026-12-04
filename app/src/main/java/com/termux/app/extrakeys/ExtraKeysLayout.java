@@ -15,7 +15,7 @@ public final class ExtraKeysLayout {
 
     public static final List<List<String>> DEFAULT_ROWS = Collections.unmodifiableList(Arrays.asList(
         Collections.unmodifiableList(Arrays.asList("ESC", "/", "-", "HOME", "UP", "END", MENU_KEY)),
-        Collections.unmodifiableList(Arrays.asList("TAB", "CTRL", "ALT", "LEFT", "DOWN", "RIGHT"))));
+        Collections.unmodifiableList(Arrays.asList("TAB", "CTRL", "ALT", "LEFT", "DOWN", "RIGHT", "KEYBOARD"))));
 
     /** Keys offered in the picker. Any other text is also accepted as a literal key. */
     public static final List<String> AVAILABLE_KEYS = Collections.unmodifiableList(Arrays.asList(

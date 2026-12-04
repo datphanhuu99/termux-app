@@ -83,6 +83,15 @@
     <string name="action_ssh_edit">Edit host</string>
     <string name="action_ssh_install_key">Install public key on host</string>
     <string name="action_ssh_delete">Delete</string>
+    <string name="action_ssh_download">Download file/folder from host</string>
+    <string name="action_ssh_upload">Upload file to host</string>
+    <string name="action_ssh_sftp">Open SFTP shell</string>
+    <string name="label_ssh_remote_path">Remote path (file or folder)</string>
+    <string name="label_ssh_remote_dir">Remote destination folder</string>
+    <string name="msg_ssh_upload_failed">Could not read the selected file</string>
+    <string name="action_session_rename">Rename session</string>
+    <string name="action_session_close">Close session</string>
+    <string name="title_session_close_confirm">Close session \"%1$s\"? Running processes will be killed.</string>
     <string name="label_ssh_name">Name (optional)</string>
     <string name="label_ssh_user">User</string>
     <string name="label_ssh_host">Host / IP</string>

@@ -587,15 +587,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private void setToggleKeyboardView() {
-        findViewById(R.id.toggle_keyboard_button).setOnClickListener(v -> {
-            mTermuxTerminalViewClient.onToggleSoftKeyboardRequest();
-            getDrawer().closeDrawers();
-        });
-
-        findViewById(R.id.toggle_keyboard_button).setOnLongClickListener(v -> {
-            toggleTerminalToolbar();
-            return true;
-        });
+        for (int id : new int[]{R.id.toggle_keyboard_button, R.id.drawer_keyboard_button}) {
+            View button = findViewById(id);
+            button.setOnClickListener(v -> {
+                mTermuxTerminalViewClient.onToggleSoftKeyboardRequest();
+                getDrawer().closeDrawers();
+            });
+            button.setOnLongClickListener(v -> {
+                toggleTerminalToolbar();
+                return true;
+            });
+        }
     }
 
 

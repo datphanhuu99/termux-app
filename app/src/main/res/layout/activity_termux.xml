@@ -48,7 +48,7 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                    android:orientation="vertical">
                     <ImageButton
                         android:id="@+id/settings_button"
                         android:layout_width="40dp"
@@ -56,6 +56,14 @@
                         android:src="@drawable/ic_settings"
                         android:background="@null"
                         android:contentDescription="@string/action_open_settings"
+                        app:tint="?attr/termuxActivityDrawerImageTint" />
+                    <ImageButton
+                        android:id="@+id/drawer_keyboard_button"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:src="@drawable/ic_keyboard"
+                        android:background="@null"
+                        android:contentDescription="@string/action_toggle_soft_keyboard"
                         app:tint="?attr/termuxActivityDrawerImageTint" />
                 </LinearLayout>
 

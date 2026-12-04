@@ -102,8 +102,31 @@ public class TermuxSessionsListViewController extends ArrayAdapter<TermuxSession
     @Override
     public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
         final TermuxSession selectedSession = getItem(position);
-        mActivity.getTermuxTerminalSessionClient().renameSession(selectedSession.getTerminalSession());
+        if (selectedSession == null) return true;
+        final TerminalSession session = selectedSession.getTerminalSession();
+        String[] items = {mActivity.getString(R.string.action_session_rename), mActivity.getString(R.string.action_session_close)};
+        new android.app.AlertDialog.Builder(mActivity)
+            .setTitle(session.mSessionName == null || session.mSessionName.isEmpty() ? "[" + (position + 1) + "]" : session.mSessionName)
+            .setItems(items, (d, which) -> {
+                if (which == 0) {
+                    mActivity.getTermuxTerminalSessionClient().renameSession(session);
+                } else {
+                    confirmCloseSession(session, position);
+                }
+            }).show();
         return true;
+    }
+
+    private void confirmCloseSession(TerminalSession session, int position) {
+        String name = session.mSessionName == null || session.mSessionName.isEmpty() ? "[" + (position + 1) + "]" : session.mSessionName;
+        new android.app.AlertDialog.Builder(mActivity)
+            .setMessage(mActivity.getString(R.string.title_session_close_confirm, name))
+            .setPositiveButton(R.string.action_session_close, (d, w) -> {
+                mActivity.getTermuxTerminalSessionClient().removeFinishedSession(session);
+                mActivity.getTermuxTerminalSessionClient().termuxSessionListNotifyUpdated();
+            })
+            .setNegativeButton(android.R.string.cancel, null)
+            .show();
     }
 
 }

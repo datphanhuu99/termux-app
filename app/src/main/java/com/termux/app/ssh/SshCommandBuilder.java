@@ -85,4 +85,47 @@ public final class SshCommandBuilder {
             + " && echo '[ssh] key installed' || echo '[ssh] failed to install key'\n"
             + "echo 'Press Enter to close.'; read -r _\n";
     }
+
+    /** scp/sftp use -P for the port; reuse the other ssh options. */
+    static String scpOptions(SshHost h) {
+        return sshOptions(h).replace(" -p " + h.port, " -P " + h.port);
+    }
+
+    /** Local folder for downloads: shared Download/termux-ssh when storage is set up, else ~/downloads. */
+    private static final String PICK_DOWNLOAD_DIR =
+        "if [ ! -d ~/storage/downloads ]; then echo '[ssh] requesting storage permission (termux-setup-storage)...'; termux-setup-storage; sleep 4; fi\n"
+        + "if [ -d ~/storage/downloads ] && [ -w ~/storage/downloads ]; then dest=~/storage/downloads/termux-ssh; else dest=~/downloads; fi\n"
+        + "mkdir -p \"$dest\" || exit 1\n";
+
+    private static final String PRESS_ENTER = "echo 'Press Enter to close.'; read -r _\n";
+
+    /** Recursively copy a remote file/folder into the local download folder. */
+    public static String downloadScript(SshHost h, String remotePath) {
+        return ENSURE_SSH + PICK_DOWNLOAD_DIR
+            + "src=" + shellQuote(h.user + "@" + h.host + ":" + remotePath) + "\n"
+            + "echo \"[ssh] $src -> $dest\"\n"
+            + "if scp -r " + scpOptions(h) + " \"$src\" \"$dest/\"; then echo \"[ssh] done, saved in $dest\"; else echo '[ssh] download failed'; fi\n"
+            + PRESS_ENTER;
+    }
+
+    /** Upload a local file (already copied into Termux storage) to a remote folder, then delete the temp copy. */
+    public static String uploadScript(SshHost h, String localPath, String remoteDir, boolean deleteAfter) {
+        String dir = remoteDir.isEmpty() ? "." : remoteDir;
+        if (!dir.endsWith("/")) dir = dir + "/";
+        return ENSURE_SSH
+            + "src=" + shellQuote(localPath) + "\n"
+            + "dst=" + shellQuote(h.user + "@" + h.host + ":" + dir) + "\n"
+            + "echo \"[ssh] $src -> $dst\"\n"
+            + "if scp -r " + scpOptions(h) + " \"$src\" \"$dst\"; then echo '[ssh] upload done'; else echo '[ssh] upload failed'; fi\n"
+            + (deleteAfter ? "rm -rf \"$(dirname \"$src\")\"\n" : "")
+            + PRESS_ENTER;
+    }
+
+    /** Interactive sftp shell starting in the local download folder (get/put/ls/cd...). */
+    public static String sftpScript(SshHost h) {
+        return ENSURE_SSH + PICK_DOWNLOAD_DIR
+            + "cd \"$dest\" && echo \"[ssh] local dir: $dest  (get <file>, put <file>, help)\"\n"
+            + "sftp " + scpOptions(h) + " " + shellQuote(h.user + "@" + h.host) + "\n"
+            + PRESS_ENTER;
+    }
 }
