@@ -2,10 +2,13 @@ package com.termux.app.terminal;
 
 import android.annotation.SuppressLint;
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.media.AudioManager;
+import android.net.Uri;
 import android.os.Environment;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -44,6 +47,7 @@ import com.termux.terminal.KeyHandler;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -51,6 +55,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 
+import androidx.core.content.FileProvider;
 import androidx.drawerlayout.widget.DrawerLayout;
 
 public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
@@ -187,18 +192,14 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
     @Override
     public void onSingleTapUp(MotionEvent e) {
-        TerminalEmulator term = mActivity.getCurrentSession().getEmulator();
+        TerminalSession session = mActivity.getCurrentSession();
+        if (session == null || session.getEmulator() == null) return;
+        TerminalEmulator term = session.getEmulator();
 
-        if (mActivity.getProperties().shouldOpenTerminalTranscriptURLOnClick()) {
-            int[] columnAndRow = mActivity.getTerminalView().getColumnAndRow(e, true);
-            String wordAtTap = term.getScreen().getWordAtLocation(columnAndRow[0], columnAndRow[1]);
-            LinkedHashSet<CharSequence> urlSet = TermuxUrlUtils.extractUrls(wordAtTap);
-
-            if (!urlSet.isEmpty()) {
-                String url = (String) urlSet.iterator().next();
-                ShareUtils.openUrl(mActivity, url);
-                return;
-            }
+        String link = mActivity.getTerminalView().getTerminalLinkAt(e);
+        if (link != null) {
+            showTerminalLinkActions(link, session);
+            return;
         }
 
         if (!term.isMouseTrackingActive() && !e.isFromSource(InputDevice.SOURCE_MOUSE)) {
@@ -206,6 +207,99 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                 KeyboardUtils.showSoftKeyboard(mActivity, mActivity.getTerminalView());
             else
                 Logger.logVerbose(LOG_TAG, "Not showing soft keyboard onSingleTapUp since its disabled");
+        }
+    }
+
+    @Override
+    public boolean shouldDetectTerminalLinks() {
+        return mActivity.getProperties().shouldOpenTerminalTranscriptURLOnClick();
+    }
+
+    @Override
+    public List<int[]> findTerminalLinks(String text) {
+        return TermuxUrlUtils.findLinks(text);
+    }
+
+    private void showTerminalLinkActions(String link, TerminalSession session) {
+        Uri uri = Uri.parse(link);
+        int schemeEnd = link.indexOf("://");
+        String scheme = schemeEnd > 0 && link.indexOf('/') == schemeEnd + 1 ? uri.getScheme() : null;
+        boolean isFile = scheme == null || "file".equalsIgnoreCase(scheme);
+        CharSequence[] actions = {
+            mActivity.getText(R.string.terminal_link_open),
+            mActivity.getText(R.string.terminal_link_copy),
+            mActivity.getText(R.string.terminal_link_share)
+        };
+
+        int titleLength = Math.min(120, link.codePointCount(0, link.length()));
+        int titleEnd = link.offsetByCodePoints(0, titleLength);
+        String title = titleEnd == link.length() ? link : link.substring(0, titleEnd) + "…";
+        new AlertDialog.Builder(mActivity, R.style.TermuxTerminalLinkDialog)
+            .setTitle(title)
+            .setItems(actions, (dialog, which) -> {
+                switch (which) {
+                    case 0: // Open
+                        if (isFile) handleTerminalFile(link, scheme == null ? null : uri, session, false);
+                        else ShareUtils.openUrl(mActivity, link);
+                        break;
+                    case 1: // Copy
+                        ShareUtils.copyTextToClipboard(mActivity, link);
+                        break;
+                    case 2: // Share
+                        if (isFile) handleTerminalFile(link, scheme == null ? null : uri, session, true);
+                        else ShareUtils.shareText(mActivity, null, link);
+                        break;
+                }
+            })
+            .show();
+    }
+
+    private void handleTerminalFile(String link, Uri fileUri, TerminalSession session, boolean share) {
+        File file;
+        if (fileUri != null) {
+            String authority = fileUri.getAuthority();
+            String path = fileUri.getPath();
+            if ((authority != null && !authority.isEmpty() && !"localhost".equalsIgnoreCase(authority))
+                || path == null || !path.startsWith("/")) {
+                Toast.makeText(mActivity, R.string.terminal_link_file_unavailable, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            file = new File(path);
+        } else if (link.startsWith("~/")) {
+            file = new File(TermuxConstants.TERMUX_HOME_DIR, link.substring(2));
+        } else if (link.startsWith("/")) {
+            file = new File(link);
+        } else {
+            String cwd = session.getCwd();
+            if (cwd == null) {
+                Toast.makeText(mActivity, R.string.terminal_link_file_unavailable, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            file = new File(cwd, link);
+        }
+
+        try {
+            if (!file.isFile() || !file.canRead()) {
+                Toast.makeText(mActivity, R.string.terminal_link_file_unavailable, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            Uri contentUri = FileProvider.getUriForFile(mActivity, mActivity.getPackageName() + ".terminal-links", file);
+            String mimeType = mActivity.getContentResolver().getType(contentUri);
+            Intent intent = new Intent(share ? Intent.ACTION_SEND : Intent.ACTION_VIEW);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            if (share) {
+                intent.setType(mimeType);
+                intent.putExtra(Intent.EXTRA_STREAM, contentUri);
+                intent.setClipData(ClipData.newRawUri(file.getName(), contentUri));
+                mActivity.startActivity(Intent.createChooser(intent, null));
+            } else {
+                intent.setDataAndType(contentUri, mimeType);
+                mActivity.startActivity(intent);
+            }
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(mActivity, R.string.terminal_link_no_viewer, Toast.LENGTH_SHORT).show();
+        } catch (IllegalArgumentException | SecurityException e) {
+            Toast.makeText(mActivity, R.string.terminal_link_file_unavailable, Toast.LENGTH_SHORT).show();
         }
     }
 

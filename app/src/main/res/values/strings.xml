@@ -286,4 +286,9 @@
     <!-- Donate Preference -->
     <string name="donate_preference_title">Donate</string>
 
+    <string name="terminal_link_open">Open</string>
+    <string name="terminal_link_copy">Copy</string>
+    <string name="terminal_link_share">Share</string>
+    <string name="terminal_link_file_unavailable">This file is unavailable.</string>
+    <string name="terminal_link_no_viewer">No app can open this file.</string>
 </resources>

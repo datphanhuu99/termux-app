@@ -1,12 +1,22 @@
 package com.termux.shared.termux.data;
 
+import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.Collections;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class TermuxUrlUtils {
 
     public static Pattern URL_MATCH_REGEX;
+    private static final String EXPLICIT_PATH = "(?:~?/|\\.{1,2}/)";
+    private static final String PATH_CHAR = "[^\\s\\p{Cntrl}\"'<>|{}]";
+    private static final Pattern FILE_PATH_REGEX = Pattern.compile(
+        "(?<![\\p{L}\\p{N}_./~:%-])(?:\"(" + EXPLICIT_PATH + "[^\"\\r\\n]+)\"|'("
+            + EXPLICIT_PATH + "[^'\\r\\n]+)'|(" + EXPLICIT_PATH + "(?!/)" + PATH_CHAR + "+|"
+            + "[\\p{L}\\p{N}_-][\\p{L}\\p{N}_.-]*/" + PATH_CHAR + "+))");
 
     public static Pattern getUrlMatchRegex() {
         if (URL_MATCH_REGEX != null) return URL_MATCH_REGEX;
@@ -51,7 +61,7 @@ public class TermuxUrlUtils {
         regex_sb.append("(");
 
         // User name and/or password in format 'user:pass@'.
-        regex_sb.append("(?:\\S+(?::\\S*)?@)?");
+        regex_sb.append("(?:[a-z0-9._~!$&()*+,;=%-]+(?::[a-z0-9._~!$&()*+,;=:%-]*)?@)?");
 
         // Begin host group.
         regex_sb.append("(?:");
@@ -59,11 +69,14 @@ public class TermuxUrlUtils {
         // IP address (from http://www.regular-expressions.info/examples.html).
         regex_sb.append("(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)|");
 
+        // Bracketed IPv6 address.
+        regex_sb.append("\\[[0-9a-f:.]+(?:%[a-z0-9._~-]+)?\\]|");
+
         // Host name or domain.
         regex_sb.append("(?:(?:[a-z\\u00a1-\\uffff0-9]-*)*[a-z\\u00a1-\\uffff0-9]+)(?:(?:\\.(?:[a-z\\u00a1-\\uffff0-9]-*)*[a-z\\u00a1-\\uffff0-9]+)*(?:\\.(?:[a-z\\u00a1-\\uffff0-9]-*){1,}[a-z\\u00a1-\\uffff0-9]{1,}))?|");
 
-        // Just path. Used in case of 'file://' scheme.
-        regex_sb.append("/(?:(?:[a-z\\u00a1-\\uffff0-9]-*)*[a-z\\u00a1-\\uffff0-9]+)");
+        // A local file URI can start with a hidden or percent-encoded path component.
+        regex_sb.append("/[a-zA-Z0-9%._~-]+");
 
         // End host group.
         regex_sb.append(")");
@@ -72,10 +85,10 @@ public class TermuxUrlUtils {
         regex_sb.append("(?::\\d{1,5})?");
 
         // Resource path with optional query string.
-        regex_sb.append("(?:/[a-zA-Z0-9:@%\\-._~!$&()*+,;=?/]*)?");
+        regex_sb.append("(?:[/?][a-zA-Z0-9:@%\\-._~!$&()*+,;=?/\\[\\]]*)?");
 
         // Fragment.
-        regex_sb.append("(?:#[a-zA-Z0-9:@%\\-._~!$&()*+,;=?/]*)?");
+        regex_sb.append("(?:#[a-zA-Z0-9:@%\\-._~!$&()*+,;=?/\\[\\]]*)?");
 
         // End second matching group.
         regex_sb.append(")");
@@ -89,16 +102,71 @@ public class TermuxUrlUtils {
 
     public static LinkedHashSet<CharSequence> extractUrls(String text) {
         LinkedHashSet<CharSequence> urlSet = new LinkedHashSet<>();
-        Matcher matcher = getUrlMatchRegex().matcher(text);
-
-        while (matcher.find()) {
-            int matchStart = matcher.start(1);
-            int matchEnd = matcher.end();
-            String url = text.substring(matchStart, matchEnd);
-            urlSet.add(url);
+        for (int[] range : findUrls(text)) {
+            urlSet.add(text.substring(range[0], range[1]));
         }
-
         return urlSet;
     }
 
+    private static List<int[]> findUrls(String text) {
+        List<int[]> urls = new ArrayList<>();
+        Matcher matcher = getUrlMatchRegex().matcher(text);
+        while (matcher.find()) {
+            urls.add(new int[] {matcher.start(), trimTrailingPunctuation(text, matcher.start(), matcher.end())});
+        }
+        return urls;
+    }
+
+    /** Find URL and path ranges as UTF-16 start (inclusive) and end (exclusive) offsets. */
+    public static List<int[]> findLinks(String text) {
+        if (text.indexOf('/') < 0) return Collections.emptyList();
+        List<int[]> links = findUrls(text);
+        Matcher paths = FILE_PATH_REGEX.matcher(text);
+        int urlIndex = 0;
+        int urlCount = links.size();
+        while (paths.find()) {
+            while (urlIndex < urlCount && links.get(urlIndex)[1] <= paths.start()) {
+                urlIndex++;
+            }
+            if (urlIndex < urlCount && links.get(urlIndex)[0] < paths.end()) continue;
+
+            int group = paths.start(1) >= 0 ? 1 : paths.start(2) >= 0 ? 2 : 3;
+            int start = paths.start(group);
+            int end = group == 3 ? trimTrailingPunctuation(text, start, paths.end(group)) : paths.end(group);
+            if (end > start && text.charAt(end - 1) != '/') {
+                links.add(new int[] {start, end});
+            }
+        }
+        Collections.sort(links, (first, second) -> Integer.compare(first[0], second[0]));
+        return links;
+    }
+
+    private static int trimTrailingPunctuation(String text, int start, int end) {
+        int parentheses = 0;
+        int brackets = 0;
+        BitSet unmatchedDelimiters = new BitSet();
+        for (int i = start; i < end; i++) {
+            switch (text.charAt(i)) {
+                case '(':
+                    parentheses++;
+                    break;
+                case '[':
+                    brackets++;
+                    break;
+                case ')':
+                    if (parentheses > 0) parentheses--;
+                    else unmatchedDelimiters.set(i - start);
+                    break;
+                case ']':
+                    if (brackets > 0) brackets--;
+                    else unmatchedDelimiters.set(i - start);
+                    break;
+            }
+        }
+        while (end > start && (".,;:\"'".indexOf(text.charAt(end - 1)) >= 0
+            || unmatchedDelimiters.get(end - 1 - start))) {
+            end--;
+        }
+        return end;
+    }
 }

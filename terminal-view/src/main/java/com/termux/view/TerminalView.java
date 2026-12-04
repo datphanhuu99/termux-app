@@ -38,6 +38,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
 import com.termux.terminal.KeyHandler;
+import com.termux.terminal.TerminalBuffer;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 import com.termux.view.textselection.TextSelectionCursorController;
@@ -615,6 +616,23 @@ public final class TerminalView extends View {
         return new int[] { column, row };
     }
 
+    /** Return the link under the tap, including any parts on adjacent wrapped rows. */
+    public String getTerminalLinkAt(MotionEvent event) {
+        if (mEmulator == null || mEmulator.isMouseTrackingActive() || !mClient.shouldDetectTerminalLinks()
+            || event.getX() < 0 || event.getY() < mRenderer.mFontLineSpacingAndAscent) return null;
+
+        int[] cell = getColumnAndRow(event, true);
+        int column = cell[0];
+        int row = cell[1];
+        if (column < 0 || column >= mEmulator.mColumns || row < mTopRow
+            || row >= mTopRow + mEmulator.mRows) return null;
+
+        TerminalBuffer screen = mEmulator.getScreen();
+        int charIndex = screen.allocateFullLineIfNecessary(screen.externalToInternalRow(row))
+            .findStartOfColumn(column);
+        return new TerminalLinkLine(mEmulator, row, mClient).linkAt(row, charIndex);
+    }
+
     /** Send a single mouse event code to the terminal. */
     void sendMouseEventCode(MotionEvent e, int button, boolean pressed) {
         int[] columnAndRow = getColumnAndRow(e, false);
@@ -1102,7 +1120,7 @@ public final class TerminalView extends View {
                 mTextSelectionCursorController.getSelectors(sel);
             }
 
-            mRenderer.render(mEmulator, canvas, mTopRow, sel[0], sel[1], sel[2], sel[3]);
+            mRenderer.render(mEmulator, canvas, mTopRow, sel[0], sel[1], sel[2], sel[3], mClient);
 
             // render the text selection handles
             renderTextSelection();

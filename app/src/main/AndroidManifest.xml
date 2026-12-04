@@ -181,6 +181,16 @@
         </provider>
 
         <provider
+            android:name=".app.terminal.TerminalLinkFileProvider"
+            android:authorities="${TERMUX_PACKAGE_NAME}.terminal-links"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/terminal_link_paths" />
+        </provider>
+
+        <provider
             android:name=".app.TermuxOpenReceiver$ContentProvider"
             android:authorities="${TERMUX_PACKAGE_NAME}.files"
             android:exported="true"

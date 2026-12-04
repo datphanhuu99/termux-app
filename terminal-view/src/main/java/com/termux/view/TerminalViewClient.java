@@ -7,6 +7,8 @@ import android.view.View;
 
 import com.termux.terminal.TerminalSession;
 
+import java.util.List;
+
 /**
  * The interface for communication between {@link TerminalView} and its client. It allows for getting
  * various  configuration options from the client and for sending back data to the client like logs,
@@ -27,6 +29,15 @@ public interface TerminalViewClient {
      * On a single tap on the terminal if terminal mouse reporting not enabled.
      */
     void onSingleTapUp(MotionEvent e);
+
+    /** Return ordered, non-overlapping UTF-16 ranges, or null when terminal links are disabled. */
+    default List<int[]> findTerminalLinks(String text) {
+        return null;
+    }
+
+    default boolean shouldDetectTerminalLinks() {
+        return false;
+    }
 
     boolean shouldBackButtonBeMappedToEscape();
 
