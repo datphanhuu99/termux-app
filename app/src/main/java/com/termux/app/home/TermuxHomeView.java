@@ -120,9 +120,7 @@ public final class TermuxHomeView extends ScrollView {
     }
 
     public static boolean isLocalShell(TermuxSession session) {
-        String[] arguments = session.getExecutionCommand().arguments;
-        return !session.getExecutionCommand().isPluginExecutionCommand
-            && arguments != null && arguments.length == 1;
+        return session.isDefaultShell() && !session.getExecutionCommand().isPluginExecutionCommand;
     }
 
     public static TerminalSession findRunningHost(TermuxService service, SshHost host) {

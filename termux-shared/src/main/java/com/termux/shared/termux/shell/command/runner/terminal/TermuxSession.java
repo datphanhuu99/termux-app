@@ -35,15 +35,23 @@ public class TermuxSession {
     private final ExecutionCommand mExecutionCommand;
     private final TermuxSessionClient mTermuxSessionClient;
     private final boolean mSetStdoutOnExit;
+    private final boolean mDefaultShell;
 
     private static final String LOG_TAG = "TermuxSession";
 
     private TermuxSession(@NonNull final TerminalSession terminalSession, @NonNull final ExecutionCommand executionCommand,
-                          final TermuxSessionClient termuxSessionClient, final boolean setStdoutOnExit) {
+                          final TermuxSessionClient termuxSessionClient, final boolean setStdoutOnExit,
+                          final boolean defaultShell) {
         this.mTerminalSession = terminalSession;
         this.mExecutionCommand = executionCommand;
         this.mTermuxSessionClient = termuxSessionClient;
         this.mSetStdoutOnExit = setStdoutOnExit;
+        this.mDefaultShell = defaultShell;
+    }
+
+    /** Whether the session was started as a plain default shell, including failsafe. */
+    public boolean isDefaultShell() {
+        return mDefaultShell;
     }
 
     /**
@@ -90,6 +98,9 @@ public class TermuxSession {
         if (defaultBinPath.isEmpty())
             defaultBinPath = "/system/bin";
 
+        // Capture the request before resolving the executable and adding argv[0].
+        boolean defaultShell = executionCommand.executable == null
+            && (executionCommand.arguments == null || executionCommand.arguments.length == 0);
         boolean isLoginShell = false;
         if (executionCommand.executable == null) {
             if (!executionCommand.isFailsafe) {
@@ -161,7 +172,8 @@ public class TermuxSession {
             terminalSession.mSessionName = executionCommand.shellName;
         }
 
-        return new TermuxSession(terminalSession, executionCommand, termuxSessionClient, setStdoutOnExit);
+        return new TermuxSession(terminalSession, executionCommand, termuxSessionClient, setStdoutOnExit,
+            defaultShell);
     }
 
     /**

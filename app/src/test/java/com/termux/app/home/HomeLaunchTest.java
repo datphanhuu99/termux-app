@@ -17,6 +17,7 @@ import com.termux.app.ssh.SshHostStore;
 import com.termux.app.ssh.SshLauncher;
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
 import com.termux.shared.termux.shell.TermuxShellManager;
+import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.terminal.TerminalSession;
 
 import org.junit.Before;
@@ -33,6 +34,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -83,6 +85,25 @@ public class HomeLaunchTest {
     @Test
     public void newSessionShortcutShowsTerminalEvenWithHomeEnabled() {
         assertLaunchScreen(Intent.ACTION_RUN, false, View.GONE, View.VISIBLE);
+    }
+
+    @Test
+    public void argumentlessCommandIsNotListedAsALocalShellOrAddedToHistory() {
+        TermuxShellManager.init(RuntimeEnvironment.getApplication());
+        TermuxService service = Robolectric.buildService(TermuxService.class).create().get();
+        try (ActivityController<TermuxActivity> controller = Robolectric.buildActivity(
+            TermuxActivity.class, new Intent(Intent.ACTION_MAIN)).create()) {
+            TermuxActivity activity = controller.get();
+            TermuxSession command = service.createTermuxSession("/system/bin/true", null, null, "/", false,
+                "One-off command");
+            bind(activity, service);
+
+            assertFalse(TermuxHomeView.isLocalShell(command));
+            activity.openSession(command.getTerminalSession());
+            assertTrue(RecentSessions.load(activity).isEmpty());
+        } finally {
+            service.getTermuxSessions().clear();
+        }
     }
 
     @Test
