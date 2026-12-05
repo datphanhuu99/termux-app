@@ -23,11 +23,16 @@ final class CrashLogStore {
     }
 
     List<File> list() {
-        File[] files = directory.listFiles(file -> file.getName().matches("crash-[0-9]+-[0-9]+\\.log")
+        File[] files = directory.listFiles(file -> file.getName().matches("crash-[0-9]{1,18}-[0-9]+\\.log")
             && file.isFile());
         if (files == null) return Collections.emptyList();
-        Arrays.sort(files, (a, b) -> b.getName().compareTo(a.getName()));
+        Arrays.sort(files, (a, b) -> Long.compare(sequence(b), sequence(a)));
         return Arrays.asList(files);
+    }
+
+    private static long sequence(File file) {
+        String name = file.getName();
+        return Long.parseLong(name.substring(6, name.indexOf('-', 6)));
     }
 
     synchronized void write(long time, Thread thread, String context, Throwable error) throws IOException {
@@ -36,7 +41,11 @@ final class CrashLogStore {
         }
         SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
         format.setTimeZone(TimeZone.getTimeZone("UTC"));
-        File pending = File.createTempFile("crash-" + time + "-", ".pending", directory);
+        // Keep creation order across restarts and clock changes. The report still shows wall time.
+        List<File> previous = list();
+        long sequence = previous.isEmpty() ? Math.max(0, time)
+            : Math.max(time, sequence(previous.get(0)) + 1);
+        File pending = File.createTempFile("crash-" + sequence + "-", ".pending", directory);
         try {
             try (PrintWriter writer = new PrintWriter(new OutputStreamWriter(
                 new FileOutputStream(pending), StandardCharsets.UTF_8))) {

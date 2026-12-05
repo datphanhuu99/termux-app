@@ -51,4 +51,20 @@ public class CrashLogStoreTest {
         assertTrue(latest.contains("Caused by: java.lang.RuntimeException: cause"));
         assertTrue(unrelated.isFile());
     }
+
+    @Test public void retainsLatestWritesWhenWallClockMovesBackward() throws Exception {
+        File directory = temp.newFolder();
+        for (int i = 0; i < 12; i++) {
+            // Model an app restart between crashes so ordering must survive on disk.
+            new CrashLogStore(directory).write(1700000000000L - i, Thread.currentThread(),
+                "test action", new IllegalStateException("crash " + i));
+        }
+
+        List<File> logs = new CrashLogStore(directory).list();
+        assertEquals(10, logs.size());
+        for (int i = 0; i < logs.size(); i++) {
+            String log = new String(Files.readAllBytes(logs.get(i).toPath()), StandardCharsets.UTF_8);
+            assertTrue(log.contains("IllegalStateException: crash " + (11 - i) + "\n"));
+        }
+    }
 }
