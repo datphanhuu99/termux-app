@@ -400,4 +400,5 @@
     <string name="msg_external_display_casting">Casting to %1$s</string>
     <string name="action_external_display_text_smaller">Decrease external display text size</string>
     <string name="action_external_display_text_larger">Increase external display text size</string>
+    <string name="action_external_display_touchpad">Touchpad</string>
 </resources>

@@ -89,6 +89,18 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
         return mState.isPresenting();
     }
 
+    public boolean isTouchpadEnabled() {
+        return mPresentation != null && mPresentation.isTouchpadEnabled();
+    }
+
+    public void setTouchpadEnabled(boolean enabled) {
+        if (mPresentation != null) mPresentation.setTouchpadEnabled(enabled);
+    }
+
+    public void moveTouchpadPointer(float dx, float dy, long elapsedMs) {
+        if (mPresentation != null) mPresentation.movePointer(dx, dy, elapsedMs);
+    }
+
     public void startPresenting() {
         if (isPresenting() || mActivity.isFinishing() || mActivity.isDestroyed()) return;
         Display[] displays = getPresentationDisplays();

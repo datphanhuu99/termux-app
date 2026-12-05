@@ -109,6 +109,15 @@
                             android:text="A+"
                             tools:ignore="HardcodedText" />
 
+                        <CheckBox
+                            android:id="@+id/external_display_touchpad"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:minHeight="48dp"
+                            android:saveEnabled="false"
+                            android:text="@string/action_external_display_touchpad"
+                            android:textColor="@color/terminal_home_text" />
+
                         <Button
                             android:id="@+id/external_display_stop"
                             style="?android:attr/buttonBarButtonStyle"

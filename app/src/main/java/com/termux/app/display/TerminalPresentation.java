@@ -2,10 +2,14 @@ package com.termux.app.display;
 
 import android.app.Presentation;
 import android.content.Context;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.Display;
+import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
@@ -21,6 +25,8 @@ public final class TerminalPresentation extends Presentation {
     private final int mInitialTextSize;
     private final Runnable mOnGridSizeChanged;
     private TerminalView mTerminalView;
+    private PointerOverlay mPointerOverlay;
+    private boolean mTouchpadEnabled;
 
     public TerminalPresentation(Context outerContext, Display display, TerminalSession session,
                                 Typeface typeface, int textSize, Runnable onGridSizeChanged) {
@@ -58,7 +64,29 @@ public final class TerminalPresentation extends Presentation {
 
         root.addView(mTerminalView, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        mPointerOverlay = new PointerOverlay(getContext());
+        root.addView(mPointerOverlay, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
+    }
+
+    boolean isTouchpadEnabled() {
+        return mTouchpadEnabled;
+    }
+
+    void setTouchpadEnabled(boolean enabled) {
+        mTouchpadEnabled = enabled;
+        if (!enabled) mPointerOverlay.hide();
+    }
+
+    void movePointer(float dx, float dy, long elapsedMs) {
+        if (mTouchpadEnabled) mPointerOverlay.move(dx, dy, elapsedMs);
+    }
+
+    @Override
+    protected void onStop() {
+        setTouchpadEnabled(false);
+        super.onStop();
     }
 
     public void attachSession(TerminalSession session) {
@@ -89,5 +117,48 @@ public final class TerminalPresentation extends Presentation {
 
     private void notifyGridSizeChanged() {
         if (mOnGridSizeChanged != null) mOnGridSizeChanged.run();
+    }
+
+    private static final class PointerOverlay extends View {
+        private final TouchpadPointer mPointer = new TouchpadPointer();
+        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Runnable mHide = this::hide;
+        private final float mDensity;
+
+        PointerOverlay(Context context) {
+            super(context);
+            mDensity = getResources().getDisplayMetrics().density;
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        @Override
+        protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+            super.onSizeChanged(width, height, oldWidth, oldHeight);
+            mPointer.setBounds(width, height, mDensity);
+        }
+
+        void move(float dx, float dy, long elapsedMs) {
+            if (!mPointer.move(dx, dy, elapsedMs, SystemClock.uptimeMillis())) return;
+            removeCallbacks(mHide);
+            postDelayed(mHide, TouchpadPointer.IDLE_TIMEOUT_MS);
+            invalidate();
+        }
+
+        void hide() {
+            removeCallbacks(mHide);
+            mPointer.hide();
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            if (!mPointer.isVisible(SystemClock.uptimeMillis())) return;
+            float x = mPointer.getX();
+            float y = mPointer.getY();
+            mPaint.setColor(Color.BLACK);
+            canvas.drawCircle(x, y, 8 * mDensity, mPaint);
+            mPaint.setColor(Color.WHITE);
+            canvas.drawCircle(x, y, 6 * mDensity, mPaint);
+        }
     }
 }
