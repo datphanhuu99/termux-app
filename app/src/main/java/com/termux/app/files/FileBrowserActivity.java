@@ -95,6 +95,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private boolean folderFlow, pickingFolder, permissionPending;
     private SshHost transferHost;
     private boolean pickingRemoteFolder;
+    private boolean remotePickerInitialListing;
     private AppLock pickerLock;
     private View browserContent;
     private Button chooseFolderButton;
@@ -149,6 +150,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
         pickingRemoteFolder = transferHost != null && getIntent().getBooleanExtra(EXTRA_PICK_REMOTE_FOLDER, false);
         if (pickingRemoteFolder) {
             pickingFolder = true;
+            remotePickerInitialListing = state == null || state.getBoolean("remotePickerInitialListing");
             if (state == null) path = getIntent().getStringExtra(EXTRA_REMOTE_FOLDER);
             buildUi();
             pickerLock = new AppLock(this, () -> {
@@ -276,6 +278,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
         out.putString(STATE_PATH, path);
         out.putBoolean(STATE_PERMISSION_PENDING, permissionPending);
         out.putBoolean(STATE_PICKING, pickingFolder);
+        out.putBoolean("remotePickerInitialListing", remotePickerInitialListing);
     }
 
     @Override
@@ -499,7 +502,10 @@ public final class FileBrowserActivity extends AppCompatActivity {
         selected.clear();
         refreshSelection();
         status.setText(R.string.files_loading);
-        exec(backend, FileCommands.list(target), false, r -> {
+        String command = pickingRemoteFolder
+            ? FileCommands.listForRemotePicker(target, remotePickerInitialListing && target.equals(path))
+            : FileCommands.list(target);
+        exec(backend, command, false, r -> {
             if (request != listingRequest) return;
             if (!r.ok()) {
                 status.setText(R.string.files_error);
@@ -516,6 +522,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
                 return;
             }
             path = l.path;
+            remotePickerInitialListing = false;
             directoryReady = true;
             pasteButton.setEnabled(true);
             entries.clear();

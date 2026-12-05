@@ -222,12 +222,18 @@ public final class ShareReceiverActivity extends AppCompatActivity {
             browse.setText(R.string.share_upload_browse);
             browse.setOnClickListener(v -> {
                 if (lock.isLocked()) return;
+                String path;
+                try {
+                    path = SharedUploadPaths.destination(folder.getText().toString());
+                } catch (IllegalArgumentException invalid) {
+                    folder.setError(getString(R.string.share_upload_invalid_folder));
+                    return;
+                }
                 SshHost host = hosts.get(hostPicker.getSelectedItemPosition());
                 rememberInput();
                 browsing = true;
                 hideDialog();
-                startActivityForResult(FileBrowserActivity.chooseRemoteFolder(this, host,
-                    SharedUploadPaths.browserStart(destination)), PICK_FOLDER);
+                startActivityForResult(FileBrowserActivity.chooseRemoteFolder(this, host, path), PICK_FOLDER);
             });
             form.addView(browse);
             ScrollView scroll = new ScrollView(theme);

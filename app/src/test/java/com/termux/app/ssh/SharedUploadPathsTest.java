@@ -33,12 +33,20 @@ public class SharedUploadPathsTest {
         assertEquals("\"$HOME\"/'My Downloads'", SharedUploadPaths.directoryOperand("~/My Downloads"));
         assertEquals("'/tmp/$(date)'", SharedUploadPaths.directoryOperand("/tmp/$(date)"));
         assertEquals("'./-'", SharedUploadPaths.directoryOperand("-"));
-        assertEquals("", SharedUploadPaths.browserStart("~/Downloads"));
-        assertEquals("/srv/files", SharedUploadPaths.browserStart("/srv/files"));
+        assertEquals("{ cd -P -- \"$HOME\"/'Downloads' 2>/dev/null || cd -P; }",
+            SharedUploadPaths.browserDirectoryChange("~/Downloads", true));
+        assertEquals("cd -P -- './projects/reports'",
+            SharedUploadPaths.browserDirectoryChange("projects/reports", false));
+        assertEquals("cd -P -- '/srv/files'", SharedUploadPaths.browserDirectoryChange("/srv/files", false));
     }
 
     @Test(expected = IllegalArgumentException.class)
     public void rejectsControlCharactersInDestination() {
         SharedUploadPaths.destination("/tmp/a\nb");
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsAnAllControlCharacterDestination() {
+        SharedUploadPaths.destination("\t");
     }
 }

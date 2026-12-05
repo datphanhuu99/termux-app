@@ -140,7 +140,7 @@ public final class SshCommandBuilder {
             + sshOptions(host) + sharedConnectionOptions(host) + " "
             + shellQuote(sshTarget(host)) + " ";
         String folder = SharedUploadPaths.directoryOperand(destination);
-        String prepare = "set -e; umask 077; unset CDPATH; mkdir -p -- " + folder + "; cd -- " + folder
+        String prepare = "set -e; umask 077; unset CDPATH; mkdir -p -- " + folder + "; cd -P -- " + folder
             + "; mktemp -d \"${PWD%/}/.termux-share.XXXXXXXX\"";
         String scp = scpUploadCommand(host, false)
             + " -o BatchMode=yes -o StrictHostKeyChecking=yes -- " + shellQuote(source)

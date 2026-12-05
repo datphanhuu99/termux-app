@@ -59,6 +59,7 @@ public final class SharedUploadService extends Service {
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
 
     private NotificationManager notifications;
+    private boolean foreground;
 
     static void start(Context context, List<Uri> files, SshHost host, String destination) {
         ClipData clip = ClipData.newRawUri(null, files.get(0));
@@ -87,13 +88,14 @@ public final class SharedUploadService extends Service {
 
     @Override
     public int onStartCommand(Intent work, int flags, int startId) {
-        startForeground(FOREGROUND_ID, progress(getString(R.string.share_upload_preparing), -1));
-        boolean admitted = work != null && work.getData() != null
-            && (work.getClipData() != null || claimRetry(work));
-        if (admitted) notifications.cancel(work.getData().getLastPathSegment(), RESULT_ID);
+        if (!foreground) {
+            startForeground(FOREGROUND_ID, progress(getString(R.string.share_upload_preparing), -1));
+            foreground = true;
+        }
         WORKER.execute(() -> {
             try {
-                if (admitted) {
+                if (work != null && work.getData() != null && (work.getClipData() != null || claimRetry(work))) {
+                    notifications.cancel(work.getData().getLastPathSegment(), RESULT_ID);
                     notifications.notify(FOREGROUND_ID, progress(getString(R.string.share_upload_preparing), -1));
                     transfer(work);
                 }
@@ -114,7 +116,8 @@ public final class SharedUploadService extends Service {
                 && new File(staging, work.getAction()).delete();
         }
         if (!claimed) {
-            Toast.makeText(this, R.string.share_upload_missing, Toast.LENGTH_LONG).show();
+            new Handler(Looper.getMainLooper()).post(() ->
+                Toast.makeText(this, R.string.share_upload_missing, Toast.LENGTH_LONG).show());
             return false;
         }
         Intent discard = new Intent(work).setClass(this, DiscardReceiver.class);
@@ -167,8 +170,6 @@ public final class SharedUploadService extends Service {
             if (sources != null) {
                 if (!staging.mkdirs()) throw new IOException("Could not create share cache");
                 for (int i = 0; i < total; i++) stage(sources.getItemAt(i).getUri(), new File(staging, String.valueOf(i)));
-            } else if (expired(staging)) {
-                throw new IOException(getString(R.string.share_upload_missing));
             }
             staged = true;
             List<SshHost> hosts = remote ? SshHostCodec.decode(work.getStringExtra(HOST)) : Collections.emptyList();

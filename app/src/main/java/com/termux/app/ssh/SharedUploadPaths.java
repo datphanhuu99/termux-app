@@ -58,17 +58,18 @@ public final class SharedUploadPaths {
     }
 
     public static String destination(String input) {
-        if (input == null || input.trim().isEmpty()) return DEFAULT_DESTINATION;
+        if (input == null) return DEFAULT_DESTINATION;
         for (int i = 0; i < input.length(); i++) {
             if (Character.isISOControl(input.charAt(i))) {
                 throw new IllegalArgumentException("The destination contains a control character");
             }
         }
-        return input;
+        return input.trim().isEmpty() ? DEFAULT_DESTINATION : input;
     }
 
-    public static String browserStart(String destination) {
-        return destination.startsWith("/") ? destination : "";
+    public static String browserDirectoryChange(String path, boolean fallbackToHome) {
+        String change = "cd -P -- " + directoryOperand(path);
+        return fallbackToHome ? "{ " + change + " 2>/dev/null || cd -P; }" : change;
     }
 
     static String directoryOperand(String destination) {

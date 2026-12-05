@@ -1,5 +1,7 @@
 package com.termux.app.files;
 
+import com.termux.app.ssh.SharedUploadPaths;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -34,7 +36,15 @@ public final class FileCommands {
 
     /** Empty path = home directory. The first NUL-delimited field is the absolute path. */
     public static String list(String path) {
-        return "unset CDPATH; cd" + (path.isEmpty() ? "" : " -- " + shellQuote(path)) + " && printf '%s\\0' \"$PWD\" && "
+        return listAfterDirectoryChange("cd" + (path.isEmpty() ? "" : " -- " + shellQuote(path)));
+    }
+
+    static String listForRemotePicker(String path, boolean fallbackToHome) {
+        return listAfterDirectoryChange(SharedUploadPaths.browserDirectoryChange(path, fallbackToHome));
+    }
+
+    private static String listAfterDirectoryChange(String change) {
+        return "unset CDPATH; " + change + " && printf '%s\\0' \"$PWD\" && "
             + "find . -mindepth 1 -maxdepth 1 -printf '%Y\\t%s\\t%T@\\t%f\\0'";
     }
 
