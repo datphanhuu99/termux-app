@@ -48,12 +48,12 @@
                             android:scrollbars="none" />
 
                         <ImageButton
-                            android:id="@+id/terminal_keyboard_button"
+                            android:id="@+id/terminal_external_display_button"
                             android:layout_width="48dp"
                             android:layout_height="match_parent"
                             android:background="?attr/selectableItemBackgroundBorderless"
-                            android:contentDescription="@string/action_toggle_soft_keyboard"
-                            android:src="@drawable/ic_keyboard"
+                            android:contentDescription="@string/action_external_display"
+                            android:src="@drawable/ic_cast"
                             app:tint="@color/terminal_home_text" />
 
                         <ImageButton

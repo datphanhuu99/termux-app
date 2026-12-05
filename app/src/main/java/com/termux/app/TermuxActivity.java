@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.ServiceConnection;
+import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.IBinder;
@@ -81,8 +82,10 @@ import com.termux.view.TerminalViewClient;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.widget.ImageViewCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.viewpager.widget.ViewPager;
 
@@ -967,6 +970,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         ExternalDisplayController controller = mExternalDisplayController;
         if (controller == null) return;
         TextView button = findViewById(R.id.external_display_button);
+        ImageButton castButton = findViewById(R.id.terminal_external_display_button);
         View bar = findViewById(R.id.external_display_bar);
         TextView status = findViewById(R.id.external_display_status);
         CheckBox touchpad = findViewById(R.id.external_display_touchpad);
@@ -979,6 +983,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             getDrawer().closeDrawers();
             toggleExternalDisplay();
         });
+        castButton.setOnClickListener(v -> toggleExternalDisplay());
         findViewById(R.id.external_display_text_smaller).setOnClickListener(v -> {
             if (mExternalDisplayController != null) mExternalDisplayController.decreaseTextSize();
         });
@@ -991,7 +996,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             public void onPresentationStateChanged(boolean presenting, @Nullable String displayName) {
                 if (mExternalDisplayController == null) return;
                 mTerminalView.setSizeOwner(!presenting);
-                button.setText(presenting ? R.string.action_stop_external_display : R.string.action_external_display);
+                int action = presenting ? R.string.action_stop_external_display : R.string.action_external_display;
+                button.setText(action);
+                castButton.setContentDescription(getString(action));
+                int tint = presenting ? R.color.extra_keys_accent : R.color.terminal_home_text;
+                ImageViewCompat.setImageTintList(castButton, ColorStateList.valueOf(ContextCompat.getColor(TermuxActivity.this, tint)));
                 bar.setVisibility(presenting ? View.VISIBLE : View.GONE);
                 if (presenting)
                     status.setText(getString(R.string.msg_external_display_casting, displayName));
@@ -1020,8 +1029,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private void setToggleKeyboardView() {
-        for (int id : new int[]{R.id.toggle_keyboard_button, R.id.drawer_keyboard_button,
-            R.id.terminal_keyboard_button}) {
+        for (int id : new int[]{R.id.toggle_keyboard_button, R.id.drawer_keyboard_button}) {
             View button = findViewById(id);
             button.setOnClickListener(v -> {
                 mTermuxTerminalViewClient.onToggleSoftKeyboardRequest();
