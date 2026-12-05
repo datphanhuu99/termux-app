@@ -10,6 +10,7 @@ final class CastMouseInput {
 
     private final int[] mOrigin = new int[2];
     private Integer mDeviceId;
+    private boolean mTouchDown;
     private int mButtons;
     private float mDownX;
     private float mDownY;
@@ -22,18 +23,27 @@ final class CastMouseInput {
         boolean sameDevice = mDeviceId != null && mDeviceId == event.getDeviceId();
         if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_HOVER_EXIT) {
             if (!sameDevice) return false;
-            if (action == MotionEvent.ACTION_CANCEL || !primaryPressed(mButtons)) cancel(presentation);
+            if (action == MotionEvent.ACTION_CANCEL || !mTouchDown) cancel(presentation);
             return true;
         }
+        if (mTouchDown && !sameDevice) return false;
+
         switch (action) {
             case MotionEvent.ACTION_DOWN:
+                if (mTouchDown) cancel(presentation);
+                break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_MOVE:
-            case MotionEvent.ACTION_HOVER_ENTER:
-            case MotionEvent.ACTION_HOVER_MOVE:
             case MotionEvent.ACTION_BUTTON_PRESS:
             case MotionEvent.ACTION_BUTTON_RELEASE:
+                // The final button release may arrive before ACTION_UP. Keep routing
+                // the stream until touch-up and leave presses on phone controls alone.
+                if (!mTouchDown) return false;
+                break;
+            case MotionEvent.ACTION_HOVER_ENTER:
+            case MotionEvent.ACTION_HOVER_MOVE:
             case MotionEvent.ACTION_SCROLL:
+                if (!mTouchDown && event.getButtonState() != 0) return false;
                 break;
             default:
                 return false;
@@ -46,20 +56,16 @@ final class CastMouseInput {
         float x = event.getX() - mOrigin[0];
         float y = event.getY() - mOrigin[1];
         boolean inside = x >= 0 && x < width && y >= 0 && y < height;
-        if (!inside && !(sameDevice && mButtons != 0)) {
+        if (!inside && !mTouchDown) {
             if (sameDevice) cancel(presentation);
             return false;
         }
 
-        // A drag starting on the phone controls belongs to those controls until release.
-        boolean press = action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_BUTTON_PRESS;
-        if ((!sameDevice || mButtons == 0)
-            && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_BUTTON_RELEASE
-                || (!press && event.getButtonState() != 0))) return false;
-
         if (!sameDevice) cancel(presentation);
         touchpad.cancel();
         mDeviceId = event.getDeviceId();
+        if (action == MotionEvent.ACTION_DOWN) mTouchDown = true;
+        if (action == MotionEvent.ACTION_UP) mTouchDown = false;
         float horizontal = fraction(x, width);
         float vertical = fraction(y, height);
         int buttons = action == MotionEvent.ACTION_UP ? 0 : event.getButtonState();
@@ -108,6 +114,7 @@ final class CastMouseInput {
 
     void cancel(TerminalPresentation presentation) {
         mDeviceId = null;
+        mTouchDown = false;
         mButtons = 0;
         mDragged = false;
         mWheelRemainder = 0;
