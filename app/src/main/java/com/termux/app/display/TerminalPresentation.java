@@ -100,8 +100,9 @@ public final class TerminalPresentation extends Presentation {
     }
 
     boolean positionMousePointer(float horizontalFraction, float verticalFraction) {
-        mMousePointerActive = mPointerOverlay.moveTo(horizontalFraction, verticalFraction);
-        return mMousePointerActive;
+        if (!mPointerOverlay.moveTo(horizontalFraction, verticalFraction)) return false;
+        mMousePointerActive = true;
+        return true;
     }
 
     void extendPointerSelection() {

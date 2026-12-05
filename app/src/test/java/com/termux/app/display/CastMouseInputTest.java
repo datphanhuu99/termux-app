@@ -50,6 +50,19 @@ public class CastMouseInputTest {
     }
 
     @Test
+    public void releasingAfterSurfaceLosesLayoutClearsTheMouseStream() {
+        showPresentation();
+        assertTrue(dispatch(MotionEvent.ACTION_DOWN, MotionEvent.BUTTON_PRIMARY, 50));
+        assertTrue(dispatch(MotionEvent.ACTION_MOVE, MotionEvent.BUTTON_PRIMARY, 75));
+        surface.layout(0, 0, 0, 0);
+        assertTrue(dispatch(MotionEvent.ACTION_UP, 0, 75));
+
+        surface.layout(0, 0, 100, 100);
+        assertFalse(dispatch(MotionEvent.ACTION_MOVE, MotionEvent.BUTTON_PRIMARY, 75));
+        assertTrue(dispatch(MotionEvent.ACTION_HOVER_MOVE, 0, 75));
+    }
+
+    @Test
     public void disconnectDuringDragClearsGestureAndAllowsNextMouseMovement() {
         showPresentation();
         assertTrue(dispatch(MotionEvent.ACTION_DOWN, MotionEvent.BUTTON_PRIMARY, 50));

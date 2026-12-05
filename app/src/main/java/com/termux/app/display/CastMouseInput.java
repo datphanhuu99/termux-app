@@ -51,7 +51,11 @@ final class CastMouseInput {
 
         int width = surface.getWidth();
         int height = surface.getHeight();
-        if (width <= 0 || height <= 0) return false;
+        if (width <= 0 || height <= 0) {
+            boolean wasRouting = mTouchDown;
+            if (sameDevice) cancel(presentation);
+            return wasRouting;
+        }
         surface.getLocationInWindow(mOrigin);
         float x = event.getX() - mOrigin[0];
         float y = event.getY() - mOrigin[1];
