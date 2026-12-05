@@ -22,7 +22,6 @@
     <string name="download_choose_folder">Chọn thư mục</string>
     <string name="download_reset">Đặt lại mặc định</string>
     <string name="download_use_folder">Dùng thư mục này</string>
-    <string name="download_permission_denied">Quyền truy cập bộ nhớ bị từ chối. Không thể dùng thư mục dùng chung.</string>
     <string name="download_permission_fallback">Quyền truy cập bộ nhớ bị từ chối. Dùng %1$s</string>
     <string name="download_folder_fallback">Không thể ghi vào %1$s. Dùng %2$s</string>
     <string name="download_failed">Tải xuống thất bại</string>

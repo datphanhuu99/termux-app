@@ -157,12 +157,9 @@ public final class FileBrowserActivity extends AppCompatActivity {
                         PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) == null) return;
                     permissionPending = false;
                 }
-                if (shared || !choose) {
-                    folder = DownloadFolder.fallback();
-                    Toast.makeText(this, getString(R.string.download_permission_fallback, folder), Toast.LENGTH_LONG).show();
-                } else {
-                    Toast.makeText(this, R.string.download_permission_denied, Toast.LENGTH_LONG).show();
-                }
+                folder = DownloadFolder.fallback();
+                Toast.makeText(this, getString(R.string.download_permission_fallback, folder.getAbsolutePath()),
+                    Toast.LENGTH_LONG).show();
             }
             if (!DownloadFolder.ensureWritable(folder)) {
                 File fallback = DownloadFolder.fallback();
@@ -442,9 +439,11 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private void showError(String out) {
         String msg = out == null ? "" : out.trim();
         if (msg.length() > 600) msg = msg.substring(msg.length() - 600);
-        new AlertDialog.Builder(this, R.style.TermuxTerminalLinkDialog)
+        AlertDialog dialog = new AlertDialog.Builder(this, R.style.TermuxTerminalLinkDialog)
             .setTitle(R.string.files_error).setMessage(msg.isEmpty() ? getString(R.string.files_error) : msg)
-            .setPositiveButton(android.R.string.ok, null).show();
+            .setPositiveButton(android.R.string.ok, null).create();
+        if (folderFlow && !pickingFolder) dialog.setOnDismissListener(d -> finish());
+        dialog.show();
     }
 
     private void load(String target) {

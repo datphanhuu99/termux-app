@@ -406,7 +406,6 @@
     <string name="download_choose_folder">Choose folder</string>
     <string name="download_reset">Reset to default</string>
     <string name="download_use_folder">Use this folder</string>
-    <string name="download_permission_denied">Storage permission denied. Shared folders are unavailable.</string>
     <string name="download_permission_fallback">Storage permission denied. Using %1$s</string>
     <string name="download_folder_fallback">Cannot write to %1$s. Using %2$s</string>
     <string name="download_failed">Download failed</string>
