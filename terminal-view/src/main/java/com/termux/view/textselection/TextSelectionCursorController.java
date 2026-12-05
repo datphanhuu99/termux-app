@@ -14,6 +14,7 @@ import android.view.View;
 import androidx.annotation.Nullable;
 
 import com.termux.terminal.TerminalBuffer;
+import com.termux.terminal.TerminalRow;
 import com.termux.terminal.WcWidth;
 import com.termux.view.R;
 import com.termux.view.TerminalView;
@@ -24,6 +25,8 @@ public class TextSelectionCursorController implements CursorController {
     private final TextSelectionHandleView mStartHandle, mEndHandle;
     private String mStoredSelectedText;
     private boolean mIsSelectingText = false;
+    private TerminalBuffer mPointerSelectionScreen;
+    private int mAnchorColumn, mAnchorRow;
 
     private final int mHandleHeight;
     private int mSelX1 = -1, mSelX2 = -1, mSelY1 = -1, mSelY2 = -1;
@@ -60,11 +63,49 @@ public class TextSelectionCursorController implements CursorController {
         setActionModeCallBacks();
     }
 
+    public void startPointerSelection(int column, int row) {
+        mIsSelectingText = true;
+        mPointerSelectionScreen = terminalView.mEmulator.getScreen();
+        mAnchorColumn = column;
+        mAnchorRow = row;
+        extendPointerSelection(column, row);
+    }
+
+    public boolean isPointerSelection() {
+        return mPointerSelectionScreen != null;
+    }
+
+    public boolean isPointerSelectionOnScreen(TerminalBuffer screen) {
+        return mPointerSelectionScreen == screen;
+    }
+
+    public void extendPointerSelection(int column, int row) {
+        if (!isPointerSelectionOnScreen(terminalView.mEmulator.getScreen())) return;
+        boolean beforeAnchor = row < mAnchorRow || (row == mAnchorRow && column < mAnchorColumn);
+        mSelX1 = beforeAnchor ? column : mAnchorColumn;
+        mSelY1 = beforeAnchor ? row : mAnchorRow;
+        mSelX2 = beforeAnchor ? mAnchorColumn : column;
+        mSelY2 = beforeAnchor ? mAnchorRow : row;
+
+        // Keep both cells of wide characters at the edges of the range.
+        mSelX1 = snapPointerEndpoint(mSelX1, mSelY1, -1);
+        mSelX2 = snapPointerEndpoint(mSelX2, mSelY2, 1);
+    }
+
+    private int snapPointerEndpoint(int column, int row, int direction) {
+        int adjacent = column + direction;
+        if (adjacent < 0 || adjacent >= terminalView.mEmulator.mColumns) return column;
+        TerminalRow line = mPointerSelectionScreen.allocateFullLineIfNecessary(
+            mPointerSelectionScreen.externalToInternalRow(row));
+        return line.findStartOfColumn(column) == line.findStartOfColumn(adjacent) ? adjacent : column;
+    }
+
     @Override
     public boolean hide() {
         if (!isActive()) return false;
 
         mIsSelectingText = false;
+        mPointerSelectionScreen = null;
         mStartHandle.hide();
         mEndHandle.hide();
 
@@ -78,7 +119,7 @@ public class TextSelectionCursorController implements CursorController {
 
     @Override
     public void render() {
-        if (!isActive()) return;
+        if (!isActive() || isPointerSelection()) return;
 
         mStartHandle.positionAtCursor(mSelX1, mSelY1, false);
         mEndHandle.positionAtCursor(mSelX2 + 1, mSelY2, false);
@@ -326,6 +367,7 @@ public class TextSelectionCursorController implements CursorController {
     public void decrementYTextSelectionCursors(int decrement) {
         mSelY1 -= decrement;
         mSelY2 -= decrement;
+        if (isPointerSelection()) mAnchorRow -= decrement;
     }
 
     public boolean onTouchEvent(MotionEvent event) {

@@ -7,6 +7,7 @@ import android.graphics.Typeface;
 import android.hardware.display.DisplayManager;
 import android.util.DisplayMetrics;
 import android.view.Display;
+import android.view.View;
 import android.view.WindowManager;
 
 import androidx.annotation.Nullable;
@@ -28,6 +29,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
     private final Activity mActivity;
     private final DisplayManager mDisplayManager;
     private final Runnable mOnGridSizeChanged;
+    private final TouchpadGesture mTouchpadGesture = new TouchpadGesture(this);
     private final ExternalDisplayState mState = new ExternalDisplayState(
         MIN_TEXT_SIZE_PX, MAX_TEXT_SIZE_PX, TEXT_SIZE_STEP_PX, 14);
 
@@ -64,6 +66,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
     }
 
     public void onStop() {
+        mTouchpadGesture.cancel();
         if (mDisplayPicker != null) {
             mDisplayPicker.dismiss();
             mDisplayPicker = null;
@@ -93,12 +96,33 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
         return mPresentation != null && mPresentation.isTouchpadEnabled();
     }
 
+    public View.OnTouchListener getTouchpadGestureListener() {
+        return mTouchpadGesture;
+    }
+
     public void setTouchpadEnabled(boolean enabled) {
+        if (!enabled) mTouchpadGesture.cancel();
         if (mPresentation != null) mPresentation.setTouchpadEnabled(enabled);
     }
 
-    public void moveTouchpadPointer(float dx, float dy, long elapsedMs) {
-        if (mPresentation != null) mPresentation.movePointer(dx, dy, elapsedMs);
+    void moveTouchpadPointer(float dx, float dy, long elapsedMs, boolean selecting) {
+        if (mPresentation != null) mPresentation.movePointer(dx, dy, elapsedMs, selecting);
+    }
+
+    void clickTouchpadPointer() {
+        if (mPresentation != null) mPresentation.clickPointer();
+    }
+
+    boolean startTouchpadSelection() {
+        return mPresentation != null && mPresentation.startPointerSelection();
+    }
+
+    void finishTouchpadSelection(boolean copy) {
+        if (mPresentation != null) mPresentation.finishPointerSelection(copy);
+    }
+
+    void scrollAtTouchpadPointer(int rowsDown, long downTime) {
+        if (mPresentation != null) mPresentation.scrollAtPointer(rowsDown, downTime);
     }
 
     public void startPresenting() {
@@ -123,6 +147,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
     }
 
     public void stopPresenting() {
+        mTouchpadGesture.cancel();
         TerminalPresentation presentation = mPresentation;
         mPresentation = null;
         mPresentationDisplayName = null;
@@ -137,6 +162,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
     }
 
     public void onSessionChanged(TerminalSession session) {
+        if (session != mSession) mTouchpadGesture.cancel();
         mSession = session;
         if (mPresentation != null) mPresentation.attachSession(session);
     }
@@ -215,6 +241,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
 
     private void onPresentationDismissed(TerminalPresentation dismissedPresentation) {
         if (mPresentation != dismissedPresentation) return;
+        mTouchpadGesture.cancel();
         mPresentation = null;
         mPresentationDisplayName = null;
         boolean wasPresenting = mState.isPresenting();
@@ -228,6 +255,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
         updateStateDisplays(getPresentationDisplays());
 
         if (wasPresenting && !mState.isPresenting()) {
+            mTouchpadGesture.cancel();
             TerminalPresentation presentation = mPresentation;
             mPresentation = null;
             mPresentationDisplayName = null;

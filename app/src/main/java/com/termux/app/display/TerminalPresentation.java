@@ -76,11 +76,38 @@ public final class TerminalPresentation extends Presentation {
 
     void setTouchpadEnabled(boolean enabled) {
         mTouchpadEnabled = enabled;
-        if (!enabled) mPointerOverlay.hide();
+        if (!enabled) {
+            finishPointerSelection(false);
+            mPointerOverlay.hide();
+        }
     }
 
-    void movePointer(float dx, float dy, long elapsedMs) {
-        if (mTouchpadEnabled) mPointerOverlay.move(dx, dy, elapsedMs);
+    void movePointer(float dx, float dy, long elapsedMs, boolean selecting) {
+        if (!mTouchpadEnabled) return;
+        mPointerOverlay.move(dx, dy, elapsedMs);
+        if (selecting) {
+            mTerminalView.extendPointerSelection(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY());
+        }
+    }
+
+    void clickPointer() {
+        if (!mTouchpadEnabled || !mPointerOverlay.showPointer()) return;
+        mTerminalView.clickAtPointer(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY());
+    }
+
+    boolean startPointerSelection() {
+        if (!mTouchpadEnabled || !mPointerOverlay.showPointer()) return false;
+        return mTerminalView.startPointerSelection(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY());
+    }
+
+    void finishPointerSelection(boolean copy) {
+        mTerminalView.finishPointerSelection(copy);
+    }
+
+    void scrollAtPointer(int rowsDown, long downTime) {
+        if (!mTouchpadEnabled || !mPointerOverlay.showPointer()) return;
+        mTerminalView.scrollAtPointer(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY(),
+            rowsDown, downTime);
     }
 
     @Override
@@ -94,7 +121,10 @@ public final class TerminalPresentation extends Presentation {
     }
 
     public void onScreenUpdated() {
-        if (mTerminalView != null) mTerminalView.onScreenUpdated();
+        if (mTerminalView != null) {
+            mTerminalView.onScreenUpdated(mTouchpadEnabled && mTerminalView.getTopRow() < 0
+                && mTerminalView.mEmulator != null && !mTerminalView.mEmulator.isMouseTrackingActive());
+        }
     }
 
     public void setTextSize(int textSize) {
@@ -138,7 +168,16 @@ public final class TerminalPresentation extends Presentation {
         }
 
         void move(float dx, float dy, long elapsedMs) {
-            if (!mPointer.move(dx, dy, elapsedMs, SystemClock.uptimeMillis())) return;
+            if (mPointer.move(dx, dy, elapsedMs, SystemClock.uptimeMillis())) scheduleHide();
+        }
+
+        boolean showPointer() {
+            if (!mPointer.show(SystemClock.uptimeMillis())) return false;
+            scheduleHide();
+            return true;
+        }
+
+        private void scheduleHide() {
             removeCallbacks(mHide);
             postDelayed(mHide, TouchpadPointer.IDLE_TIMEOUT_MS);
             invalidate();

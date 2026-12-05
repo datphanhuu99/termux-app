@@ -229,11 +229,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mSessionEdgeConsumed;
     private float mSessionEdgeX;
     private float mSessionEdgeY;
-    private boolean mTouchpadGesture;
-    private boolean mTouchpadDragging;
-    private float mTouchpadX;
-    private float mTouchpadY;
-    private long mTouchpadEventTime;
     private boolean mShowingHome;
     private boolean mPreparingSession;
     private Intent mPendingSshAction;
@@ -952,9 +947,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         touchpad.setOnCheckedChangeListener((view, checked) -> {
             controller.setTouchpadEnabled(checked);
             if (checked) mTerminalView.stopTextSelectionMode();
-            else mTouchpadDragging = false;
         });
-        mTerminalView.setOnTouchListener((view, event) -> onTouchpadEvent(controller, view, event));
+        mTerminalView.setOnTouchListener(controller.getTouchpadGestureListener());
         button.setOnClickListener(v -> {
             getDrawer().closeDrawers();
             toggleExternalDisplay();
@@ -983,46 +977,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 // Keep the action available so it can explain how to connect a display.
             }
         });
-    }
-
-    private boolean onTouchpadEvent(ExternalDisplayController controller, View view, MotionEvent event) {
-        int action = event.getActionMasked();
-        if (action == MotionEvent.ACTION_DOWN) {
-            mTouchpadGesture = controller.isTouchpadEnabled()
-                && event.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER;
-            mTouchpadDragging = mTouchpadGesture;
-            if (mTouchpadGesture) {
-                mTouchpadX = event.getX();
-                mTouchpadY = event.getY();
-                mTouchpadEventTime = event.getEventTime();
-                view.getParent().requestDisallowInterceptTouchEvent(true);
-            }
-        }
-        if (!mTouchpadGesture) return false;
-
-        if (action == MotionEvent.ACTION_POINTER_DOWN) {
-            mTouchpadDragging = false;
-        } else if (action == MotionEvent.ACTION_MOVE && mTouchpadDragging) {
-            float density = view.getResources().getDisplayMetrics().density;
-            for (int i = 0; i < event.getHistorySize(); i++) {
-                moveTouchpadPointer(controller, event.getHistoricalX(i), event.getHistoricalY(i),
-                    event.getHistoricalEventTime(i), density);
-            }
-            moveTouchpadPointer(controller, event.getX(), event.getY(), event.getEventTime(), density);
-        } else if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_UP) {
-            mTouchpadGesture = false;
-            mTouchpadDragging = false;
-        }
-        return true;
-    }
-
-    private void moveTouchpadPointer(ExternalDisplayController controller, float x, float y,
-                                     long eventTime, float density) {
-        controller.moveTouchpadPointer((x - mTouchpadX) / density, (y - mTouchpadY) / density,
-            eventTime - mTouchpadEventTime);
-        mTouchpadX = x;
-        mTouchpadY = y;
-        mTouchpadEventTime = eventTime;
     }
 
     private void toggleExternalDisplay() {

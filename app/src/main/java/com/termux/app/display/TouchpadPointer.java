@@ -34,6 +34,11 @@ final class TouchpadPointer {
         double gain = 1 + MAX_EXTRA_GAIN * Math.min(1, speed / FULL_ACCELERATION_SPEED);
         mX = clamp(mX + (float) (dx * gain * mDensity), mWidth);
         mY = clamp(mY + (float) (dy * gain * mDensity), mHeight);
+        return show(now);
+    }
+
+    boolean show(long now) {
+        if (mWidth == 0) return false;
         mVisibleUntil = now + IDLE_TIMEOUT_MS;
         return true;
     }

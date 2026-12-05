@@ -582,11 +582,16 @@ public final class TerminalView extends View {
 
         if (mEmulator == null) return;
 
-        int rowsInHistory = mEmulator.getScreen().getActiveTranscriptRows();
+        TerminalBuffer screen = mEmulator.getScreen();
+        if (hasPointerSelection() && !mTextSelectionCursorController.isPointerSelectionOnScreen(screen)) {
+            stopTextSelectionMode();
+        }
+        int rowsInHistory = screen.getActiveTranscriptRows();
         if (mTopRow < -rowsInHistory) setTopRow(-rowsInHistory);
 
-        if (isSelectingText() || mEmulator.isAutoScrollDisabled()) {
-            // Do not scroll when selecting text.
+        boolean keepScrollback = skipScrolling && mTopRow < 0;
+        if (isSelectingText() || keepScrollback || mEmulator.isAutoScrollDisabled()) {
+            // Keep the same transcript lines in view as new output arrives.
             int rowShift = mEmulator.getScrollCounter();
             if (-mTopRow + rowShift > rowsInHistory) {
                 // .. unless we're hitting the end of history transcript, in which
@@ -594,7 +599,7 @@ public final class TerminalView extends View {
                 if (isSelectingText())
                     stopTextSelectionMode();
 
-                if (mEmulator.isAutoScrollDisabled()) {
+                if (keepScrollback || mEmulator.isAutoScrollDisabled()) {
                     setTopRow(-rowsInHistory);
                     skipScrolling = true;
                 }
@@ -704,6 +709,58 @@ public final class TerminalView extends View {
         return new int[] { column, row };
     }
 
+    private int[] getPointerCell(float x, float y, int topRow) {
+        return TerminalGridCoordinates.cellAt(x, y, mRenderer.mFontWidth, mRenderer.mFontLineSpacing,
+            mRenderer.mFontLineSpacingAndAscent, mEmulator.mColumns, mEmulator.mRows, topRow);
+    }
+
+    /** Report a touchpad click to a terminal application that requested mouse input. */
+    public void clickAtPointer(float x, float y) {
+        if (mEmulator == null || !mEmulator.isMouseTrackingActive()) return;
+        int[] cell = getPointerCell(x, y, 0);
+        mEmulator.sendMouseEvent(TerminalEmulator.MOUSE_LEFT_BUTTON, cell[0] + 1, cell[1] + 1, true);
+        mEmulator.sendMouseEvent(TerminalEmulator.MOUSE_LEFT_BUTTON, cell[0] + 1, cell[1] + 1, false);
+    }
+
+    /** Scroll the transcript or report mouse wheel events at the pointer. */
+    public void scrollAtPointer(float x, float y, int rowsDown, long downTime) {
+        if (mEmulator == null) return;
+        if (mEmulator.isMouseTrackingActive()) {
+            doScroll(getPointerCell(x, y, 0), downTime, rowsDown);
+        } else if (!mEmulator.isAlternateBufferActive()) {
+            scrollTranscriptBy(rowsDown);
+        }
+    }
+
+    public boolean startPointerSelection(float x, float y) {
+        if (mEmulator == null) return false;
+        stopTextSelectionMode();
+        int[] cell = getPointerCell(x, y, mTopRow);
+        getTextSelectionCursorController().startPointerSelection(cell[0], cell[1]);
+        mClient.copyModeChanged(true);
+        invalidate();
+        return true;
+    }
+
+    private boolean hasPointerSelection() {
+        return mTextSelectionCursorController != null && mTextSelectionCursorController.isPointerSelection();
+    }
+
+    public void extendPointerSelection(float x, float y) {
+        if (!hasPointerSelection()) return;
+        int[] cell = getPointerCell(x, y, mTopRow);
+        mTextSelectionCursorController.extendPointerSelection(cell[0], cell[1]);
+        invalidate();
+    }
+
+    public void finishPointerSelection(boolean copy) {
+        if (!hasPointerSelection()) return;
+        if (copy && mTextSelectionCursorController.isPointerSelectionOnScreen(mEmulator.getScreen())) {
+            mTextSelectionCursorController.copySelection();
+        }
+        stopTextSelectionMode();
+    }
+
     /** Return the link under the tap, including any parts on adjacent wrapped rows. */
     public String getTerminalLinkAt(MotionEvent event) {
         if (mEmulator == null || mEmulator.isMouseTrackingActive() || !mClient.shouldDetectTerminalLinks()
@@ -762,10 +819,14 @@ public final class TerminalView extends View {
                 // e.g. less, which shifts to the alt screen without mouse handling.
                 handleKeyCode(up ? KeyEvent.KEYCODE_DPAD_UP : KeyEvent.KEYCODE_DPAD_DOWN, 0);
             } else {
-                setTopRow(Math.min(0, Math.max(-(mEmulator.getScreen().getActiveTranscriptRows()), mTopRow + (up ? -1 : 1))));
-                if (!awakenScrollBars()) invalidate();
+                scrollTranscriptBy(up ? -1 : 1);
             }
         }
+    }
+
+    private void scrollTranscriptBy(int rowsDown) {
+        setTopRow(Math.min(0, Math.max(-mEmulator.getScreen().getActiveTranscriptRows(), mTopRow + rowsDown)));
+        if (!awakenScrollBars()) invalidate();
     }
 
     /** Overriding {@link View#onGenericMotionEvent(MotionEvent)}. */
@@ -1280,7 +1341,12 @@ public final class TerminalView extends View {
         boolean needsResize = emulator == null || newColumns != emulator.mColumns || newRows != emulator.mRows
             || cellWidth != emulator.getCellWidthPixels() || cellHeight != emulator.getCellHeightPixels();
         if (needsResize || mEmulator != emulator) {
-            if (needsResize) mTermSession.updateSize(newColumns, newRows, cellWidth, cellHeight);
+            if (needsResize) {
+                if (hasPointerSelection()) {
+                    stopTextSelectionMode();
+                }
+                mTermSession.updateSize(newColumns, newRows, cellWidth, cellHeight);
+            }
             mEmulator = mTermSession.getEmulator();
             mClient.onEmulatorSet();
 
