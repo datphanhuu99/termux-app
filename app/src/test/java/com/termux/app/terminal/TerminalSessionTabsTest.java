@@ -1,5 +1,6 @@
 package com.termux.app.terminal;
 
+import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -70,6 +71,27 @@ public class TerminalSessionTabsTest {
         assertEquals(TermuxHomeView.sessionName(bar.getContext(), second, 1), secondTab.getText().toString());
         assertTrue(secondTab.performLongClick());
         assertEquals(0, actionPosition[0]);
+    }
+
+    @Test
+    public void revealsSelectedTabAfterItsPositionChanges() throws Exception {
+        TerminalSession selected = new TerminalSession("", "", null, null, null, null);
+        TermuxSession selectedItem = wrap(selected);
+        TermuxSession otherItem = wrap(new TerminalSession("", "", null, null, null, null));
+        TerminalSessionTabs bar = new TerminalSessionTabs(RuntimeEnvironment.getApplication(), null);
+        int size = Math.round(48 * bar.getResources().getDisplayMetrics().density);
+        int spec = View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY);
+
+        bar.render(Arrays.asList(selectedItem, otherItem), selected, session -> {}, (session, index) -> false);
+        bar.measure(spec, spec);
+        bar.layout(0, 0, size, size);
+
+        bar.render(Arrays.asList(otherItem, selectedItem), selected, session -> {}, (session, index) -> false);
+        bar.measure(spec, spec);
+        bar.layout(0, 0, size, size);
+
+        LinearLayout strip = (LinearLayout) bar.getChildAt(0);
+        assertEquals(strip.getChildAt(1).getRight(), bar.getScrollX() + bar.getWidth());
     }
 
     private static TermuxSession wrap(TerminalSession session) throws Exception {

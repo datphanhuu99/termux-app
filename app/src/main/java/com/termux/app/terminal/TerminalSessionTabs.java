@@ -86,7 +86,10 @@ public final class TerminalSessionTabs extends HorizontalScrollView {
             String label = TermuxHomeView.sessionName(getContext(), session, i + 1);
             if (!TextUtils.equals(tab.getText(), label)) tab.setText(label);
         }
-        selectSession(current);
+        if (selectSession(current) && isLayoutRequested()) {
+            // A list or label change can move the selected tab without changing selection.
+            revealSelectionOnLayout = true;
+        }
     }
 
     /** Returns false when the strip has not received the session list containing this session yet. */
