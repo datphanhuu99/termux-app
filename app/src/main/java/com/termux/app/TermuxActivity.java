@@ -848,10 +848,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (terminalToolbarViewPager == null) return;
 
         ViewGroup.LayoutParams layoutParams = terminalToolbarViewPager.getLayoutParams();
-        layoutParams.height = Math.round(mTerminalToolbarDefaultHeight *
-            (mTermuxTerminalExtraKeys.getExtraKeysInfo() == null ? 0 : mTermuxTerminalExtraKeys.getExtraKeysInfo().getMatrix().length) *
-            mProperties.getTerminalToolbarHeightScaleFactor());
+        int rows = mTermuxTerminalExtraKeys.getExtraKeysInfo() == null
+            ? 0 : mTermuxTerminalExtraKeys.getExtraKeysInfo().getMatrix().length;
+        float rowHeight = mTerminalToolbarDefaultHeight * mProperties.getTerminalToolbarHeightScaleFactor();
+        layoutParams.height = Math.round(rowHeight * rows);
         terminalToolbarViewPager.setLayoutParams(layoutParams);
+
+        View suggestions = findViewById(R.id.terminal_suggestions_scroll);
+        ViewGroup.LayoutParams suggestionParams = suggestions.getLayoutParams();
+        suggestionParams.height = Math.round(rowHeight);
+        suggestions.setLayoutParams(suggestionParams);
     }
 
     public void toggleTerminalToolbar() {

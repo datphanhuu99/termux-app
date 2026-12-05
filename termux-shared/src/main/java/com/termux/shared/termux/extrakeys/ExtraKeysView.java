@@ -471,7 +471,8 @@ public final class ExtraKeysView extends GridLayout {
                                     if (buttonInfo.getPopup() != null) {
                                         onAnyExtraKeyButtonClick(view, buttonInfo.getPopup(), button);
                                     }
-                                } else {
+                                } else if (event.getX() >= 0 && event.getX() < view.getWidth()
+                                    && event.getY() >= 0 && event.getY() < view.getHeight()) {
                                     view.performClick();
                                 }
                             }
@@ -483,11 +484,8 @@ public final class ExtraKeysView extends GridLayout {
                 });
 
                 LayoutParams param = new GridLayout.LayoutParams();
-                float density = getResources().getDisplayMetrics().density;
                 if (getParent() instanceof android.widget.HorizontalScrollView) {
-                    int labelWidth = Math.round(button.getPaint().measureText(button.getText().toString())
-                        + 12 * density);
-                    param.width = Math.max(Math.round(48 * density), Math.min(Math.round(160 * density), labelWidth));
+                    param.width = getScrollableButtonWidth(button, 160);
                 } else {
                     param.width = 0;
                 }
@@ -506,6 +504,17 @@ public final class ExtraKeysView extends GridLayout {
         }
     }
 
+    /** Keep short labels compact while giving longer labels room within the width limit. */
+    public static int getScrollableButtonWidth(MaterialButton button, int maxWidthDp) {
+        float density = button.getResources().getDisplayMetrics().density;
+        int minWidth = button.getResources().getDimensionPixelSize(R.dimen.extra_keys_row_height);
+        CharSequence label = button.getText();
+        if (button.getTransformationMethod() != null) {
+            label = button.getTransformationMethod().getTransformation(label, button);
+        }
+        int labelWidth = Math.round(android.text.Layout.getDesiredWidth(label, button.getPaint()) + 12 * density);
+        return Math.max(minWidth, Math.min(Math.round(maxWidthDp * density), labelWidth));
+    }
 
 
     public void onExtraKeyButtonClick(View view, ExtraKeyButton buttonInfo, MaterialButton button) {

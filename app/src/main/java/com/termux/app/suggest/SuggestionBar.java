@@ -7,11 +7,11 @@ import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.core.content.ContextCompat;
 
+import com.google.android.material.button.MaterialButton;
 import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.TermuxService;
@@ -19,6 +19,7 @@ import com.termux.app.ssh.RemoteFileBackend;
 import com.termux.app.ssh.SshHost;
 import com.termux.app.ssh.SshLauncher;
 import com.termux.shared.termux.TermuxConstants;
+import com.termux.shared.termux.extrakeys.ExtraKeysView;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
@@ -109,19 +110,17 @@ public final class SuggestionBar {
         scroll.setVisibility(View.VISIBLE);
     }
 
-    private TextView chip(TerminalSession session, String prefix, String cmd) {
-        TextView v = new TextView(activity);
+    private MaterialButton chip(TerminalSession session, String prefix, String cmd) {
+        MaterialButton v = new MaterialButton(activity, null, android.R.attr.buttonBarButtonStyle);
         boolean pinned = pins().contains(cmd);
         v.setText(pinned ? "★ " + cmd : cmd);
         v.setSingleLine(true);
-        v.setMaxWidth(Math.round(220 * activity.getResources().getDisplayMetrics().density));
+        v.setAllCaps(false);
         v.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        v.setTextSize(13);
         v.setTextColor(ContextCompat.getColor(activity, pinned ? R.color.extra_keys_accent : R.color.terminal_home_secondary));
-        int pad = Math.round(10 * activity.getResources().getDisplayMetrics().density);
-        v.setPadding(pad, 0, pad, 0);
-        v.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        v.setPadding(0, 0, 0, 0);
+        v.setLayoutParams(new LinearLayout.LayoutParams(
+            ExtraKeysView.getScrollableButtonWidth(v, 220), ViewGroup.LayoutParams.MATCH_PARENT));
         v.setOnClickListener(x -> insert(session, prefix, cmd));
         v.setOnLongClickListener(x -> { togglePin(cmd); return true; });
         return v;

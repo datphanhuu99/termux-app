@@ -98,6 +98,12 @@ public class ShortcutBarTest {
         assertEquals(gestureButton.getLeft(), attachmentButton.getRight());
         assertEquals(context.getString(R.string.attachment_pick), attachmentButton.getContentDescription());
         assertTrue(scroll.canScrollHorizontally(1));
+        float density = context.getResources().getDisplayMetrics().density;
+        View firstKey = keys.getChildAt(0);
+        assertEquals(48, firstKey.getHeight());
+        assertTrue(firstKey.getWidth() < Math.round(48 * density));
+        assertEquals(0, firstKey.getPaddingLeft());
+        assertEquals(0, firstKey.getPaddingTop());
         scroll.scrollTo(keys.getWidth(), 0);
         assertTrue(scroll.canScrollHorizontally(-1));
         assertFalse(scroll.canScrollHorizontally(1));
