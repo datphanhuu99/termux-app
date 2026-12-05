@@ -142,7 +142,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             mActivity.showToast(toToastTitle(updatedSession), true);
         }
 
-        termuxSessionListNotifyUpdated();
+        // OSC titles appear in the drawer, while tabs and quick sessions use session names.
+        mActivity.refreshSessionDrawer();
     }
 
     @Override

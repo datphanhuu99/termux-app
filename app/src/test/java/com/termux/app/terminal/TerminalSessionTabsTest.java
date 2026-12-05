@@ -1,0 +1,81 @@
+package com.termux.app.terminal;
+
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import com.termux.app.home.TermuxHomeView;
+import com.termux.shared.shell.command.ExecutionCommand;
+import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
+import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession.TermuxSessionClient;
+import com.termux.terminal.TerminalSession;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+
+import java.lang.reflect.Constructor;
+import java.util.Arrays;
+import java.util.Collections;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 28, manifest = Config.NONE)
+public class TerminalSessionTabsTest {
+    @Test
+    public void keepsTabViewsAcrossSelectionRenameAndRemoval() throws Exception {
+        TerminalSession first = new TerminalSession("", "", null, null, null, null);
+        TerminalSession second = new TerminalSession("", "", null, null, null, null);
+        TermuxSession firstItem = wrap(first);
+        TermuxSession secondItem = wrap(second);
+        TerminalSessionTabs bar = new TerminalSessionTabs(RuntimeEnvironment.getApplication(), null);
+        TerminalSessionTabs.SelectionListener click = session -> assertSame(second, session);
+        int[] actionPosition = {-1};
+        TerminalSessionTabs.SessionActionsListener actions = (session, position) -> {
+            assertSame(second, session);
+            actionPosition[0] = position;
+            return true;
+        };
+
+        bar.render(Arrays.asList(firstItem, secondItem), first, click, actions);
+        LinearLayout strip = (LinearLayout) bar.getChildAt(0);
+        TextView firstTab = (TextView) strip.getChildAt(0);
+        TextView secondTab = (TextView) strip.getChildAt(1);
+        assertTrue(bar.selectSession(second));
+        assertSame(firstTab, strip.getChildAt(0));
+        assertSame(secondTab, strip.getChildAt(1));
+        assertFalse(firstTab.isSelected());
+        assertTrue(secondTab.isSelected());
+        assertTrue(secondTab.performClick());
+        assertTrue(secondTab.performLongClick());
+        assertEquals(1, actionPosition[0]);
+
+        bar.render(Arrays.asList(firstItem, secondItem), second, click, actions);
+        assertSame(secondTab, strip.getChildAt(1));
+
+        second.mSessionName = "Renamed";
+        bar.render(Arrays.asList(firstItem, secondItem), second, click, actions);
+        assertSame(secondTab, strip.getChildAt(1));
+        assertEquals("Renamed", secondTab.getText().toString());
+
+        second.mSessionName = null;
+        bar.render(Collections.singletonList(secondItem), second, click, actions);
+        assertEquals(1, strip.getChildCount());
+        assertSame(secondTab, strip.getChildAt(0));
+        assertEquals(TermuxHomeView.sessionName(bar.getContext(), second, 1), secondTab.getText().toString());
+        assertTrue(secondTab.performLongClick());
+        assertEquals(0, actionPosition[0]);
+    }
+
+    private static TermuxSession wrap(TerminalSession session) throws Exception {
+        Constructor<TermuxSession> constructor = TermuxSession.class.getDeclaredConstructor(
+            TerminalSession.class, ExecutionCommand.class, TermuxSessionClient.class, boolean.class, boolean.class);
+        constructor.setAccessible(true);
+        return constructor.newInstance(session, null, null, false, true);
+    }
+}

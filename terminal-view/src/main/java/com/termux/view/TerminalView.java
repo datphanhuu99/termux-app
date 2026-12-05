@@ -1219,8 +1219,13 @@ public final class TerminalView extends View {
         int newColumns = Math.max(4, (int) (viewWidth / mRenderer.mFontWidth));
         int newRows = Math.max(4, (viewHeight - mRenderer.mFontLineSpacingAndAscent) / mRenderer.mFontLineSpacing);
 
-        if (mEmulator == null || (newColumns != mEmulator.mColumns || newRows != mEmulator.mRows)) {
-            mTermSession.updateSize(newColumns, newRows, (int) mRenderer.getFontWidth(), mRenderer.getFontLineSpacing());
+        int cellWidth = (int) mRenderer.getFontWidth();
+        int cellHeight = mRenderer.getFontLineSpacing();
+        TerminalEmulator emulator = mTermSession.getEmulator();
+        boolean needsResize = emulator == null || newColumns != emulator.mColumns || newRows != emulator.mRows
+            || cellWidth != emulator.getCellWidthPixels() || cellHeight != emulator.getCellHeightPixels();
+        if (needsResize || mEmulator != emulator) {
+            if (needsResize) mTermSession.updateSize(newColumns, newRows, cellWidth, cellHeight);
             mEmulator = mTermSession.getEmulator();
             mClient.onEmulatorSet();
 

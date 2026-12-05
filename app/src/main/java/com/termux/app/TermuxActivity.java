@@ -664,6 +664,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public void onTerminalSessionSelected(TerminalSession session) {
         if (mSuggestionBar != null) mSuggestionBar.update();
         if (mShowingHome || mTermuxService == null) return;
+        TerminalSessionTabs tabs = findViewById(R.id.terminal_tabs_scroll);
+        if (!tabs.selectSession(session)) updateSessionTabs();
         mTermuxService.markSessionSeen(session);
         mTermuxTerminalSessionActivityClient.setCurrentStoredSession();
         TermuxSession item = mTermuxService.getTermuxSessionForTerminalSession(session);
@@ -678,7 +680,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     "", item.getExecutionCommand().isFailsafe));
             }
         }
-        updateSessionTabs();
         refreshQuickSessions();
     }
 
@@ -1231,8 +1232,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
 
-    public void termuxSessionListNotifyUpdated() {
+    public void refreshSessionDrawer() {
         if (mTermuxSessionListViewController != null) mTermuxSessionListViewController.notifyDataSetChanged();
+    }
+
+    public void termuxSessionListNotifyUpdated() {
+        refreshSessionDrawer();
         updateSessionTabs();
         refreshQuickSessions();
         if (mShowingHome && mIsVisible) renderHome();
