@@ -145,6 +145,8 @@ public final class SshCommandBuilder {
         String scp = scpUploadCommand(host, false)
             + " -o BatchMode=yes -o StrictHostKeyChecking=yes -- " + shellQuote(source)
             + " " + shellQuote(scpTargetPrefix(host)) + "\"$stage/file\"";
+        String cleanup = "remote 10 " + shellQuote("rm -f -- \"$stage/file\"; rmdir -- \"$stage\"")
+            + " >/dev/null 2>&1 || true";
         return "set -e\n"
             + "command -v scp >/dev/null || { echo 'Install OpenSSH in Termux (pkg install openssh)' >&2; exit 1; }\n"
             + "stage=$(timeout -k 2 25 " + ssh + shellQuote(prepare) + ")\n"
@@ -153,7 +155,7 @@ public final class SshCommandBuilder {
             + "dir=${stage%/*}; dir=${dir:-/}\n"
             + "remote() { local limit=$1; shift; timeout -k 2 \"$limit\" " + ssh + "\"stage='$(printf '%s' \"$stage\" | sed \"s/'/'\\\\\\\\''/g\")'; "
             + "dir='$(printf '%s' \"$dir\" | sed \"s/'/'\\\\\\\\''/g\")'; $1\"; }\n"
-            + "trap 'remote 10 \"rm -f -- \\\"$stage/file\\\"; rmdir -- \\\"$stage\\\"\" >/dev/null 2>&1 || true' EXIT\n"
+            + "trap " + shellQuote(cleanup) + " EXIT\n"
             + "trap 'kill \"$upload\" \"$monitor\" 2>/dev/null || true; exit 143' TERM\n"
             + scp + " &\nupload=$!\n"
             + "(while sleep 1 && kill -0 \"$upload\" 2>/dev/null; do\n"
