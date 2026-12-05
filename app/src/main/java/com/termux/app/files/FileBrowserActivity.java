@@ -302,6 +302,11 @@ public final class FileBrowserActivity extends AppCompatActivity {
             }
             long started = android.os.SystemClock.elapsedRealtime();
             FileCommands.Listing l = FileCommands.parse(r.out);
+            if (!l.path.startsWith("/") || r.out.indexOf('\0') < 0) {
+                status.setText(R.string.files_error);
+                showError(null);
+                return;
+            }
             path = l.path;
             entries.clear();
             entries.addAll(l.entries);
@@ -365,8 +370,8 @@ public final class FileBrowserActivity extends AppCompatActivity {
 
     private void openTerminalHere(String dir) {
         if (backend.isRemote()) {
-            SshLauncher.runInNewSession(this, backend.label(),
-                RemoteFileBackend.shellHereScript(((RemoteFileBackend) backend).host(), dir));
+            if (!SshLauncher.runInNewSession(this, backend.label(),
+                RemoteFileBackend.shellHereScript(((RemoteFileBackend) backend).host(), dir))) return;
         } else {
             Uri uri = new Uri.Builder().scheme(TERMUX_SERVICE.URI_SCHEME_SERVICE_EXECUTE)
                 .path(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/login").build();
@@ -375,7 +380,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
             i.putExtra(TERMUX_SERVICE.EXTRA_WORKDIR, dir);
             i.putExtra(TERMUX_SERVICE.EXTRA_SESSION_ACTION,
                 String.valueOf(TERMUX_SERVICE.VALUE_EXTRA_SESSION_ACTION_SWITCH_TO_NEW_SESSION_AND_OPEN_ACTIVITY));
-            startService(i);
+            if (!SshLauncher.startSessionService(this, i)) return;
         }
         finish();
     }
@@ -421,8 +426,9 @@ public final class FileBrowserActivity extends AppCompatActivity {
     }
 
     private void newFolder() {
+        String directory = path;
         askName(R.string.files_new_folder, "", name ->
-            exec(backend, FileCommands.mkdir(FileCommands.child(path, name)), true, r -> load(path)));
+            exec(backend, FileCommands.mkdir(FileCommands.child(directory, name)), true, r -> load(path)));
     }
 
     private void toggle(FileCommands.Entry e) {
@@ -488,7 +494,8 @@ public final class FileBrowserActivity extends AppCompatActivity {
         else if (!clip.remote && backend.isRemote()) script = RemoteFileBackend.uploadScript(((RemoteFileBackend) backend).host(), clip.paths, path);
         else { showError(getString(R.string.files_cross_host)); return; }
         if (clip.move) script += "echo '[files] move between machines copies only; delete the source manually if needed'\n";
-        SshLauncher.runInNewSession(this, getString(R.string.files_transfer), script + "echo 'Press Enter to close.'; read -r _\n");
+        if (!SshLauncher.runInNewSession(this, getString(R.string.files_transfer),
+            script + "echo 'Press Enter to close.'; read -r _\n")) return;
         sClip = null;
         updatePasteBar();
     }

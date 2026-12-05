@@ -5,7 +5,7 @@ import com.termux.app.ssh.SshCommandBuilder;
 import java.io.File;
 import java.io.IOException;
 
-final class AttachmentFiles {
+public final class AttachmentFiles {
     private AttachmentFiles() {}
 
     static File directory(String value, File home) {
@@ -19,7 +19,7 @@ final class AttachmentFiles {
         return directory;
     }
 
-    static String safeName(String displayName) {
+    public static String safeName(String displayName) {
         if (displayName == null) return "attachment";
         int slash = Math.max(displayName.lastIndexOf('/'), displayName.lastIndexOf('\\'));
         String name = displayName.substring(slash + 1).replaceAll("[^A-Za-z0-9._-]", "_")

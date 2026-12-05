@@ -10,18 +10,25 @@ import static org.junit.Assert.*;
 
 public class FileCommandsTest {
     @Test public void listHomeWhenEmpty() {
-        assertTrue(FileCommands.list("").startsWith("cd  && pwd"));
+        assertTrue(FileCommands.list("").contains("; cd && printf"));
         assertTrue(FileCommands.list("/a b").contains("cd -- '/a b'"));
     }
 
     @Test public void parsesFindOutput() {
-        FileCommands.Listing l = FileCommands.parse("/home/u\nd\t4096\t1700000000.5\tsrc\nf\t12\t1700000001.0\ta b.txt\nbad\n");
+        FileCommands.Listing l = FileCommands.parse("/home/u\0d\t4096\t1700000000.5\tsrc\0f\t12\t1700000001.0\ta b.txt\0bad\0");
         assertEquals("/home/u", l.path);
         assertEquals(2, l.entries.size());
         assertTrue(l.entries.get(0).dir);
         assertEquals("a b.txt", l.entries.get(1).name);
         assertEquals(12, l.entries.get(1).size);
         assertEquals(1700000001L, l.entries.get(1).mtime);
+    }
+
+    @Test public void preservesWhitespaceAndNewlinesInPaths() {
+        FileCommands.Listing listing = FileCommands.parse("/home/u\n \0f\t1\t0\tline\nf\t2\t0\tother\0");
+        assertEquals("/home/u\n ", listing.path);
+        assertEquals(1, listing.entries.size());
+        assertEquals("line\nf\t2\t0\tother", listing.entries.get(0).name);
     }
 
     @Test public void sortsDirsFirst() {

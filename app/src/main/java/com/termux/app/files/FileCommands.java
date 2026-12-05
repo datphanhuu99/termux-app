@@ -32,19 +32,20 @@ public final class FileCommands {
         Listing(String path, List<Entry> entries) { this.path = path; this.entries = entries; }
     }
 
-    /** Empty path = home directory. First output line is the absolute path. */
+    /** Empty path = home directory. The first NUL-delimited field is the absolute path. */
     public static String list(String path) {
-        return "cd " + (path.isEmpty() ? "" : "-- " + shellQuote(path)) + " && pwd && "
-            + "find . -mindepth 1 -maxdepth 1 -printf '%Y\\t%s\\t%T@\\t%f\\n'";
+        return "unset CDPATH; cd" + (path.isEmpty() ? "" : " -- " + shellQuote(path)) + " && printf '%s\\0' \"$PWD\" && "
+            + "find . -mindepth 1 -maxdepth 1 -printf '%Y\\t%s\\t%T@\\t%f\\0'";
     }
 
     public static Listing parse(String output) {
-        String[] lines = output.split("\n");
-        String path = lines.length > 0 ? lines[0].trim() : "/";
+        String[] lines = output.split("\u0000");
+        String path = lines.length > 0 ? lines[0] : "/";
         List<Entry> entries = new ArrayList<>();
         for (int i = 1; i < lines.length; i++) {
             String[] f = lines[i].split("\t", 4);
-            if (f.length < 4 || f[3].isEmpty()) continue;
+            if (f.length < 4 || f[3].isEmpty() || f[3].contains("/")
+                || ".".equals(f[3]) || "..".equals(f[3])) continue;
             long size = parseLong(f[1]);
             long mtime = parseLong(f[2].contains(".") ? f[2].substring(0, f[2].indexOf('.')) : f[2]);
             entries.add(new Entry(f[3], "d".equals(f[0]), size, mtime));

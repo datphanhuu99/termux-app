@@ -1,6 +1,7 @@
 package com.termux.app.activities;
 
 import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -24,7 +25,10 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.termux.R;
+import com.termux.app.attachment.AttachmentFiles;
+import com.termux.app.crash.CrashReporter;
 import com.termux.app.ssh.SshCommandBuilder;
+import com.termux.app.ssh.SshHostCodec;
 import com.termux.app.ssh.SshHost;
 import com.termux.app.ssh.SshHostStore;
 import com.termux.app.ssh.SshLauncher;
@@ -34,10 +38,13 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.UUID;
 import java.util.List;
 
 /** Saved SSH hosts: one tap connects and attaches amux/tmux session with auto-reconnect. */
@@ -53,6 +60,10 @@ public class SshHostsActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null) {
+            List<SshHost> hosts = SshHostCodec.decode(savedInstanceState.getString(STATE_UPLOAD_HOST, ""));
+            if (!hosts.isEmpty()) mUploadHost = hosts.get(0);
+        }
         int pad = dp(12);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -75,8 +86,14 @@ public class SshHostsActivity extends AppCompatActivity {
         ListView list = new ListView(this);
         mAdapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, new ArrayList<>());
         list.setAdapter(mAdapter);
-        list.setOnItemClickListener((p, v, pos, id) -> connect(mHosts.get(pos)));
-        list.setOnItemLongClickListener((p, v, pos, id) -> { showHostActions(pos); return true; });
+        list.setOnItemClickListener((p, v, pos, id) -> {
+            if (pos >= 0 && pos < mHosts.size()) connect(mHosts.get(pos));
+        });
+        list.setOnItemLongClickListener((p, v, pos, id) -> {
+            if (pos < 0 || pos >= mHosts.size()) return false;
+            showHostActions(pos);
+            return true;
+        });
         root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         setContentView(root);
@@ -94,14 +111,15 @@ public class SshHostsActivity extends AppCompatActivity {
         mAdapter.notifyDataSetChanged();
     }
 
-    private void runInTerminal(String name, String script) {
+    private boolean runInTerminal(String name, String script) {
         if (getCallingActivity() == null) {
-            SshLauncher.runInNewSession(this, name, script);
+            if (!SshLauncher.runInNewSession(this, name, script)) return false;
         } else {
             setResult(RESULT_OK, new Intent().putExtra(EXTRA_SESSION_NAME, name)
                 .putExtra(EXTRA_SESSION_SCRIPT, script));
         }
         finish();
+        return true;
     }
 
     private void connect(SshHost h) {
@@ -132,11 +150,17 @@ public class SshHostsActivity extends AppCompatActivity {
                     });
                     break;
                 case 5:
+                    if (stagingUpload || uploadDialog != null) break;
                     mUploadHost = h;
                     Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                     pick.addCategory(Intent.CATEGORY_OPENABLE);
                     pick.setType("*/*");
-                    startActivityForResult(pick, REQUEST_PICK_UPLOAD);
+                    try {
+                        startActivityForResult(pick, REQUEST_PICK_UPLOAD);
+                    } catch (ActivityNotFoundException | SecurityException e) {
+                        mUploadHost = null;
+                        showUploadError();
+                    }
                     break;
                 case 6:
                     runInTerminal("sftp:" + h.displayName(), SshCommandBuilder.sftpScript(h));
@@ -146,16 +170,33 @@ public class SshHostsActivity extends AppCompatActivity {
     }
 
     private static final int REQUEST_PICK_UPLOAD = 4101;
+    private static final String STATE_UPLOAD_HOST = "upload_host";
     private SshHost mUploadHost;
+    private boolean stagingUpload;
+    private AlertDialog uploadDialog;
+
+    @Override
+    protected void onDestroy() {
+        if (uploadDialog != null) uploadDialog.dismiss();
+        super.onDestroy();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        if (mUploadHost != null) {
+            state.putString(STATE_UPLOAD_HOST, SshHostCodec.encode(Collections.singletonList(mUploadHost)));
+        }
+    }
 
     private interface TextCallback { void onText(String text); }
 
-    private void askText(SshHost h, int label, String initial, TextCallback cb) {
+    private AlertDialog askText(SshHost h, int label, String initial, TextCallback cb) {
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
         form.setPadding(dp(16), dp(8), dp(16), 0);
         EditText e = field(form, label, initial, InputType.TYPE_CLASS_TEXT);
-        new AlertDialog.Builder(this).setTitle(h.displayName()).setView(form)
+        return new AlertDialog.Builder(this).setTitle(h.displayName()).setView(form)
             .setPositiveButton(android.R.string.ok, (d, w) -> {
                 String t = e.getText().toString().trim();
                 if (!t.isEmpty()) cb.onText(t);
@@ -166,39 +207,74 @@ public class SshHostsActivity extends AppCompatActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQUEST_PICK_UPLOAD || resultCode != RESULT_OK || data == null || data.getData() == null || mUploadHost == null) return;
-        final SshHost h = mUploadHost;
-        final File local;
-        try {
-            local = copyToTemp(data.getData());
-        } catch (Exception e) {
-            Toast.makeText(this, R.string.msg_ssh_upload_failed, Toast.LENGTH_LONG).show();
-            return;
-        }
-        askText(h, R.string.label_ssh_remote_dir, "~/", dir -> {
-            runInTerminal("scp-put:" + h.displayName(),
-                SshCommandBuilder.uploadScript(h, local.getAbsolutePath(), dir, true));
-        });
+        if (requestCode != REQUEST_PICK_UPLOAD) return;
+        SshHost host = mUploadHost;
+        mUploadHost = null;
+        if (resultCode != RESULT_OK || data == null || data.getData() == null || host == null) return;
+        Uri uri = data.getData();
+        CrashReporter.action("Stage SSH upload");
+        stagingUpload = true;
+        new Thread(() -> {
+            try {
+                File local = copyToTemp(uri);
+                runOnUiThread(() -> {
+                    stagingUpload = false;
+                    if (isFinishing() || isDestroyed()) {
+                        deleteStagedUpload(local);
+                        return;
+                    }
+                    boolean[] launched = {false};
+                    uploadDialog = askText(host, R.string.label_ssh_remote_dir, "~/", dir ->
+                        launched[0] = runInTerminal("scp-put:" + host.displayName(),
+                            SshCommandBuilder.uploadScript(host, local.getAbsolutePath(), dir, true)));
+                    uploadDialog.setOnDismissListener(d -> {
+                        uploadDialog = null;
+                        if (!launched[0]) deleteStagedUpload(local);
+                    });
+                });
+            } catch (IOException | RuntimeException e) {
+                runOnUiThread(() -> {
+                    stagingUpload = false;
+                    if (!isFinishing() && !isDestroyed()) showUploadError();
+                });
+            }
+        }, "TermuxSshUpload").start();
+    }
+
+    private void showUploadError() {
+        Toast.makeText(this, R.string.msg_ssh_upload_failed, Toast.LENGTH_LONG).show();
+    }
+
+    private static void deleteStagedUpload(File file) {
+        file.delete();
+        file.getParentFile().delete();
     }
 
     /** Copy a picked document into $HOME/.cache/ssh-upload/<unique>/<name> so scp can read it. */
-    private File copyToTemp(Uri uri) throws Exception {
+    private File copyToTemp(Uri uri) throws IOException {
         String name = null;
         try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
-            if (c != null && c.moveToFirst()) name = c.getString(0);
+            if (c != null && c.moveToFirst()) {
+                int column = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (column >= 0) name = c.getString(column);
+            }
         }
-        if (name == null || name.isEmpty()) name = "upload.bin";
-        name = name.replace('/', '_');
-        File dir = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".cache/ssh-upload/" + System.currentTimeMillis());
-        if (!dir.mkdirs() && !dir.isDirectory()) throw new java.io.IOException("mkdir failed");
-        File out = new File(dir, name);
-        try (InputStream in = getContentResolver().openInputStream(uri); OutputStream os = new FileOutputStream(out)) {
-            if (in == null) throw new java.io.IOException("no stream");
-            byte[] b = new byte[64 * 1024];
-            int n;
-            while ((n = in.read(b)) > 0) os.write(b, 0, n);
+        File dir = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, ".cache/ssh-upload/" + UUID.randomUUID());
+        if (!dir.mkdirs()) throw new IOException("Could not create SSH upload directory");
+        File out = new File(dir, AttachmentFiles.safeName(name));
+        boolean complete = false;
+        try {
+            try (InputStream in = getContentResolver().openInputStream(uri); OutputStream os = new FileOutputStream(out)) {
+                if (in == null) throw new IOException("No upload stream");
+                byte[] b = new byte[64 * 1024];
+                int n;
+                while ((n = in.read(b)) != -1) os.write(b, 0, n);
+            }
+            complete = true;
+            return out;
+        } finally {
+            if (!complete) deleteStagedUpload(out);
         }
-        return out;
     }
 
     private void editHost(int pos) {
