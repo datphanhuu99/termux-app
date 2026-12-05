@@ -113,6 +113,15 @@
                         android:text="@string/action_external_display_touchpad"
                         android:textColor="@color/terminal_home_text" />
 
+                    <androidx.appcompat.widget.AppCompatImageButton
+                        android:id="@+id/external_display_blank"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/action_blank_screen"
+                        android:src="@drawable/ic_blank_screen"
+                        app:tint="@color/terminal_home_text" />
+
                     <Button
                         android:id="@+id/external_display_stop"
                         style="?android:attr/buttonBarButtonStyle"

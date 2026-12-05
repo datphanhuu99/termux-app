@@ -30,4 +30,9 @@
     <string name="download_saved">Đã lưu tệp tải về</string>
     <string name="download_open_folder">Mở thư mục</string>
     <string name="download_move_copies">Chuyển giữa các thiết bị chỉ sao chép tệp. Hãy tự xóa tệp nguồn nếu cần.</string>
+    <string name="action_toggle_keep_screen_on">Giữ màn hình sáng</string>
+    <string name="action_turn_off_keep_screen_on">Tắt giữ màn hình sáng</string>
+    <string name="keep_screen_on_while_casting">Giữ màn hình sáng khi trình chiếu</string>
+    <string name="action_blank_screen">Màn hình đen</string>
+    <string name="msg_blank_screen_exit">Giữ hai ngón tay trong một giây hoặc nhấn Quay lại để thoát.</string>
 </resources>

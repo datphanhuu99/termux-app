@@ -35,6 +35,7 @@ import com.termux.app.api.file.FileReceiverActivity;
 import com.termux.app.activities.SshHostsActivity;
 import com.termux.app.attachment.TerminalAttachments;
 import com.termux.app.lock.AppLock;
+import com.termux.app.display.BlankScreen;
 import com.termux.app.display.ExternalDisplayController;
 import com.termux.app.home.RecentSessions;
 import com.termux.app.home.TermuxHomeView;
@@ -237,6 +238,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private ExternalDisplayController mExternalDisplayController;
+    private BlankScreen mBlankScreen;
+    private boolean mScreenPowerForeground;
 
     @Nullable
     public ExternalDisplayController getExternalDisplayController() {
@@ -380,6 +383,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         if (mIsInvalidState) return;
 
+        mScreenPowerForeground = true;
+        updateKeepScreenOn();
         mAppLock.onResume();
         if (mSuggestionBar != null) { mSuggestionBar.invalidate(); mSuggestionBar.update(); }
 
@@ -404,6 +409,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     @Override
+    protected void onPause() {
+        mScreenPowerForeground = false;
+        updateKeepScreenOn();
+        super.onPause();
+    }
+
+    @Override
     protected void onStop() {
         super.onStop();
 
@@ -411,6 +423,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         if (mIsInvalidState) return;
 
+        exitBlankScreen();
         mAppLock.onStop();
         if (mExternalDisplayController != null) mExternalDisplayController.onStop();
 
@@ -745,12 +758,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
         if (dispatchCastMouseEvent(event)) return true;
+        if (mBlankScreen != null && mBlankScreen.onTouchEvent(event, this::cancelBlankScreenTouch)) return true;
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             if (mExternalDisplayController != null) mExternalDisplayController.cancelMouseInput();
             mSessionEdgeConsumed = false;
             mSessionEdgeCandidate = false;
-            if (mQuickSessions != null && mTermuxService != null && !mShowingHome && !mAppLock.isLocked()
+            if (!isScreenBlank() && mQuickSessions != null && mTermuxService != null && !mShowingHome && !mAppLock.isLocked()
                 && (mExternalDisplayController == null || !mExternalDisplayController.isTouchpadEnabled())
                 && !mTerminalView.isSelectingText()) {
                 int[] location = new int[2];
@@ -785,6 +799,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mSessionEdgeCandidate = false;
         }
         return super.dispatchTouchEvent(event);
+    }
+
+    private void cancelBlankScreenTouch(MotionEvent event) {
+        super.dispatchTouchEvent(event);
     }
 
     private float sessionGestureDp(int dp) {
@@ -960,11 +978,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         findViewById(R.id.external_display_text_larger).setOnClickListener(v -> {
             if (mExternalDisplayController != null) mExternalDisplayController.increaseTextSize();
         });
+        findViewById(R.id.external_display_blank).setOnClickListener(v -> enterBlankScreen());
         findViewById(R.id.external_display_stop).setOnClickListener(v -> stopExternalDisplay());
         controller.setListener(new ExternalDisplayController.Listener() {
             @Override
             public void onPresentationStateChanged(boolean presenting, @Nullable String displayName) {
                 if (mExternalDisplayController == null) return;
+                if (!presenting) exitBlankScreen();
+                updateKeepScreenOn();
                 mTerminalView.setSizeOwner(!presenting);
                 castButton.setContentDescription(getString(getExternalDisplayAction()));
                 if (mQuickSessions != null) mQuickSessions.refreshExternalDisplayAction();
@@ -999,6 +1020,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private void stopExternalDisplay() {
+        exitBlankScreen();
         if (mExternalDisplayController != null) mExternalDisplayController.stopPresenting();
     }
 
@@ -1007,6 +1029,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Override
     public void onBackPressed() {
+        if (exitBlankScreen()) return;
         if (!mShowingHome) {
             showHome();
         } else {
@@ -1194,17 +1217,35 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 .setNegativeButton(android.R.string.cancel, null).show();
         }
     }
-    private void toggleKeepScreenOn() {
-        if (mTerminalView.getKeepScreenOn()) {
-            mTerminalView.setKeepScreenOn(false);
-            mPreferences.setKeepScreenOn(false);
+    public void toggleKeepScreenOn() {
+        mPreferences.setKeepScreenOn(!mPreferences.shouldKeepScreenOn());
+        updateKeepScreenOn();
+    }
+
+    private void updateKeepScreenOn() {
+        boolean casting = mExternalDisplayController != null && mExternalDisplayController.isPresenting();
+        if (mScreenPowerForeground && (mPreferences.shouldKeepScreenOn()
+            || (casting && mPreferences.shouldKeepScreenOnWhileCasting()))) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         } else {
-            mTerminalView.setKeepScreenOn(true);
-            mPreferences.setKeepScreenOn(true);
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
     }
 
+    public void enterBlankScreen() {
+        if (!mScreenPowerForeground || mShowingHome || mAppLock.isLocked()) return;
+        if (mBlankScreen == null) mBlankScreen = new BlankScreen(getWindow());
+        mTerminalView.stopTextSelectionMode();
+        mBlankScreen.enter();
+    }
 
+    public boolean isScreenBlank() {
+        return mBlankScreen != null && mBlankScreen.isActive();
+    }
+
+    private boolean exitBlankScreen() {
+        return mBlankScreen != null && mBlankScreen.exit();
+    }
 
     /**
      * For processes to access primary external storage (/sdcard, /storage/emulated/0, ~/storage/shared),

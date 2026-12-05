@@ -92,7 +92,6 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         onReloadProperties();
 
         mActivity.getTerminalView().setTextSize(mActivity.getPreferences().getFontSize());
-        mActivity.getTerminalView().setKeepScreenOn(mActivity.getPreferences().shouldKeepScreenOn());
     }
 
     /**
@@ -319,7 +318,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
     @Override
     public boolean shouldBackButtonBeMappedToEscape() {
-        return mActivity.getProperties().isBackKeyTheEscapeKey();
+        return !mActivity.isScreenBlank() && mActivity.getProperties().isBackKeyTheEscapeKey();
     }
 
     @Override

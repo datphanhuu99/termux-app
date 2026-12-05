@@ -414,4 +414,8 @@
     <string name="download_saved">Download saved</string>
     <string name="download_open_folder">Open folder</string>
     <string name="download_move_copies">Transfers between devices copy files. Delete the source manually if needed.</string>
+    <string name="action_turn_off_keep_screen_on">Turn off keep screen on</string>
+    <string name="keep_screen_on_while_casting">Keep screen on while casting</string>
+    <string name="action_blank_screen">Blank screen</string>
+    <string name="msg_blank_screen_exit">Hold two fingers for one second or press Back to exit.</string>
 </resources>

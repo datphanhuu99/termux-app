@@ -22,6 +22,16 @@
             app:summary="@string/terminal_auto_copy_summary"
             app:title="@string/terminal_auto_copy_title" />
 
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="screen_always_on"
+            app:title="@string/action_toggle_keep_screen_on" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="keep_screen_on_while_casting"
+            app:title="@string/keep_screen_on_while_casting" />
+
     </PreferenceCategory>
 
 </PreferenceScreen>

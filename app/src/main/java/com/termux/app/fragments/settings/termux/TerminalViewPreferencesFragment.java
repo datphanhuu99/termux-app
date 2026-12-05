@@ -11,6 +11,8 @@ import androidx.preference.PreferenceManager;
 import com.termux.R;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
+import static com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_KEEP_SCREEN_ON;
+import static com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_KEEP_SCREEN_ON_WHILE_CASTING;
 import static com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_AUTO_COPY;
 import static com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_CHAT_HIGHLIGHT;
 
@@ -60,6 +62,12 @@ class TerminalViewPreferencesDataStore extends PreferenceDataStore {
             case "terminal_margin_adjustment":
                 mPreferences.setTerminalMarginAdjustment(value);
                 break;
+            case KEY_KEEP_SCREEN_ON:
+                mPreferences.setKeepScreenOn(value);
+                break;
+            case KEY_KEEP_SCREEN_ON_WHILE_CASTING:
+                mPreferences.setKeepScreenOnWhileCasting(value);
+                break;
             case KEY_TERMINAL_AUTO_COPY:
                 mPreferences.setAutoCopySelection(value);
                 break;
@@ -78,6 +86,10 @@ class TerminalViewPreferencesDataStore extends PreferenceDataStore {
         switch (key) {
             case "terminal_margin_adjustment":
                 return mPreferences.isTerminalMarginAdjustmentEnabled();
+            case KEY_KEEP_SCREEN_ON:
+                return mPreferences.shouldKeepScreenOn();
+            case KEY_KEEP_SCREEN_ON_WHILE_CASTING:
+                return mPreferences.shouldKeepScreenOnWhileCasting();
             case KEY_TERMINAL_AUTO_COPY:
                 return mPreferences.shouldAutoCopySelection();
             case KEY_TERMINAL_CHAT_HIGHLIGHT:

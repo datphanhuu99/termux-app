@@ -129,6 +129,8 @@ public final class TermuxPreferenceConstants {
          */
         public static final String KEY_KEEP_SCREEN_ON = "screen_always_on";
         public static final boolean DEFAULT_VALUE_KEEP_SCREEN_ON = false;
+        public static final String KEY_KEEP_SCREEN_ON_WHILE_CASTING = "keep_screen_on_while_casting";
+        public static final boolean DEFAULT_VALUE_KEEP_SCREEN_ON_WHILE_CASTING = true;
 
 
         /**

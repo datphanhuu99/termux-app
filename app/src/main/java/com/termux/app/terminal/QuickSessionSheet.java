@@ -151,6 +151,12 @@ public final class QuickSessionSheet {
             activity.toggleTerminalToolbar();
             return true;
         });
+        addAction(sheet, list, activity.getPreferences().shouldKeepScreenOn()
+            ? R.string.action_turn_off_keep_screen_on : R.string.action_toggle_keep_screen_on,
+            activity::toggleKeepScreenOn);
+        if (!activity.isShowingHome()) {
+            addAction(sheet, list, R.string.action_blank_screen, activity::enterBlankScreen);
+        }
         castAction = addAction(sheet, list, activity.getExternalDisplayAction(), activity::toggleExternalDisplay);
     }
 
