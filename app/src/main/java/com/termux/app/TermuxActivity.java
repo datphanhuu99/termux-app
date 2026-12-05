@@ -25,6 +25,7 @@ import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ListView;
 import android.widget.RelativeLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import com.termux.R;
@@ -33,6 +34,7 @@ import com.termux.app.api.file.FileReceiverActivity;
 import com.termux.app.activities.SshHostsActivity;
 import com.termux.app.attachment.TerminalAttachments;
 import com.termux.app.lock.AppLock;
+import com.termux.app.display.ExternalDisplayController;
 import com.termux.app.home.RecentSessions;
 import com.termux.app.home.TermuxHomeView;
 import com.termux.app.ssh.SshCommandBuilder;
@@ -207,6 +209,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static final int CONTEXT_MENU_SETTINGS_ID = 8;
     private static final int CONTEXT_MENU_REPORT_ID = 9;
     private static final int CONTEXT_MENU_RECENT_CLIPBOARD_ID = 12;
+    private static final int CONTEXT_MENU_EXTERNAL_DISPLAY_ID = 13;
     private static final RecentClipboard RECENT_CLIPBOARD = new RecentClipboard();
 
     private static final String ARG_TERMINAL_TOOLBAR_TEXT_INPUT = "terminal_toolbar_text_input";
@@ -230,11 +233,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private Intent mPendingSshAction;
     private final TerminalAttachments attachments = new TerminalAttachments(this);
 
-    private final AppLock mAppLock = new AppLock(this);
+    private final AppLock mAppLock = new AppLock(this, this::stopExternalDisplay);
     private com.termux.app.suggest.SuggestionBar mSuggestionBar;
 
     public com.termux.app.suggest.SuggestionBar getSuggestionBar() {
         return mSuggestionBar;
+    }
+
+    private ExternalDisplayController mExternalDisplayController;
+
+    @Nullable
+    public ExternalDisplayController getExternalDisplayController() {
+        return mExternalDisplayController;
     }
 
     public AppLock getAppLock() {
@@ -307,6 +317,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         setToggleKeyboardView();
 
+        setExternalDisplayViews();
+
         mHome = findViewById(R.id.termux_home);
         mQuickSessions = new QuickSessionSheet(this);
         mSuggestionBar = new com.termux.app.suggest.SuggestionBar(this,
@@ -354,6 +366,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mIsInvalidState) return;
 
         mIsVisible = true;
+
+        if (mExternalDisplayController != null) mExternalDisplayController.onStart();
 
         if (mTermuxTerminalSessionActivityClient != null)
             mTermuxTerminalSessionActivityClient.onStart();
@@ -407,6 +421,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mIsInvalidState) return;
 
         mAppLock.onStop();
+        if (mExternalDisplayController != null) mExternalDisplayController.onStop();
 
         mIsVisible = false;
         if (mQuickSessions != null) mQuickSessions.dismiss();
@@ -425,6 +440,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Override
     public void onDestroy() {
+        ExternalDisplayController controller = mExternalDisplayController;
+        mExternalDisplayController = null;
+        if (controller != null) controller.onDestroy();
         if (mQuickSessions != null) mQuickSessions.destroy();
         if (mSuggestionBar != null) mSuggestionBar.destroy();
         attachments.closeProgress();
@@ -550,6 +568,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     public void showHome() {
         CrashReporter.action("Show home");
+        stopExternalDisplay();
         if (mQuickSessions != null) mQuickSessions.dismiss();
         mShowingHome = true;
         mTermuxTerminalViewClient.onStop();
@@ -810,6 +829,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTermuxTerminalViewClient != null)
             mTermuxTerminalViewClient.onCreate();
 
+        mExternalDisplayController = new ExternalDisplayController(this, mTerminalView.getTypeface(),
+            () -> {
+                if (mExternalDisplayController != null && mExternalDisplayController.isPresenting())
+                    mTerminalView.onScreenUpdated();
+            });
+
         if (mTermuxTerminalSessionActivityClient != null)
             mTermuxTerminalSessionActivityClient.onCreate();
     }
@@ -910,6 +935,55 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
     }
 
+    private void setExternalDisplayViews() {
+        ExternalDisplayController controller = mExternalDisplayController;
+        if (controller == null) return;
+        TextView button = findViewById(R.id.external_display_button);
+        View bar = findViewById(R.id.external_display_bar);
+        TextView status = findViewById(R.id.external_display_status);
+        button.setOnClickListener(v -> {
+            getDrawer().closeDrawers();
+            toggleExternalDisplay();
+        });
+        findViewById(R.id.external_display_text_smaller).setOnClickListener(v -> {
+            if (mExternalDisplayController != null) mExternalDisplayController.decreaseTextSize();
+        });
+        findViewById(R.id.external_display_text_larger).setOnClickListener(v -> {
+            if (mExternalDisplayController != null) mExternalDisplayController.increaseTextSize();
+        });
+        findViewById(R.id.external_display_stop).setOnClickListener(v -> stopExternalDisplay());
+        controller.setListener(new ExternalDisplayController.Listener() {
+            @Override
+            public void onPresentationStateChanged(boolean presenting, @Nullable String displayName) {
+                if (mExternalDisplayController == null) return;
+                mTerminalView.setSizeOwner(!presenting);
+                button.setText(presenting ? R.string.action_stop_external_display : R.string.action_external_display);
+                bar.setVisibility(presenting ? View.VISIBLE : View.GONE);
+                if (presenting)
+                    status.setText(getString(R.string.msg_external_display_casting, displayName));
+            }
+
+            @Override
+            public void onExternalDisplayAvailabilityChanged(boolean available) {
+                // Keep the action available so it can explain how to connect a display.
+            }
+        });
+    }
+
+    private void toggleExternalDisplay() {
+        ExternalDisplayController controller = mExternalDisplayController;
+        if (controller == null || isFinishing() || isDestroyed()) return;
+        if (!controller.hasExternalDisplay() && !controller.isPresenting()) {
+            showToast(getString(R.string.msg_no_external_display), true);
+        } else {
+            controller.toggle();
+        }
+    }
+
+    private void stopExternalDisplay() {
+        if (mExternalDisplayController != null) mExternalDisplayController.stopPresenting();
+    }
+
     private void setToggleKeyboardView() {
         for (int id : new int[]{R.id.toggle_keyboard_button, R.id.drawer_keyboard_button,
             R.id.terminal_keyboard_button}) {
@@ -978,6 +1052,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         menu.add(Menu.NONE, CONTEXT_MENU_RESET_TERMINAL_ID, Menu.NONE, R.string.action_reset_terminal);
         menu.add(Menu.NONE, CONTEXT_MENU_KILL_PROCESS_ID, Menu.NONE, getResources().getString(R.string.action_kill_process, getCurrentSession().getPid())).setEnabled(currentSession.isRunning());
         menu.add(Menu.NONE, CONTEXT_MENU_STYLING_ID, Menu.NONE, R.string.action_style_terminal);
+        ExternalDisplayController controller = mExternalDisplayController;
+        if (controller != null) {
+            menu.add(Menu.NONE, CONTEXT_MENU_EXTERNAL_DISPLAY_ID, Menu.NONE,
+                controller.isPresenting() ? R.string.action_stop_external_display : R.string.action_external_display);
+        }
         menu.add(Menu.NONE, CONTEXT_MENU_TOGGLE_KEEP_SCREEN_ON, Menu.NONE, R.string.action_toggle_keep_screen_on).setCheckable(true).setChecked(mPreferences.shouldKeepScreenOn());
         menu.add(Menu.NONE, CONTEXT_MENU_HELP_ID, Menu.NONE, R.string.action_open_help);
         menu.add(Menu.NONE, CONTEXT_MENU_SETTINGS_ID, Menu.NONE, R.string.action_open_settings);
@@ -1047,6 +1126,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return true;
             case CONTEXT_MENU_KILL_PROCESS_ID:
                 showKillSessionDialog(session);
+                return true;
+            case CONTEXT_MENU_EXTERNAL_DISPLAY_ID:
+                toggleExternalDisplay();
                 return true;
             case CONTEXT_MENU_STYLING_ID:
                 showStylingDialog();

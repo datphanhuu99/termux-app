@@ -10,4 +10,11 @@
     <string name="crash_logs_share">Chia sẻ nhật ký lỗi</string>
     <string name="crash_logs_error">Không thể mở hoặc chia sẻ nhật ký lỗi này.</string>
     <string name="crash_logs_truncated">Bản xem trước đã được rút gọn. Chia sẻ để xuất toàn bộ nhật ký.</string>
+
+    <string name="action_external_display">Xuất màn hình</string>
+    <string name="action_stop_external_display">Dừng xuất màn hình</string>
+    <string name="msg_no_external_display">Không tìm thấy màn hình ngoài. Hãy cắm màn hình qua USB-C/HDMI hoặc bật Tùy chọn nhà phát triển > Mô phỏng màn hình phụ.</string>
+    <string name="msg_external_display_casting">Đang xuất ra %1$s</string>
+    <string name="action_external_display_text_smaller">Giảm cỡ chữ màn hình ngoài</string>
+    <string name="action_external_display_text_larger">Tăng cỡ chữ màn hình ngoài</string>
 </resources>

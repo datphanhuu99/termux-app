@@ -32,13 +32,15 @@ public final class AppLock {
         | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
 
     private final FragmentActivity activity;
+    private final Runnable onLock;
     private View cover;
     private long hiddenAt;
     private boolean unlockedOnce;
     private boolean prompting;
 
-    public AppLock(FragmentActivity activity) {
+    public AppLock(FragmentActivity activity, Runnable onLock) {
         this.activity = activity;
+        this.onLock = onLock;
     }
 
     private SharedPreferences prefs() {
@@ -73,6 +75,8 @@ public final class AppLock {
     }
 
     private void showCover() {
+        onLock.run();
+
         FrameLayout layout = new FrameLayout(activity);
         layout.setBackgroundColor(Color.parseColor("#1e1e2e"));
         layout.setClickable(true);

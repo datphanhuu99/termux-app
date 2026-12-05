@@ -56,6 +56,15 @@ public final class TerminalView extends View {
 
     public TerminalRenderer mRenderer;
 
+    /** Whether this view is allowed to resize the attached terminal session. */
+    private boolean mSizeOwner = true;
+    private int mTextSizeBeforeFollowing = -1;
+    private int mLastFittedColumns = -1;
+    private int mLastFittedRows = -1;
+    private float mFitCellWidthPerTextSize;
+    private float mFitCellHeightPerTextSize;
+    private float mFitVerticalPaddingPerTextSize;
+
     public TerminalViewClient mClient;
 
     private TextSelectionCursorController mTextSelectionCursorController;
@@ -355,6 +364,8 @@ public final class TerminalView extends View {
 
         updateSize();
 
+        if (session == null) invalidate();
+
         // Wait with enabling the scrollbar until we have a terminal to get scroll position from.
         setVerticalScrollBarEnabled(true);
 
@@ -560,6 +571,15 @@ public final class TerminalView extends View {
     }
 
     public void onScreenUpdated(boolean skipScrolling) {
+        if (!mSizeOwner) {
+            TerminalEmulator sessionEmulator = mTermSession == null ? null : mTermSession.getEmulator();
+            if (sessionEmulator != mEmulator || (sessionEmulator != null &&
+                (sessionEmulator.mColumns != mLastFittedColumns || sessionEmulator.mRows != mLastFittedRows))) {
+                bindFollowerEmulator(sessionEmulator);
+                fitTextSizeToEmulator();
+            }
+        }
+
         if (mEmulator == null) return;
 
         int rowsInHistory = mEmulator.getScreen().getActiveTranscriptRows();
@@ -596,7 +616,7 @@ public final class TerminalView extends View {
             setTopRow(0);
         }
 
-        mEmulator.clearScrollCounter();
+        if (mSizeOwner) mEmulator.clearScrollCounter();
 
         invalidate();
         if (mAccessibilityEnabled) setContentDescription(getText());
@@ -617,13 +637,41 @@ public final class TerminalView extends View {
      */
     public void setTextSize(int textSize) {
         mRenderer = new TerminalRenderer(textSize, mRenderer == null ? Typeface.MONOSPACE : mRenderer.mTypeface);
+        if (!mSizeOwner) mTextSizeBeforeFollowing = textSize;
+        updateFitRatios();
         updateSize();
     }
 
     public void setTypeface(Typeface newTypeface) {
         mRenderer = new TerminalRenderer(mRenderer.mTextSize, newTypeface);
+        updateFitRatios();
         updateSize();
         invalidate();
+    }
+
+    public Typeface getTypeface() {
+        return mRenderer == null ? Typeface.MONOSPACE : mRenderer.mTypeface;
+    }
+
+    /** Set whether this view owns the session's rows and columns. */
+    public void setSizeOwner(boolean owner) {
+        if (mSizeOwner == owner) return;
+
+        mSizeOwner = owner;
+        mLastFittedColumns = -1;
+        mLastFittedRows = -1;
+        if (!owner) {
+            mTextSizeBeforeFollowing = mRenderer == null ? -1 : mRenderer.mTextSize;
+            updateSize();
+        } else {
+            if (mTextSizeBeforeFollowing > 0 && mRenderer != null &&
+                mRenderer.mTextSize != mTextSizeBeforeFollowing) {
+                mRenderer = new TerminalRenderer(mTextSizeBeforeFollowing, mRenderer.mTypeface);
+                updateFitRatios();
+            }
+            mTextSizeBeforeFollowing = -1;
+            updateSize();
+        }
     }
 
     @Override
@@ -1213,7 +1261,14 @@ public final class TerminalView extends View {
     public void updateSize() {
         int viewWidth = getWidth();
         int viewHeight = getHeight();
-        if (viewWidth == 0 || viewHeight == 0 || mTermSession == null) return;
+        if (viewWidth == 0 || viewHeight == 0 || mTermSession == null || mRenderer == null) return;
+
+        if (!mSizeOwner) {
+            bindFollowerEmulator(mTermSession.getEmulator());
+            fitTextSizeToEmulator();
+            invalidate();
+            return;
+        }
 
         // Set to 80 and 24 if you want to enable vttest.
         int newColumns = Math.max(4, (int) (viewWidth / mRenderer.mFontWidth));
@@ -1249,6 +1304,40 @@ public final class TerminalView extends View {
             scrollTo(0, 0);
             invalidate();
         }
+    }
+
+    private void updateFitRatios() {
+        if (mRenderer == null || mRenderer.mTextSize <= 0) return;
+        mFitCellWidthPerTextSize = mRenderer.mFontWidth / mRenderer.mTextSize;
+        mFitCellHeightPerTextSize = (float) mRenderer.mFontLineSpacing / mRenderer.mTextSize;
+        mFitVerticalPaddingPerTextSize = Math.max(0, mRenderer.mFontLineSpacingAndAscent) /
+            (float) mRenderer.mTextSize;
+    }
+
+    private void bindFollowerEmulator(TerminalEmulator emulator) {
+        if (mEmulator == emulator) return;
+        mEmulator = emulator;
+        if (mTerminalCursorBlinkerRunnable != null)
+            mTerminalCursorBlinkerRunnable.setEmulator(mEmulator);
+        if (mEmulator != null && mClient != null) mClient.onEmulatorSet();
+    }
+
+    private void fitTextSizeToEmulator() {
+        if (mEmulator == null || mRenderer == null || getWidth() <= 0 || getHeight() <= 0) return;
+        if (mFitCellWidthPerTextSize <= 0 || mFitCellHeightPerTextSize <= 0) updateFitRatios();
+
+        int maximumTextSize = Math.max(1, Math.max(getWidth(), getHeight()));
+        float effectiveCellHeightPerTextSize = mFitCellHeightPerTextSize +
+            mFitVerticalPaddingPerTextSize / Math.max(1, mEmulator.mRows);
+        int fittedTextSize = TerminalGridFit.findLargestTextSize(getWidth(), getHeight(),
+            mEmulator.mColumns, mEmulator.mRows, mFitCellWidthPerTextSize,
+            effectiveCellHeightPerTextSize,
+            1, maximumTextSize);
+        if (fittedTextSize != mRenderer.mTextSize) {
+            mRenderer = new TerminalRenderer(fittedTextSize, mRenderer.mTypeface);
+        }
+        mLastFittedColumns = mEmulator.mColumns;
+        mLastFittedRows = mEmulator.mRows;
     }
 
     @Override
@@ -1306,7 +1395,7 @@ public final class TerminalView extends View {
 
     public void setTopRow(int topRow, boolean updateEmulator) {
         mTopRow = topRow;
-        if (updateEmulator && mEmulator != null) {
+        if (updateEmulator && mSizeOwner && mEmulator != null) {
             mEmulator.setTopRow(mTopRow);
         }
     }

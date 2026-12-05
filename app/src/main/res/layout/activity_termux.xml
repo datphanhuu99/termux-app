@@ -67,6 +67,58 @@
 
                     </LinearLayout>
 
+                    <LinearLayout
+                        android:id="@+id/external_display_bar"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@color/extra_keys_surface"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="8dp"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:id="@+id/external_display_status"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:accessibilityLiveRegion="polite"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:textColor="@color/terminal_home_text" />
+
+                        <Button
+                            android:id="@+id/external_display_text_smaller"
+                            style="?android:attr/buttonBarButtonStyle"
+                            android:layout_width="48dp"
+                            android:layout_height="wrap_content"
+                            android:minHeight="48dp"
+                            android:contentDescription="@string/action_external_display_text_smaller"
+                            android:textColor="@color/terminal_home_text"
+                            android:text="A−"
+                            tools:ignore="HardcodedText" />
+
+                        <Button
+                            android:id="@+id/external_display_text_larger"
+                            style="?android:attr/buttonBarButtonStyle"
+                            android:layout_width="48dp"
+                            android:layout_height="wrap_content"
+                            android:minHeight="48dp"
+                            android:contentDescription="@string/action_external_display_text_larger"
+                            android:textColor="@color/terminal_home_text"
+                            android:text="A+"
+                            tools:ignore="HardcodedText" />
+
+                        <Button
+                            android:id="@+id/external_display_stop"
+                            style="?android:attr/buttonBarButtonStyle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:minHeight="48dp"
+                            android:textColor="@color/terminal_home_text"
+                            android:text="@string/action_stop_external_display" />
+                    </LinearLayout>
+
                     <com.termux.view.TerminalView
                         android:id="@+id/terminal_view"
                         android:layout_width="match_parent"
@@ -145,6 +197,13 @@
                             android:layout_weight="1"
                             android:text="@string/action_new_session" />
                     </LinearLayout>
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/external_display_button"
+                        style="?android:attr/buttonBarButtonStyle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:text="@string/action_external_display" />
                 </LinearLayout>
 
             </androidx.drawerlayout.widget.DrawerLayout>

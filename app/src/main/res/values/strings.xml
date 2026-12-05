@@ -393,4 +393,11 @@
     <string name="crash_logs_share">Share crash log</string>
     <string name="crash_logs_error">Could not open or share this crash log.</string>
     <string name="crash_logs_truncated">Preview shortened. Share to export the full log.</string>
+
+    <string name="action_external_display">Cast to display</string>
+    <string name="action_stop_external_display">Stop casting</string>
+    <string name="msg_no_external_display">No external display found. Connect a USB-C/HDMI display or enable Developer options > Simulate secondary displays.</string>
+    <string name="msg_external_display_casting">Casting to %1$s</string>
+    <string name="action_external_display_text_smaller">Decrease external display text size</string>
+    <string name="action_external_display_text_larger">Increase external display text size</string>
 </resources>

@@ -1,0 +1,255 @@
+package com.termux.app.display;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.graphics.Typeface;
+import android.hardware.display.DisplayManager;
+import android.util.DisplayMetrics;
+import android.view.Display;
+import android.view.WindowManager;
+
+import androidx.annotation.Nullable;
+
+import com.termux.terminal.TerminalSession;
+
+/** Coordinates presentation displays and the terminal Presentation hosted on one of them. */
+public final class ExternalDisplayController implements DisplayManager.DisplayListener {
+
+    public interface Listener {
+        void onPresentationStateChanged(boolean presenting, @Nullable String displayName);
+        void onExternalDisplayAvailabilityChanged(boolean available);
+    }
+
+    private static final int MIN_TEXT_SIZE_PX = 8;
+    private static final int MAX_TEXT_SIZE_PX = 64;
+    private static final int TEXT_SIZE_STEP_PX = 2;
+
+    private final Activity mActivity;
+    private final DisplayManager mDisplayManager;
+    private final Runnable mOnGridSizeChanged;
+    private final ExternalDisplayState mState = new ExternalDisplayState(
+        MIN_TEXT_SIZE_PX, MAX_TEXT_SIZE_PX, TEXT_SIZE_STEP_PX, 14);
+
+    private Listener mListener;
+    private TerminalPresentation mPresentation;
+    private AlertDialog mDisplayPicker;
+    private TerminalSession mSession;
+    private Typeface mTypeface = Typeface.MONOSPACE;
+    private String mPresentationDisplayName;
+    private boolean mDisplayListenerRegistered;
+
+    public ExternalDisplayController(Activity activity, Typeface typeface, Runnable onGridSizeChanged) {
+        mActivity = activity;
+        mDisplayManager = (DisplayManager) activity.getSystemService(Context.DISPLAY_SERVICE);
+        mOnGridSizeChanged = onGridSizeChanged;
+        if (typeface != null) mTypeface = typeface;
+        refreshDisplays(false);
+    }
+
+    public void setListener(Listener listener) {
+        mListener = listener;
+        if (listener != null) {
+            listener.onExternalDisplayAvailabilityChanged(mState.hasExternalDisplay());
+            listener.onPresentationStateChanged(mState.isPresenting(), mPresentationDisplayName);
+        }
+    }
+
+    public void onStart() {
+        if (!mDisplayListenerRegistered) {
+            mDisplayManager.registerDisplayListener(this, null);
+            mDisplayListenerRegistered = true;
+        }
+        refreshDisplays(true);
+    }
+
+    public void onStop() {
+        if (mDisplayPicker != null) {
+            mDisplayPicker.dismiss();
+            mDisplayPicker = null;
+        }
+        if (mDisplayListenerRegistered) {
+            mDisplayManager.unregisterDisplayListener(this);
+            mDisplayListenerRegistered = false;
+        }
+    }
+
+    public void onDestroy() {
+        onStop();
+        stopPresenting();
+        mListener = null;
+        mSession = null;
+    }
+
+    public boolean hasExternalDisplay() {
+        return mState.hasExternalDisplay();
+    }
+
+    public boolean isPresenting() {
+        return mState.isPresenting();
+    }
+
+    public void startPresenting() {
+        if (isPresenting() || mActivity.isFinishing() || mActivity.isDestroyed()) return;
+        Display[] displays = getPresentationDisplays();
+        updateStateDisplays(displays);
+        notifyAvailability();
+        if (displays.length == 0) return;
+
+        if (displays.length == 1) {
+            showOnDisplay(findDisplay(displays, mState.chooseDefaultDisplay()));
+            return;
+        }
+
+        CharSequence[] displayNames = new CharSequence[displays.length];
+        for (int i = 0; i < displays.length; i++) displayNames[i] = displays[i].getName();
+        if (mDisplayPicker != null && mDisplayPicker.isShowing()) return;
+        mDisplayPicker = new AlertDialog.Builder(mActivity)
+            .setTitle(com.termux.R.string.action_external_display)
+            .setItems(displayNames, (dialog, which) -> showOnDisplay(displays[which]))
+            .show();
+    }
+
+    public void stopPresenting() {
+        TerminalPresentation presentation = mPresentation;
+        mPresentation = null;
+        mPresentationDisplayName = null;
+        boolean wasPresenting = mState.isPresenting();
+        mState.stopPresenting();
+        if (presentation != null) presentation.dismiss();
+        if (wasPresenting) notifyPresentationState();
+    }
+
+    public void toggle() {
+        if (isPresenting()) stopPresenting(); else startPresenting();
+    }
+
+    public void onSessionChanged(TerminalSession session) {
+        mSession = session;
+        if (mPresentation != null) mPresentation.attachSession(session);
+    }
+
+    public void onScreenUpdated() {
+        if (mPresentation != null) mPresentation.onScreenUpdated();
+    }
+
+    public void increaseTextSize() {
+        applyTextSize(mState.increaseTextSize());
+    }
+
+    public void decreaseTextSize() {
+        applyTextSize(mState.decreaseTextSize());
+    }
+
+    public void setTypeface(Typeface typeface) {
+        if (typeface == null) return;
+        mTypeface = typeface;
+        if (mPresentation != null) mPresentation.setTypeface(typeface);
+    }
+
+    public void invalidate() {
+        if (mPresentation != null) mPresentation.invalidateTerminalView();
+    }
+
+    @Override
+    public void onDisplayAdded(int displayId) {
+        refreshDisplays(true);
+    }
+
+    @Override
+    public void onDisplayRemoved(int displayId) {
+        refreshDisplays(true);
+    }
+
+    @Override
+    public void onDisplayChanged(int displayId) {
+        refreshDisplays(true);
+        if (mState.isPresenting() && mState.getPresentingDisplayId() == displayId) {
+            Display display = mDisplayManager.getDisplay(displayId);
+            if (display != null) mPresentationDisplayName = display.getName();
+            notifyPresentationState();
+        }
+    }
+
+    private void showOnDisplay(Display display) {
+        if (display == null || !display.isValid() || mActivity.isFinishing() || mActivity.isDestroyed()) return;
+        Display[] currentDisplays = getPresentationDisplays();
+        updateStateDisplays(currentDisplays);
+        if (!mState.startPresenting(display.getDisplayId())) {
+            refreshDisplays(true);
+            return;
+        }
+
+        try {
+            DisplayMetrics metrics = mActivity.createDisplayContext(display).getResources().getDisplayMetrics();
+            int defaultTextSize = Math.round(14 * metrics.scaledDensity);
+            mState.setTextSize(defaultTextSize);
+            TerminalPresentation presentation = new TerminalPresentation(mActivity, display, mSession,
+                mTypeface, mState.getTextSize(), mOnGridSizeChanged);
+            presentation.setOnDismissListener(dialog -> onPresentationDismissed(presentation));
+            presentation.show();
+            mPresentation = presentation;
+            mPresentationDisplayName = display.getName();
+            notifyPresentationState();
+        } catch (WindowManager.InvalidDisplayException | WindowManager.BadTokenException e) {
+            mState.stopPresenting();
+            refreshDisplays(true);
+        }
+    }
+
+    private void applyTextSize(int textSize) {
+        if (mPresentation != null) mPresentation.setTextSize(textSize);
+    }
+
+    private void onPresentationDismissed(TerminalPresentation dismissedPresentation) {
+        if (mPresentation != dismissedPresentation) return;
+        mPresentation = null;
+        mPresentationDisplayName = null;
+        boolean wasPresenting = mState.isPresenting();
+        mState.stopPresenting();
+        if (wasPresenting) notifyPresentationState();
+    }
+
+    private void refreshDisplays(boolean notify) {
+        boolean wasAvailable = mState.hasExternalDisplay();
+        boolean wasPresenting = mState.isPresenting();
+        updateStateDisplays(getPresentationDisplays());
+
+        if (wasPresenting && !mState.isPresenting()) {
+            TerminalPresentation presentation = mPresentation;
+            mPresentation = null;
+            mPresentationDisplayName = null;
+            if (presentation != null) presentation.dismiss();
+            if (notify) notifyPresentationState();
+        }
+        if (notify && wasAvailable != mState.hasExternalDisplay()) notifyAvailability();
+    }
+
+    private Display[] getPresentationDisplays() {
+        Display[] displays = mDisplayManager.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
+        return displays == null ? new Display[0] : displays;
+    }
+
+    private void updateStateDisplays(Display[] displays) {
+        int[] displayIds = new int[displays.length];
+        for (int i = 0; i < displays.length; i++) displayIds[i] = displays[i].getDisplayId();
+        mState.setAvailableDisplayIds(displayIds);
+    }
+
+    private Display findDisplay(Display[] displays, int displayId) {
+        for (Display display : displays) {
+            if (display.getDisplayId() == displayId) return display;
+        }
+        return displays[0];
+    }
+
+    private void notifyAvailability() {
+        if (mListener != null)
+            mListener.onExternalDisplayAvailabilityChanged(mState.hasExternalDisplay());
+    }
+
+    private void notifyPresentationState() {
+        if (mListener != null)
+            mListener.onPresentationStateChanged(mState.isPresenting(), mPresentationDisplayName);
+    }
+}

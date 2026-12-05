@@ -21,6 +21,7 @@ import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.shared.termux.interact.TextInputDialogUtils;
 import com.termux.app.TermuxActivity;
+import com.termux.app.display.ExternalDisplayController;
 import com.termux.shared.termux.terminal.TermuxTerminalSessionClientBase;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.app.TermuxService;
@@ -80,6 +81,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         // The current terminal session may have changed while being away, force
         // a refresh of the displayed terminal.
         mActivity.getTerminalView().onScreenUpdated();
+        ExternalDisplayController controller = mActivity.getExternalDisplayController();
+        if (controller != null) controller.onScreenUpdated();
     }
 
     /**
@@ -121,7 +124,10 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     public void onTextChanged(@NonNull TerminalSession changedSession) {
         boolean visibleSession = mActivity.isVisible() && mActivity.getCurrentSession() == changedSession;
         if (visibleSession) {
+            // The phone reads the scroll counter before the presentation clears it.
             mActivity.getTerminalView().onScreenUpdated();
+            ExternalDisplayController controller = mActivity.getExternalDisplayController();
+            if (controller != null) controller.onScreenUpdated();
             if (mActivity.getSuggestionBar() != null) mActivity.getSuggestionBar().update();
         }
         if (!visibleSession || mActivity.isShowingHome()) {
@@ -232,8 +238,12 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     @Override
     public void onColorsChanged(@NonNull TerminalSession changedSession) {
-        if (mActivity.getCurrentSession() == changedSession)
+        if (mActivity.getCurrentSession() == changedSession) {
             updateBackgroundColor();
+            mActivity.getTerminalView().invalidate();
+            ExternalDisplayController controller = mActivity.getExternalDisplayController();
+            if (controller != null) controller.invalidate();
+        }
     }
 
     @Override
@@ -308,6 +318,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     public void setCurrentSession(TerminalSession session) {
         if (session == null) return;
 
+        ExternalDisplayController controller = mActivity.getExternalDisplayController();
+        if (controller != null) controller.onSessionChanged(session);
         if (mActivity.getTerminalView().attachSession(session)) {
             // notify about switched session if not already displaying the session
             notifyOfSessionChange();
@@ -467,6 +479,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
         int size = service.getTermuxSessionsSize();
         if (size == 0) {
+            ExternalDisplayController controller = mActivity.getExternalDisplayController();
+            if (controller != null) controller.onSessionChanged(null);
             mActivity.getTerminalView().attachSession(null);
             mActivity.getPreferences().setCurrentSession(null);
             mActivity.showHome();
@@ -557,6 +571,11 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
             final Typeface newTypeface = (fontFile.exists() && fontFile.length() > 0) ? Typeface.createFromFile(fontFile) : defaultTypeface();
             mActivity.getTerminalView().setTypeface(newTypeface);
+            ExternalDisplayController controller = mActivity.getExternalDisplayController();
+            if (controller != null) {
+                controller.setTypeface(newTypeface);
+                controller.invalidate();
+            }
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Error in checkForFontAndColors()", e);
         }

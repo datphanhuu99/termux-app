@@ -1,0 +1,93 @@
+package com.termux.app.display;
+
+import android.app.Presentation;
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.view.Display;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+
+import com.termux.terminal.TerminalSession;
+import com.termux.view.TerminalView;
+
+/** Full-display terminal presentation. This view owns the terminal grid size. */
+public final class TerminalPresentation extends Presentation {
+
+    private final TerminalSession mInitialSession;
+    private final Typeface mInitialTypeface;
+    private final int mInitialTextSize;
+    private final Runnable mOnGridSizeChanged;
+    private TerminalView mTerminalView;
+
+    public TerminalPresentation(Context outerContext, Display display, TerminalSession session,
+                                Typeface typeface, int textSize, Runnable onGridSizeChanged) {
+        super(outerContext, display);
+        mInitialSession = session;
+        mInitialTypeface = typeface;
+        mInitialTextSize = textSize;
+        mOnGridSizeChanged = onGridSizeChanged;
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE |
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE);
+
+        FrameLayout root = new FrameLayout(getContext());
+        root.setBackgroundColor(Color.BLACK);
+
+        mTerminalView = new TerminalView(getContext(), null);
+        mTerminalView.setTerminalViewClient(new PresentationTerminalViewClient());
+        mTerminalView.setFocusable(false);
+        mTerminalView.setFocusableInTouchMode(false);
+        mTerminalView.setTextSize(mInitialTextSize);
+        mTerminalView.setTypeface(mInitialTypeface);
+        mTerminalView.setSizeOwner(true);
+        if (mInitialSession != null) mTerminalView.attachSession(mInitialSession);
+        mTerminalView.addOnLayoutChangeListener((v, left, top, right, bottom,
+                                                  oldLeft, oldTop, oldRight, oldBottom) -> {
+            if ((right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) &&
+                mOnGridSizeChanged != null) {
+                mTerminalView.post(mOnGridSizeChanged);
+            }
+        });
+
+        root.addView(mTerminalView, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+    }
+
+    public void attachSession(TerminalSession session) {
+        if (mTerminalView != null) mTerminalView.attachSession(session);
+    }
+
+    public void onScreenUpdated() {
+        if (mTerminalView != null) mTerminalView.onScreenUpdated();
+    }
+
+    public void setTextSize(int textSize) {
+        if (mTerminalView != null) {
+            mTerminalView.setTextSize(textSize);
+            notifyGridSizeChanged();
+        }
+    }
+
+    public void setTypeface(Typeface typeface) {
+        if (mTerminalView != null) {
+            mTerminalView.setTypeface(typeface);
+            notifyGridSizeChanged();
+        }
+    }
+
+    public void invalidateTerminalView() {
+        if (mTerminalView != null) mTerminalView.invalidate();
+    }
+
+    private void notifyGridSizeChanged() {
+        if (mOnGridSizeChanged != null) mOnGridSizeChanged.run();
+    }
+}
