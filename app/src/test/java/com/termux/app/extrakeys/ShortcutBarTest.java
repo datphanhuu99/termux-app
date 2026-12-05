@@ -6,20 +6,27 @@ import android.widget.Button;
 import android.widget.HorizontalScrollView;
 
 import androidx.appcompat.view.ContextThemeWrapper;
+import androidx.core.content.ContextCompat;
 
+import com.google.android.material.button.MaterialButton;
 import com.termux.R;
+import com.termux.app.TermuxActivity;
+import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
 import com.termux.shared.termux.extrakeys.ExtraKeyButton;
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
 import com.termux.shared.termux.extrakeys.ExtraKeysInfo;
 import com.termux.shared.termux.extrakeys.ExtraKeysView;
+import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
 import com.termux.shared.termux.terminal.io.TerminalExtraKeys;
 import com.termux.view.TerminalView;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -78,25 +85,36 @@ public class ShortcutBarTest {
     }
 
     @Test
-    public void toolbarScrollsWhenButtonsExceedTheViewport() throws Exception {
-        ContextThemeWrapper context = new ContextThemeWrapper(RuntimeEnvironment.getApplication(),
+    public void toolbarActionsScrollWithTheOtherKeysAndGestureReflectsItsState() throws Exception {
+        TermuxActivity activity = Robolectric.buildActivity(TermuxActivity.class).get();
+        ContextThemeWrapper context = new ContextThemeWrapper(activity,
             R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        TerminalView terminal = new TerminalView(context, null);
+        ReflectionHelpers.setField(activity, "mTerminalView", terminal);
+        ReflectionHelpers.setField(activity, "mProperties", TermuxAppSharedProperties.init(activity));
         View toolbar = LayoutInflater.from(context)
             .inflate(R.layout.view_terminal_toolbar_extra_keys, null);
         HorizontalScrollView scroll = toolbar.findViewById(R.id.terminal_toolbar_extra_keys_scroll);
         ExtraKeysView keys = scroll.findViewById(R.id.terminal_toolbar_extra_keys);
-        keys.reload(layout("[['F1','F2','F3','F4','F5','F6','F7','F8','F9','MENU']]"), 48);
+        activity.setExtraKeysView(keys);
+        TermuxTerminalExtraKeys client = new TermuxTerminalExtraKeys(activity, terminal, null, null);
+        keys.setExtraKeysViewClient(client);
+        ExtraKeysInfo shortcuts = layout("[['F1','F2','F3','F4','F5','F6','F7','F8','F9','MENU','ATTACH','GESTURE']]");
+        keys.reload(shortcuts, 48);
         toolbar.measure(View.MeasureSpec.makeMeasureSpec(240, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(48, View.MeasureSpec.EXACTLY));
         toolbar.layout(0, 0, 240, 48);
 
-        View gestureButton = toolbar.findViewById(R.id.terminal_navigation_gesture_button);
-        assertSame(toolbar, gestureButton.getParent());
-        assertEquals(240, gestureButton.getRight());
-        View attachmentButton = toolbar.findViewById(R.id.terminal_attachment_button);
-        assertSame(toolbar, attachmentButton.getParent());
-        assertEquals(gestureButton.getLeft(), attachmentButton.getRight());
+        assertEquals(240, scroll.getWidth());
+        MaterialButton attachmentButton = (MaterialButton) keys.getChildAt(10);
+        MaterialButton gestureButton = (MaterialButton) keys.getChildAt(11);
+        assertNotNull(attachmentButton.getIcon());
+        assertNotNull(gestureButton.getIcon());
         assertEquals(context.getString(R.string.attachment_pick), attachmentButton.getContentDescription());
+        assertEquals(keys.getChildAt(0).getWidth(), attachmentButton.getWidth());
+        assertEquals(keys.getChildAt(0).getWidth(), gestureButton.getWidth());
+        assertEquals(keys.getChildAt(0).getHeight(), attachmentButton.getHeight());
+        assertEquals(keys.getChildAt(0).getHeight(), gestureButton.getHeight());
         assertTrue(scroll.canScrollHorizontally(1));
         float density = context.getResources().getDisplayMetrics().density;
         View firstKey = keys.getChildAt(0);
@@ -107,6 +125,20 @@ public class ShortcutBarTest {
         scroll.scrollTo(keys.getWidth(), 0);
         assertTrue(scroll.canScrollHorizontally(-1));
         assertFalse(scroll.canScrollHorizontally(1));
+
+        assertFalse(gestureButton.isSelected());
+        gestureButton.performClick();
+        assertTrue(terminal.isNavigationGestureEnabled());
+        assertTrue(gestureButton.isSelected());
+        assertEquals(ContextCompat.getColor(context, R.color.extra_keys_accent), gestureButton.getCurrentTextColor());
+        assertEquals(context.getString(R.string.action_disable_navigation_gestures), gestureButton.getContentDescription());
+
+        keys.reload(shortcuts, 48);
+        gestureButton = (MaterialButton) keys.getChildAt(11);
+        assertTrue(gestureButton.isSelected());
+        client.setNavigationGestureEnabled(false);
+        assertFalse(gestureButton.isSelected());
+        assertFalse(terminal.isNavigationGestureEnabled());
     }
 
     private ExtraKeysInfo layout(String json) throws Exception {

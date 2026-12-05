@@ -481,23 +481,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    public void bindNavigationGestureButton(View button) {
-        updateNavigationGestureButton(button);
-        button.setOnClickListener(v -> {
-            mTerminalView.setNavigationGestureEnabled(!mTerminalView.isNavigationGestureEnabled());
-            updateNavigationGestureButton(v);
-        });
-    }
-
-    private void updateNavigationGestureButton(View button) {
-        boolean enabled = mTerminalView.isNavigationGestureEnabled();
-        button.setSelected(enabled);
-        button.setContentDescription(getString(enabled
-            ? R.string.action_disable_navigation_gestures : R.string.action_enable_navigation_gestures));
-    }
-
-
-
     /**
      * Part of the {@link ServiceConnection} interface. The service is bound with
      * {@link #bindService(Intent, ServiceConnection, int)} in {@link #onCreate(Bundle)} which will cause a call to this
@@ -936,9 +919,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Logger.showToast(this, (showNow ? getString(R.string.msg_enabling_terminal_toolbar) : getString(R.string.msg_disabling_terminal_toolbar)), true);
         terminalToolbarViewPager.setVisibility(showNow ? View.VISIBLE : View.GONE);
         if (!showNow) {
-            mTerminalView.setNavigationGestureEnabled(false);
-            View button = terminalToolbarViewPager.findViewById(R.id.terminal_navigation_gesture_button);
-            if (button != null) updateNavigationGestureButton(button);
+            mTermuxTerminalExtraKeys.setNavigationGestureEnabled(false);
         }
         if (showNow && isTerminalToolbarTextInputViewSelected()) {
             // Focus the text input view if just revealed.

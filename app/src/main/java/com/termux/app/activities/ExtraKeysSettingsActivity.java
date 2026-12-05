@@ -61,10 +61,12 @@ public class ExtraKeysSettingsActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         String layout = savedInstanceState == null ? null : savedInstanceState.getString(STATE_LAYOUT);
         if (layout == null) layout = ExtraKeysLayoutStore.getEncoded(this);
-        TermuxAppSharedProperties properties = TermuxAppSharedProperties.getProperties();
-        if (layout == null && properties != null)
-            layout = (String) properties.getInternalPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS, true);
         try {
+            TermuxAppSharedProperties properties = TermuxAppSharedProperties.getProperties();
+            if (layout == null && properties != null) {
+                String propertyLayout = (String) properties.getInternalPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS, true);
+                layout = ExtraKeysLayoutStore.withToolbarActions(propertyLayout).toString();
+            }
             readRows(layout);
         } catch (JSONException e) {
             try {

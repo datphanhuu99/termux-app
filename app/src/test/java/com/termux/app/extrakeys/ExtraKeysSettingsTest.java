@@ -1,6 +1,7 @@
 package com.termux.app.extrakeys;
 
 import android.app.Activity;
+import android.content.Context;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -112,6 +113,8 @@ public class ExtraKeysSettingsTest {
         assertTrue(saved.contains("CTRL"));
         assertTrue(saved.contains("KEYBOARD"));
         assertTrue(saved.contains("MENU"));
+        assertTrue(saved.contains("ATTACH"));
+        assertTrue(saved.contains("GESTURE"));
         controller.pause().stop().destroy();
     }
 
@@ -135,6 +138,25 @@ public class ExtraKeysSettingsTest {
         assertNotNull(button(controller.get().getWindow().getDecorView(), "PGUP"));
         assertNotNull(button(controller.get().getWindow().getDecorView(), "MENU"));
         controller.pause().stop().destroy();
+    }
+
+    @Test
+    public void migrationPreservesExistingActionAndAllowsBothActionsToBeRemoved() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        context.getSharedPreferences("termux_extra_keys_layout", 0).edit().putString("layout_json",
+            "[[{key:'GESTURE', display:'Nav'}, 'F1'], ['GESTURE', {text:'ATTACH'}]]").commit();
+
+        String migrated = ExtraKeysLayoutStore.getEncoded(context);
+        JSONArray rows = new JSONArray(migrated);
+        assertEquals("Nav", rows.getJSONArray(0).getJSONObject(0).getString("display"));
+        assertEquals("F1", rows.getJSONArray(0).getString(1));
+        assertEquals("ATTACH", rows.getJSONArray(0).getString(2));
+        assertEquals(1, rows.getJSONArray(1).length());
+        assertEquals("ATTACH", rows.getJSONArray(1).getJSONObject(0).getString("text"));
+        assertEquals(migrated, ExtraKeysLayoutStore.getEncoded(context));
+
+        assertTrue(ExtraKeysLayoutStore.save(context, new JSONArray("[['F1','MENU']]")));
+        assertEquals("[[\"F1\",\"MENU\"]]", ExtraKeysLayoutStore.getEncoded(context));
     }
 
     @Test

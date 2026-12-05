@@ -79,6 +79,9 @@ public final class ExtraKeysView extends GridLayout {
     /** The client for the {@link ExtraKeysView}. */
     public interface IExtraKeysView {
 
+        /** Apply client-specific presentation before measuring the button. */
+        default void configureExtraKeyButton(ExtraKeyButton buttonInfo, MaterialButton button) {}
+
         /**
          * This is called by {@link ExtraKeysView} when a button is clicked. This is also called
          * for {@link #mRepetitiveKeys} and {@link ExtraKeyButton} that have a popup set.
@@ -482,6 +485,10 @@ public final class ExtraKeysView extends GridLayout {
                             return true;
                     }
                 });
+
+                if (mExtraKeysViewClient != null) {
+                    mExtraKeysViewClient.configureExtraKeyButton(buttonInfo, button);
+                }
 
                 LayoutParams param = new GridLayout.LayoutParams();
                 if (getParent() instanceof android.widget.HorizontalScrollView) {

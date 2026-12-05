@@ -53,6 +53,20 @@ public class DefaultExtraKeysTest {
     }
 
     @Test
+    public void toolbarActionsAreAvailableByDefault() throws Exception {
+        int attachments = 0;
+        int gestures = 0;
+        for (ExtraKeyButton[] row : defaults().getMatrix()) {
+            for (ExtraKeyButton key : row) {
+                if ("ATTACH".equals(key.getKey())) attachments++;
+                if ("GESTURE".equals(key.getKey())) gestures++;
+            }
+        }
+        assertEquals(1, attachments);
+        assertEquals(1, gestures);
+    }
+
+    @Test
     public void customLayoutsStillSupportPageKeys() throws Exception {
         ExtraKeysInfo custom = new ExtraKeysInfo("[['PGUP','PGDN']]", "default",
             ExtraKeysConstants.CONTROL_CHARS_ALIASES);

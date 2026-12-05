@@ -1,17 +1,24 @@
 package com.termux.app.terminal.io;
 
+import android.content.res.ColorStateList;
 import android.text.TextUtils;
 import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 
+import com.google.android.material.button.MaterialButton;
+import com.termux.R;
 import com.termux.app.TermuxActivity;
+import com.termux.app.extrakeys.ExtraKeysLayout;
 import com.termux.app.extrakeys.ExtraKeysLayoutStore;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.TermuxTerminalViewClient;
 import com.termux.shared.logger.Logger;
+import com.termux.shared.termux.extrakeys.ExtraKeyButton;
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
 import com.termux.shared.termux.extrakeys.ExtraKeysInfo;
+import com.termux.shared.termux.extrakeys.ExtraKeysView;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 import com.termux.shared.termux.settings.properties.TermuxSharedProperties;
 import com.termux.shared.termux.terminal.io.TerminalExtraKeys;
@@ -29,6 +36,7 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
     final TermuxTerminalViewClient mTermuxTerminalViewClient;
     final TermuxTerminalSessionActivityClient mTermuxTerminalSessionActivityClient;
 
+    private static final Object GESTURE_BUTTON_TAG = new Object();
     private static final String LOG_TAG = "TermuxTerminalExtraKeys";
 
     public TermuxTerminalExtraKeys(TermuxActivity activity, @NonNull TerminalView terminalView,
@@ -56,7 +64,8 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
             // {@link #getExtraKeysStyleInternalPropertyValueFromValue(String)}
             String extrakeys = (String) mActivity.getProperties().getInternalPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS, true);
             mAppliedCustomLayout = ExtraKeysLayoutStore.getEncoded(mActivity);
-            if (mAppliedCustomLayout != null) extrakeys = mAppliedCustomLayout;
+            extrakeys = mAppliedCustomLayout != null ? mAppliedCustomLayout
+                : ExtraKeysLayoutStore.withToolbarActions(extrakeys).toString();
             String extraKeysStyle = (String) mActivity.getProperties().getInternalPropertyValue(TermuxPropertyConstants.KEY_EXTRA_KEYS_STYLE, true);
 
             ExtraKeysConstants.ExtraKeyDisplayMap extraKeyDisplayMap = ExtraKeysInfo.getCharDisplayMapForStyle(extraKeysStyle);
@@ -90,8 +99,53 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
     }
 
     @Override
+    public void configureExtraKeyButton(ExtraKeyButton buttonInfo, MaterialButton button) {
+        if (buttonInfo.isMacro()) return;
+
+        if (ExtraKeysLayout.ATTACH_KEY.equals(buttonInfo.getKey())) {
+            setActionIcon(buttonInfo, button, R.drawable.ic_terminal_attachment, button.getTextColors());
+            button.setContentDescription(mActivity.getString(R.string.attachment_pick));
+        } else if (ExtraKeysLayout.GESTURE_KEY.equals(buttonInfo.getKey())) {
+            ColorStateList tint = ContextCompat.getColorStateList(mActivity, R.color.terminal_navigation_gesture_tint);
+            button.setTextColor(tint);
+            setActionIcon(buttonInfo, button, R.drawable.ic_terminal_navigation_gestures, tint);
+            button.setTag(GESTURE_BUTTON_TAG);
+            updateNavigationGestureButton(button, mActivity.getTerminalView().isNavigationGestureEnabled());
+        }
+    }
+
+    private void setActionIcon(ExtraKeyButton buttonInfo, MaterialButton button, int icon, ColorStateList tint) {
+        if (buttonInfo.hasCustomDisplay()) return;
+        button.setText("");
+        button.setIconResource(icon);
+        button.setIconTint(tint);
+        button.setIconPadding(0);
+        button.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
+    }
+
+    public void setNavigationGestureEnabled(boolean enabled) {
+        mActivity.getTerminalView().setNavigationGestureEnabled(enabled);
+        ExtraKeysView extraKeysView = mActivity.getExtraKeysView();
+        if (extraKeysView == null) return;
+        for (int i = 0; i < extraKeysView.getChildCount(); i++) {
+            View button = extraKeysView.getChildAt(i);
+            if (button.getTag() == GESTURE_BUTTON_TAG) updateNavigationGestureButton(button, enabled);
+        }
+    }
+
+    private void updateNavigationGestureButton(View button, boolean enabled) {
+        button.setSelected(enabled);
+        button.setContentDescription(mActivity.getString(enabled
+            ? R.string.action_disable_navigation_gestures : R.string.action_enable_navigation_gestures));
+    }
+
+    @Override
     public void onTerminalExtraKeyButtonClick(View view, String key, boolean ctrlDown, boolean altDown, boolean shiftDown, boolean fnDown) {
-        if ("MENU".equals(key)) {
+        if (ExtraKeysLayout.ATTACH_KEY.equals(key)) {
+            mActivity.getAttachments().pick();
+        } else if (ExtraKeysLayout.GESTURE_KEY.equals(key)) {
+            setNavigationGestureEnabled(!mActivity.getTerminalView().isNavigationGestureEnabled());
+        } else if ("MENU".equals(key)) {
             TermuxConfigMenu.show(mActivity, view);
         } else if ("KEYBOARD".equals(key)) {
             if(mTermuxTerminalViewClient != null)
