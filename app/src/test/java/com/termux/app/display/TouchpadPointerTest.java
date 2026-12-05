@@ -9,6 +9,21 @@ import static org.junit.Assert.assertTrue;
 public class TouchpadPointerTest {
 
     @Test
+    public void absoluteMousePositionScalesToDisplayAndClampsAtEdges() {
+        TouchpadPointer pointer = new TouchpadPointer();
+        pointer.setBounds(201, 101, 2);
+
+        assertTrue(pointer.moveTo(0.25f, 0.75f, 100));
+        assertEquals(50, pointer.getX(), 0);
+        assertEquals(75, pointer.getY(), 0);
+        assertTrue(pointer.isVisible(100));
+
+        pointer.moveTo(1.1f, -0.1f, 200);
+        assertEquals(200, pointer.getX(), 0);
+        assertEquals(0, pointer.getY(), 0);
+    }
+
+    @Test
     public void centersOnFirstLayoutAndClampsAtEveryEdge() {
         TouchpadPointer pointer = new TouchpadPointer();
         pointer.setBounds(101, 81, 2);

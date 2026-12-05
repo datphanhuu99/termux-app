@@ -714,12 +714,21 @@ public final class TerminalView extends View {
             mRenderer.mFontLineSpacingAndAscent, mEmulator.mColumns, mEmulator.mRows, topRow);
     }
 
-    /** Report a touchpad click to a terminal application that requested mouse input. */
+    /** Report a primary click to a terminal application that requested mouse input. */
     public void clickAtPointer(float x, float y) {
-        if (mEmulator == null || !mEmulator.isMouseTrackingActive()) return;
+        clickAtPointer(x, y, TerminalEmulator.MOUSE_LEFT_BUTTON);
+    }
+
+    public boolean rightClickAtPointer(float x, float y) {
+        return clickAtPointer(x, y, TerminalEmulator.MOUSE_RIGHT_BUTTON);
+    }
+
+    private boolean clickAtPointer(float x, float y, int button) {
+        if (mEmulator == null || !mEmulator.isMouseTrackingActive()) return false;
         int[] cell = getPointerCell(x, y, 0);
-        mEmulator.sendMouseEvent(TerminalEmulator.MOUSE_LEFT_BUTTON, cell[0] + 1, cell[1] + 1, true);
-        mEmulator.sendMouseEvent(TerminalEmulator.MOUSE_LEFT_BUTTON, cell[0] + 1, cell[1] + 1, false);
+        mEmulator.sendMouseEvent(button, cell[0] + 1, cell[1] + 1, true);
+        mEmulator.sendMouseEvent(button, cell[0] + 1, cell[1] + 1, false);
+        return true;
     }
 
     /** Scroll the transcript or report mouse wheel events at the pointer. */

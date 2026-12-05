@@ -27,6 +27,7 @@ public final class TerminalPresentation extends Presentation {
     private TerminalView mTerminalView;
     private PointerOverlay mPointerOverlay;
     private boolean mTouchpadEnabled;
+    private boolean mMousePointerActive;
 
     public TerminalPresentation(Context outerContext, Display display, TerminalSession session,
                                 Typeface typeface, int textSize, Runnable onGridSizeChanged) {
@@ -76,7 +77,7 @@ public final class TerminalPresentation extends Presentation {
 
     void setTouchpadEnabled(boolean enabled) {
         mTouchpadEnabled = enabled;
-        if (!enabled) {
+        if (!enabled && !mMousePointerActive) {
             finishPointerSelection(false);
             mPointerOverlay.hide();
         }
@@ -85,18 +86,37 @@ public final class TerminalPresentation extends Presentation {
     void movePointer(float dx, float dy, long elapsedMs, boolean selecting) {
         if (!mTouchpadEnabled) return;
         mPointerOverlay.move(dx, dy, elapsedMs);
-        if (selecting) {
-            mTerminalView.extendPointerSelection(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY());
-        }
+        if (selecting) extendPointerSelection();
     }
 
     void clickPointer() {
-        if (!mTouchpadEnabled || !mPointerOverlay.showPointer()) return;
+        if ((!mTouchpadEnabled && !mMousePointerActive) || !mPointerOverlay.showPointer()) return;
         mTerminalView.clickAtPointer(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY());
     }
 
+    boolean rightClickPointer() {
+        return mMousePointerActive && mTerminalView.rightClickAtPointer(
+            mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY());
+    }
+
+    boolean positionMousePointer(float horizontalFraction, float verticalFraction) {
+        mMousePointerActive = mPointerOverlay.moveTo(horizontalFraction, verticalFraction);
+        return mMousePointerActive;
+    }
+
+    void extendPointerSelection() {
+        mTerminalView.extendPointerSelection(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY());
+    }
+
+    void clearMousePointer() {
+        if (!mMousePointerActive) return;
+        mMousePointerActive = false;
+        finishPointerSelection(false);
+        mPointerOverlay.hide();
+    }
+
     boolean startPointerSelection() {
-        if (!mTouchpadEnabled || !mPointerOverlay.showPointer()) return false;
+        if ((!mTouchpadEnabled && !mMousePointerActive) || !mPointerOverlay.showPointer()) return false;
         return mTerminalView.startPointerSelection(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY());
     }
 
@@ -105,13 +125,14 @@ public final class TerminalPresentation extends Presentation {
     }
 
     void scrollAtPointer(int rowsDown, long downTime) {
-        if (!mTouchpadEnabled || !mPointerOverlay.showPointer()) return;
+        if ((!mTouchpadEnabled && !mMousePointerActive) || !mPointerOverlay.showPointer()) return;
         mTerminalView.scrollAtPointer(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY(),
             rowsDown, downTime);
     }
 
     @Override
     protected void onStop() {
+        clearMousePointer();
         setTouchpadEnabled(false);
         super.onStop();
     }
@@ -122,7 +143,7 @@ public final class TerminalPresentation extends Presentation {
 
     public void onScreenUpdated() {
         if (mTerminalView != null) {
-            mTerminalView.onScreenUpdated(mTouchpadEnabled && mTerminalView.getTopRow() < 0
+            mTerminalView.onScreenUpdated((mTouchpadEnabled || mMousePointerActive) && mTerminalView.getTopRow() < 0
                 && mTerminalView.mEmulator != null && !mTerminalView.mEmulator.isMouseTrackingActive());
         }
     }
@@ -169,6 +190,12 @@ public final class TerminalPresentation extends Presentation {
 
         void move(float dx, float dy, long elapsedMs) {
             if (mPointer.move(dx, dy, elapsedMs, SystemClock.uptimeMillis())) scheduleHide();
+        }
+
+        boolean moveTo(float horizontalFraction, float verticalFraction) {
+            if (!mPointer.moveTo(horizontalFraction, verticalFraction, SystemClock.uptimeMillis())) return false;
+            scheduleHide();
+            return true;
         }
 
         boolean showPointer() {

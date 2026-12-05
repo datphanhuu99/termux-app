@@ -5,8 +5,12 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Typeface;
 import android.hardware.display.DisplayManager;
+import android.hardware.input.InputManager;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.view.Display;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 
@@ -15,7 +19,8 @@ import androidx.annotation.Nullable;
 import com.termux.terminal.TerminalSession;
 
 /** Coordinates presentation displays and the terminal Presentation hosted on one of them. */
-public final class ExternalDisplayController implements DisplayManager.DisplayListener {
+public final class ExternalDisplayController implements DisplayManager.DisplayListener,
+        InputManager.InputDeviceListener {
 
     public interface Listener {
         void onPresentationStateChanged(boolean presenting, @Nullable String displayName);
@@ -28,8 +33,10 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
 
     private final Activity mActivity;
     private final DisplayManager mDisplayManager;
+    private final InputManager mInputManager;
     private final Runnable mOnGridSizeChanged;
     private final TouchpadGesture mTouchpadGesture = new TouchpadGesture(this);
+    private final CastMouseInput mMouseInput = new CastMouseInput();
     private final ExternalDisplayState mState = new ExternalDisplayState(
         MIN_TEXT_SIZE_PX, MAX_TEXT_SIZE_PX, TEXT_SIZE_STEP_PX, 14);
 
@@ -44,6 +51,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
     public ExternalDisplayController(Activity activity, Typeface typeface, Runnable onGridSizeChanged) {
         mActivity = activity;
         mDisplayManager = (DisplayManager) activity.getSystemService(Context.DISPLAY_SERVICE);
+        mInputManager = (InputManager) activity.getSystemService(Context.INPUT_SERVICE);
         mOnGridSizeChanged = onGridSizeChanged;
         if (typeface != null) mTypeface = typeface;
         refreshDisplays(false);
@@ -60,12 +68,16 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
     public void onStart() {
         if (!mDisplayListenerRegistered) {
             mDisplayManager.registerDisplayListener(this, null);
+            if (mInputManager != null) {
+                mInputManager.registerInputDeviceListener(this, new Handler(Looper.getMainLooper()));
+            }
             mDisplayListenerRegistered = true;
         }
         refreshDisplays(true);
     }
 
     public void onStop() {
+        cancelMouseInput();
         mTouchpadGesture.cancel();
         if (mDisplayPicker != null) {
             mDisplayPicker.dismiss();
@@ -73,6 +85,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
         }
         if (mDisplayListenerRegistered) {
             mDisplayManager.unregisterDisplayListener(this);
+            if (mInputManager != null) mInputManager.unregisterInputDeviceListener(this);
             mDisplayListenerRegistered = false;
         }
     }
@@ -98,6 +111,23 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
 
     public View.OnTouchListener getTouchpadGestureListener() {
         return mTouchpadGesture;
+    }
+
+    public boolean dispatchMouseEvent(MotionEvent event, View terminalSurface) {
+        return mPresentation != null && mPresentation.isShowing()
+            && mMouseInput.dispatch(event, terminalSurface, mPresentation, mTouchpadGesture);
+    }
+
+    public void cancelMouseInput() {
+        mMouseInput.cancel(mPresentation);
+    }
+
+    @Override public void onInputDeviceAdded(int deviceId) {}
+    @Override public void onInputDeviceChanged(int deviceId) {}
+
+    @Override
+    public void onInputDeviceRemoved(int deviceId) {
+        mMouseInput.onDeviceRemoved(deviceId, mPresentation);
     }
 
     public void setTouchpadEnabled(boolean enabled) {
@@ -147,6 +177,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
     }
 
     public void stopPresenting() {
+        cancelMouseInput();
         mTouchpadGesture.cancel();
         TerminalPresentation presentation = mPresentation;
         mPresentation = null;
@@ -162,7 +193,10 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
     }
 
     public void onSessionChanged(TerminalSession session) {
-        if (session != mSession) mTouchpadGesture.cancel();
+        if (session != mSession) {
+            cancelMouseInput();
+            mTouchpadGesture.cancel();
+        }
         mSession = session;
         if (mPresentation != null) mPresentation.attachSession(session);
     }
@@ -241,6 +275,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
 
     private void onPresentationDismissed(TerminalPresentation dismissedPresentation) {
         if (mPresentation != dismissedPresentation) return;
+        cancelMouseInput();
         mTouchpadGesture.cancel();
         mPresentation = null;
         mPresentationDisplayName = null;
@@ -255,6 +290,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
         updateStateDisplays(getPresentationDisplays());
 
         if (wasPresenting && !mState.isPresenting()) {
+            cancelMouseInput();
             mTouchpadGesture.cancel();
             TerminalPresentation presentation = mPresentation;
             mPresentation = null;

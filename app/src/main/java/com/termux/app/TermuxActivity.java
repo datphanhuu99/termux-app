@@ -15,6 +15,7 @@ import android.os.IBinder;
 import android.view.ContextMenu;
 import android.view.ContextMenu.ContextMenuInfo;
 import android.view.Gravity;
+import android.view.InputDevice;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.MotionEvent;
@@ -714,9 +715,33 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        return dispatchCastMouseEvent(event) || super.dispatchGenericMotionEvent(event);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus && mExternalDisplayController != null) mExternalDisplayController.cancelMouseInput();
+    }
+
+    private boolean dispatchCastMouseEvent(MotionEvent event) {
+        ExternalDisplayController controller = mExternalDisplayController;
+        if (controller == null || !controller.isPresenting() || !event.isFromSource(InputDevice.SOURCE_MOUSE))
+            return false;
+        if (mShowingHome || !mTerminalView.isShown() || getDrawer().isDrawerVisible(Gravity.LEFT)) {
+            controller.cancelMouseInput();
+            return false;
+        }
+        return controller.dispatchMouseEvent(event, mTerminalView);
+    }
+
+    @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
+        if (dispatchCastMouseEvent(event)) return true;
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
+            if (mExternalDisplayController != null) mExternalDisplayController.cancelMouseInput();
             mSessionEdgeConsumed = false;
             mSessionEdgeCandidate = false;
             if (mQuickSessions != null && mTermuxService != null && !mShowingHome

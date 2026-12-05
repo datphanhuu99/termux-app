@@ -1,6 +1,6 @@
 package com.termux.app.display;
 
-/** Relative pointer position in display pixels, driven by phone movement in dp. */
+/** Pointer position in display pixels, driven by the phone touchpad or mouse. */
 final class TouchpadPointer {
 
     static final long IDLE_TIMEOUT_MS = 3000;
@@ -40,6 +40,13 @@ final class TouchpadPointer {
     boolean show(long now) {
         if (mWidth == 0) return false;
         mVisibleUntil = now + IDLE_TIMEOUT_MS;
+        return true;
+    }
+
+    boolean moveTo(float horizontalFraction, float verticalFraction, long now) {
+        if (!show(now)) return false;
+        mX = clamp(horizontalFraction * (mWidth - 1), mWidth);
+        mY = clamp(verticalFraction * (mHeight - 1), mHeight);
         return true;
     }
 
