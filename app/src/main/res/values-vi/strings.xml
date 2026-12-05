@@ -17,4 +17,16 @@
     <string name="msg_external_display_casting">Đang xuất ra %1$s</string>
     <string name="action_external_display_text_smaller">Giảm cỡ chữ màn hình ngoài</string>
     <string name="action_external_display_text_larger">Tăng cỡ chữ màn hình ngoài</string>
+    <string name="download_folder">Thư mục tải về</string>
+    <string name="download_ask_every_time">Hỏi mỗi lần tải</string>
+    <string name="download_choose_folder">Chọn thư mục</string>
+    <string name="download_reset">Đặt lại mặc định</string>
+    <string name="download_use_folder">Dùng thư mục này</string>
+    <string name="download_permission_denied">Quyền truy cập bộ nhớ bị từ chối. Không thể dùng thư mục dùng chung.</string>
+    <string name="download_permission_fallback">Quyền truy cập bộ nhớ bị từ chối. Dùng %1$s</string>
+    <string name="download_folder_fallback">Không thể ghi vào %1$s. Dùng %2$s</string>
+    <string name="download_failed">Tải xuống thất bại</string>
+    <string name="download_saved">Đã lưu tệp tải về</string>
+    <string name="download_open_folder">Mở thư mục</string>
+    <string name="download_move_copies">Chuyển giữa các thiết bị chỉ sao chép tệp. Hãy tự xóa tệp nguồn nếu cần.</string>
 </resources>

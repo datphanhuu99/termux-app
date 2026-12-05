@@ -2,12 +2,17 @@ package com.termux.app.ssh;
 
 import static org.junit.Assert.*;
 
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 
 public class SshTest {
+    @Rule public TemporaryFolder temp = new TemporaryFolder();
 
     private static SshHost host() {
         return new SshHost("dev box", "dat", "192.168.1.10", 2222, "~/.ssh/id_ed25519", "main");
@@ -181,7 +186,33 @@ public class SshTest {
         String remote = "'dat@[2001:db8::1]:/remote/file'";
         assertTrue(RemoteFileBackend.downloadScript(ipv6, Arrays.asList("/remote/file"), "/local")
             .contains(remote));
-        assertTrue(SshCommandBuilder.downloadScript(ipv6, "/remote/file").contains(remote));
+        assertTrue(SshCommandBuilder.downloadScript(ipv6, "/remote/file", "/local").contains(remote));
+        assertTrue(SshCommandBuilder.sftpScript(ipv6, "/local").contains("'dat@[2001:db8::1]'"));
+    }
+
+    @Test
+    public void downloadScriptEscapesScpGlobCharacters() {
+        String script = SshCommandBuilder.downloadScript(host(), "/remote/photo[1]*?.jpg", "/local");
+        assertTrue(script, script.contains("'dat@192.168.1.10:/remote/photo\\[1\\]\\*\\?.jpg'"));
+    }
+
+    @Test
+    public void downloadScriptOnlyMarksSuccessfulSourcesComplete() throws Exception {
+        File stage = temp.newFolder("download stage");
+        String script = "ssh() { :; }\n"
+            + "scp() { printf data > \"${@: -1}file\"; [[ $* != *:bad* ]] || return 17; }\n"
+            + RemoteFileBackend.downloadScript(host(), Arrays.asList("good", "bad"), stage.getAbsolutePath());
+        Process process = new ProcessBuilder("bash", "-c", script).redirectErrorStream(true).start();
+        process.getOutputStream().close();
+        String output;
+        try (java.util.Scanner scanner = new java.util.Scanner(process.getInputStream(), StandardCharsets.UTF_8.name())) {
+            output = scanner.useDelimiter("\\A").next();
+        }
+        assertEquals(17, process.waitFor());
+        assertTrue(output, output.contains("download failed (exit 17)"));
+        assertTrue(new File(stage, "complete-0/file").isFile());
+        assertTrue(new File(stage, "partial-1/file").isFile());
+        assertFalse(new File(stage, "complete-1").exists());
     }
 
     @Test
@@ -204,7 +235,7 @@ public class SshTest {
 
     @Test
     public void transferScriptsUseScpPortAndQuotePaths() {
-        String get = SshCommandBuilder.downloadScript(host(), "~/my dir/a'b; rm -rf /");
+        String get = SshCommandBuilder.downloadScript(host(), "~/my dir/a'b; rm -rf /", "/local");
         assertTrue(get, get.contains("scp -r "));
         assertTrue(get, get.contains(" -P 2222"));
         assertFalse(get, get.contains(" -p 2222"));
@@ -215,7 +246,7 @@ public class SshTest {
         assertTrue(put, put.contains("rm -rf \"$(dirname \"$src\")\""));
         assertFalse(SshCommandBuilder.uploadScript(host(), "/x/f", "", false).contains("rm -rf"));
 
-        assertTrue(SshCommandBuilder.sftpScript(host()).contains("sftp "));
+        assertTrue(SshCommandBuilder.sftpScript(host(), "/local").contains("sftp "));
     }
 
 }

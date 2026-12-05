@@ -7,7 +7,9 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.widget.Toast;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -22,6 +24,7 @@ import android.widget.ListView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
@@ -29,26 +32,39 @@ import com.termux.R;
 import com.termux.app.crash.CrashReporter;
 import com.termux.app.TermuxService;
 import com.termux.app.ssh.RemoteFileBackend;
+import com.termux.app.ssh.SshCommandBuilder;
 import com.termux.app.ssh.SshHost;
 import com.termux.app.ssh.SshHostCodec;
 import com.termux.app.ssh.SshLauncher;
+import com.termux.shared.android.PermissionUtils;
 import com.termux.shared.net.uri.UriUtils;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_SERVICE;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 /** Simple file browser for local storage or a saved SSH host. Operations run as shell commands. */
 public final class FileBrowserActivity extends AppCompatActivity {
     public static final String EXTRA_HOST = "host";
+    public static final String EXTRA_LOCAL_PATH = "local_path";
+    private static final String EXTRA_CHOOSE_FOLDER = "choose_folder";
+    private static final String EXTRA_DOWNLOAD_SOURCES = "download_sources";
+    private static final String EXTRA_SFTP = "sftp";
+    private static final String STATE_PERMISSION_PENDING = "download_permission_pending";
+    private static final String STATE_PICKING = "picking_download_folder";
+    private static final String EXTRA_CLIP_ID = "download_clip_id";
     private static final String STATE_PATH = "path";
 
     /** Copy/move clipboard shared across browser instances (local <-> remote). */
     private static final class Clip {
+        final String id = UUID.randomUUID().toString();
         final String backendKey; final boolean remote; final SshHost host;
         final List<String> paths; final boolean move;
         Clip(FileBackend b, List<String> paths, boolean move) {
@@ -72,6 +88,9 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private Adapter adapter;
     private ProgressDialog progress;
     private int listingRequest;
+    private boolean folderFlow, pickingFolder, permissionPending;
+    private SshHost transferHost;
+    private Button chooseFolderButton;
 
     public static void open(Context context, SshHost host) {
         Intent i = new Intent(context, FileBrowserActivity.class);
@@ -79,15 +98,139 @@ public final class FileBrowserActivity extends AppCompatActivity {
         context.startActivity(i);
     }
 
+    public static void openLocalFolder(Context context, String folder) {
+        context.startActivity(new Intent(context, FileBrowserActivity.class).putExtra(EXTRA_LOCAL_PATH, folder));
+    }
+
+    public static Intent chooseDownloadFolder(Context context) {
+        return new Intent(context, FileBrowserActivity.class).putExtra(EXTRA_CHOOSE_FOLDER, true);
+    }
+
+    public static Intent downloadIntent(Context context, SshHost host, List<String> sources) {
+        return transferIntent(context, host).putStringArrayListExtra(EXTRA_DOWNLOAD_SOURCES, new ArrayList<>(sources));
+    }
+
+    public static Intent sftpIntent(Context context, SshHost host) {
+        return transferIntent(context, host).putExtra(EXTRA_SFTP, true);
+    }
+
+    private static Intent transferIntent(Context context, SshHost host) {
+        return new Intent(context, FileBrowserActivity.class)
+            .putExtra(EXTRA_HOST, SshHostCodec.encode(Collections.singletonList(host)));
+    }
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         String encoded = getIntent().getStringExtra(EXTRA_HOST);
         List<SshHost> hosts = encoded == null ? Collections.emptyList() : SshHostCodec.decode(encoded);
-        backend = hosts.isEmpty() ? new FileBackend(this) : new RemoteFileBackend(this, hosts.get(0));
-        if (state != null) path = state.getString(STATE_PATH, "");
-        buildUi();
-        load(path);
+        transferHost = hosts.isEmpty() ? null : hosts.get(0);
+        folderFlow = getIntent().getBooleanExtra(EXTRA_CHOOSE_FOLDER, false)
+            || getIntent().hasExtra(EXTRA_DOWNLOAD_SOURCES) || getIntent().getBooleanExtra(EXTRA_SFTP, false);
+        backend = folderFlow || transferHost == null ? new FileBackend(this) : new RemoteFileBackend(this, transferHost);
+        String initial = getIntent().getStringExtra(EXTRA_LOCAL_PATH);
+        path = state == null ? (initial == null ? "" : initial) : state.getString(STATE_PATH, "");
+        if (state != null) {
+            permissionPending = state.getBoolean(STATE_PERMISSION_PENDING);
+            pickingFolder = state.getBoolean(STATE_PICKING);
+        }
+        if (!folderFlow || pickingFolder) {
+            buildUi();
+            load(path);
+        } else if (!permissionPending) {
+            resolveDownloadFolder(true);
+        }
+    }
+
+    private void resolveDownloadFolder(boolean requestPermission) {
+        File folder = DownloadFolder.configured(this);
+        boolean choose = getIntent().getBooleanExtra(EXTRA_CHOOSE_FOLDER, false) || DownloadFolder.askEveryTime(this);
+        try {
+            boolean shared = DownloadFolder.isShared(folder);
+            if ((shared || choose) && !DownloadFolder.hasStoragePermission(this)) {
+                if (requestPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    permissionPending = true;
+                    if (PermissionUtils.isLegacyExternalStoragePossible(this) || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                        if (PermissionUtils.requestLegacyStorageExternalPermission(this,
+                            PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION)) return;
+                    } else if (PermissionUtils.requestManageStorageExternalPermission(this,
+                        PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) == null) return;
+                    permissionPending = false;
+                }
+                if (shared || !choose) {
+                    folder = DownloadFolder.fallback();
+                    Toast.makeText(this, getString(R.string.download_permission_fallback, folder), Toast.LENGTH_LONG).show();
+                } else {
+                    Toast.makeText(this, R.string.download_permission_denied, Toast.LENGTH_LONG).show();
+                }
+            }
+            if (!DownloadFolder.ensureWritable(folder)) {
+                File fallback = DownloadFolder.fallback();
+                Toast.makeText(this, getString(R.string.download_folder_fallback, folder, fallback), Toast.LENGTH_LONG).show();
+                folder = fallback;
+                if (!DownloadFolder.ensureWritable(folder)) throw new IOException(folder.getAbsolutePath());
+            }
+            if (choose) {
+                pickingFolder = true;
+                path = folder.getAbsolutePath();
+                buildUi();
+                load(path);
+            } else {
+                acceptDownloadFolder(folder);
+            }
+        } catch (IOException | SecurityException e) {
+            showError(folder.getAbsolutePath());
+        }
+    }
+
+    private void acceptDownloadFolder(File folder) {
+        try {
+            if (!DownloadFolder.ensureWritable(folder)) throw new IOException(folder.getAbsolutePath());
+            if (getIntent().getBooleanExtra(EXTRA_CHOOSE_FOLDER, false)) {
+                setResult(RESULT_OK, new Intent().putExtra(EXTRA_LOCAL_PATH, folder.getAbsolutePath()));
+            } else if (transferHost == null) {
+                finish();
+                return;
+            } else if (getIntent().getBooleanExtra(EXTRA_SFTP, false)) {
+                if (!SshLauncher.runInNewSession(this, "sftp:" + transferHost.displayName(),
+                    SshCommandBuilder.sftpScript(transferHost, folder.getAbsolutePath()))) {
+                    if (!pickingFolder) finish();
+                    return;
+                }
+            } else {
+                List<String> sources = getIntent().getStringArrayListExtra(EXTRA_DOWNLOAD_SOURCES);
+                if (sources == null || sources.isEmpty()) {
+                    finish();
+                    return;
+                }
+                if (!DownloadTransfer.start(this, transferHost, sources, folder)) {
+                    if (!pickingFolder) finish();
+                    return;
+                }
+                if (sClip != null && sClip.id.equals(getIntent().getStringExtra(EXTRA_CLIP_ID))) sClip = null;
+            }
+            finish();
+        } catch (IOException | SecurityException e) {
+            showError(folder.getAbsolutePath());
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION && permissionPending) {
+            permissionPending = false;
+            resolveDownloadFolder(false);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION && permissionPending) {
+            permissionPending = false;
+            resolveDownloadFolder(false);
+        }
     }
 
     @Override
@@ -100,6 +243,8 @@ public final class FileBrowserActivity extends AppCompatActivity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putString(STATE_PATH, path);
+        out.putBoolean(STATE_PERMISSION_PENDING, permissionPending);
+        out.putBoolean(STATE_PICKING, pickingFolder);
     }
 
     @Override
@@ -110,6 +255,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
 
     @Override
     public void onBackPressed() {
+        if (folderFlow) { finish(); return; }
         if (!selected.isEmpty()) { selected.clear(); refreshSelection(); return; }
         if (!path.isEmpty() && !path.equals("/")) { load(FileCommands.parent(path)); return; }
         super.onBackPressed();
@@ -128,7 +274,8 @@ public final class FileBrowserActivity extends AppCompatActivity {
         root.setFitsSystemWindows(true);
 
         LinearLayout top = bar();
-        TextView title = label(getString(R.string.files_title) + " · " + backend.label(), 18, R.color.terminal_home_text);
+        TextView title = label(pickingFolder ? getString(R.string.download_folder)
+            : getString(R.string.files_title) + " · " + backend.label(), 18, R.color.terminal_home_text);
         title.setTypeface(null, Typeface.BOLD);
         top.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         top.addView(button(getString(R.string.files_up), v -> { if (!path.equals("/")) load(FileCommands.parent(path)); }, false));
@@ -155,12 +302,16 @@ public final class FileBrowserActivity extends AppCompatActivity {
         });
         list.setOnItemLongClickListener((p, v, pos, id) -> {
             if (pos < 0 || pos >= entries.size()) return false;
+            if (pickingFolder) return false;
             toggle(entries.get(pos));
             return true;
         });
         root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
         selectionBar = bar();
+        if (backend.isRemote()) {
+            selectionBar.addView(button(getString(R.string.files_download), v -> download(selectedPaths()), false));
+        }
         selectionBar.addView(button(getString(R.string.files_copy), v -> setClip(false), false));
         selectionBar.addView(button(getString(R.string.files_move), v -> setClip(true), false));
         selectionBar.addView(button(getString(R.string.files_rename), v -> rename(), false));
@@ -176,6 +327,11 @@ public final class FileBrowserActivity extends AppCompatActivity {
         pasteBar.addView(pasteButton);
         pasteBar.addView(button(getString(android.R.string.cancel), v -> { sClip = null; updatePasteBar(); }, false));
         root.addView(pasteBar);
+        if (pickingFolder) {
+            chooseFolderButton = button(getString(R.string.download_use_folder),
+                v -> acceptDownloadFolder(new File(path)), false);
+            root.addView(chooseFolderButton);
+        }
 
         setContentView(root);
     }
@@ -295,6 +451,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
         int request = ++listingRequest;
         directoryReady = false;
         pasteButton.setEnabled(false);
+        if (chooseFolderButton != null) chooseFolderButton.setEnabled(false);
         entries.clear();
         selected.clear();
         refreshSelection();
@@ -317,7 +474,10 @@ public final class FileBrowserActivity extends AppCompatActivity {
             directoryReady = true;
             pasteButton.setEnabled(true);
             entries.clear();
-            entries.addAll(l.entries);
+            for (FileCommands.Entry entry : l.entries) {
+                if (!pickingFolder || entry.dir) entries.add(entry);
+            }
+            if (chooseFolderButton != null) chooseFolderButton.setEnabled(true);
             FileCommands.sort(entries, sortMode);
             selected.clear();
             refreshSelection();
@@ -394,6 +554,12 @@ public final class FileBrowserActivity extends AppCompatActivity {
     }
 
     private void showMore() {
+        if (pickingFolder) {
+            new AlertDialog.Builder(this, R.style.TermuxTerminalLinkDialog)
+                .setItems(new String[]{getString(R.string.files_new_folder), getString(R.string.files_refresh)},
+                    (d, w) -> { if (w == 0) newFolder(); else load(path); }).show();
+            return;
+        }
         String[] items = {getString(R.string.files_new_folder), getString(R.string.files_sort),
             getString(R.string.files_open_terminal), getString(R.string.files_refresh)};
         new AlertDialog.Builder(this, R.style.TermuxTerminalLinkDialog).setItems(items, (d, w) -> {
@@ -483,7 +649,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
 
     private void updatePasteBar() {
         if (pasteBar == null) return;
-        pasteBar.setVisibility(sClip == null ? View.GONE : View.VISIBLE);
+        pasteBar.setVisibility(pickingFolder || sClip == null ? View.GONE : View.VISIBLE);
         if (sClip != null) pasteLabel.setText(getString(sClip.move ? R.string.files_clip_move : R.string.files_clip_copy,
             sClip.paths.size()));
     }
@@ -497,11 +663,13 @@ public final class FileBrowserActivity extends AppCompatActivity {
             return;
         }
         // Between machines: scp in a terminal session so progress is visible.
-        String script;
-        if (clip.remote && !backend.isRemote()) script = RemoteFileBackend.downloadScript(clip.host, clip.paths, path);
-        else if (!clip.remote && backend.isRemote()) {
-            script = RemoteFileBackend.uploadScript(((RemoteFileBackend) backend).host(), clip.paths, path);
-        } else { showError(getString(R.string.files_cross_host)); return; }
+        if (clip.remote && !backend.isRemote()) {
+            if (clip.move) Toast.makeText(this, R.string.download_move_copies, Toast.LENGTH_LONG).show();
+            startActivity(downloadIntent(this, clip.host, clip.paths).putExtra(EXTRA_CLIP_ID, clip.id));
+            return;
+        }
+        if (clip.remote) { showError(getString(R.string.files_cross_host)); return; }
+        String script = RemoteFileBackend.uploadScript(((RemoteFileBackend) backend).host(), clip.paths, path);
         if (clip.move) script += "echo '[files] move between machines copies only; delete the source manually if needed'\n";
         if (!SshLauncher.runInNewSession(this, getString(R.string.files_transfer),
             script + "echo 'Press Enter to close.'; read -r _\n")) return;
@@ -510,9 +678,6 @@ public final class FileBrowserActivity extends AppCompatActivity {
     }
 
     private void download(List<String> remotePaths) {
-        String dest = TermuxConstants.TERMUX_HOME_DIR_PATH + "/downloads";
-        SshLauncher.runInNewSession(this, getString(R.string.files_transfer),
-            RemoteFileBackend.downloadScript(((RemoteFileBackend) backend).host(), remotePaths, dest)
-                + "echo 'Saved in ~/downloads. Press Enter to close.'; read -r _\n");
+        startActivity(downloadIntent(this, ((RemoteFileBackend) backend).host(), remotePaths));
     }
 }

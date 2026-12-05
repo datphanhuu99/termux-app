@@ -27,6 +27,14 @@ public class TermuxTerminalSessionServiceClient extends TermuxTerminalSessionCli
     }
 
     @Override
+    public void onSessionFinished(@NonNull TerminalSession session) {
+        TermuxSession termuxSession = mService.getTermuxSessionForTerminalSession(session);
+        if (termuxSession != null && termuxSession.getExecutionCommand().isPluginExecutionCommandWithPendingResult()) {
+            mService.removeTermuxSession(session, false);
+        }
+    }
+
+    @Override
     public void setTerminalShellPid(@NonNull TerminalSession terminalSession, int pid) {
         TermuxSession termuxSession = mService.getTermuxSessionForTerminalSession(terminalSession);
         if (termuxSession != null)

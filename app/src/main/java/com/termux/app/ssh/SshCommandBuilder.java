@@ -53,7 +53,7 @@ public final class SshCommandBuilder {
         return shellQuote(path);
     }
 
-    private static final String ENSURE_SSH =
+    static final String ENSURE_SSH =
         "command -v ssh >/dev/null 2>&1 || { echo '[ssh] openssh not installed, installing...'; pkg install -y openssh || exit 1; }\n";
 
     /**
@@ -66,7 +66,7 @@ public final class SshCommandBuilder {
     }
 
     static String connectScript(SshHost h, String remoteCommand, boolean waitOnExit) {
-        String target = shellQuote(h.user + "@" + h.host);
+        String target = shellQuote(sshTarget(h));
         return ENSURE_SSH
             + "remote=" + shellQuote(remoteCommand) + "\n"
             + "trap 'exit 130' INT\n"
@@ -102,7 +102,7 @@ public final class SshCommandBuilder {
         String pub = h.identityFile.isEmpty() ? DEFAULT_KEY + ".pub" : identityArg(h.identityFile + ".pub");
         return ENSURE_SSH
             + "[ -f " + pub + " ] || { echo '[ssh] public key not found, generate a key first'; read -r _; exit 1; }\n"
-            + "ssh -p " + h.port + " " + shellQuote(h.user + "@" + h.host)
+            + "ssh -p " + h.port + " " + shellQuote(sshTarget(h))
             + " 'umask 077; mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys' < " + pub
             + " && echo '[ssh] key installed' || echo '[ssh] failed to install key'\n"
             + "echo 'Press Enter to close.'; read -r _\n";
@@ -134,21 +134,19 @@ public final class SshCommandBuilder {
             + sharedConnectionOptions(host);
     }
 
-    /** Local folder for downloads: shared Download/termux-ssh when storage is set up, else ~/downloads. */
-    private static final String PICK_DOWNLOAD_DIR =
-        "if [ ! -d ~/storage/downloads ]; then echo '[ssh] requesting storage permission (termux-setup-storage)...'; termux-setup-storage; sleep 4; fi\n"
-        + "if [ -d ~/storage/downloads ] && [ -w ~/storage/downloads ]; then dest=~/storage/downloads/termux-ssh; else dest=~/downloads; fi\n"
-        + "mkdir -p \"$dest\" || exit 1\n";
-
     private static final String PRESS_ENTER = "echo 'Press Enter to close.'; read -r _\n";
 
-    /** Recursively copy a remote file/folder into the local download folder. */
-    public static String downloadScript(SshHost h, String remotePath) {
-        return ENSURE_SSH + PICK_DOWNLOAD_DIR
-            + "src=" + shellQuote(scpTargetPrefix(h) + remotePath) + "\n"
-            + "echo \"[ssh] $src -> $dest\"\n"
-            + "if scp -r " + scpOptions(h) + " \"$src\" \"$dest/\"; then echo \"[ssh] done, saved in $dest\"; else echo '[ssh] download failed'; fi\n"
-            + PRESS_ENTER;
+    /** Copy a remote file/folder using the destination prepared by the download flow. */
+    public static String downloadScript(SshHost host, String remotePath, String stagingDirectory) {
+        // SFTP-mode scp also interprets globs after the shell has removed its quoting.
+        String literal = remotePath.replace("\\", "\\\\").replace("*", "\\*").replace("?", "\\?")
+            .replace("[", "\\[").replace("]", "\\]");
+        return "src=" + shellQuote(scpTargetPrefix(host) + literal) + "\n"
+            + "if scp -r -s " + scpOptions(host) + sharedConnectionOptions(host)
+            + " -- \"$src\" " + shellQuote(stagingDirectory + "/") + "; then :; else\n"
+            + "  status=$?; echo \"[files] download failed (exit $status)\" >&2\n"
+            + "  echo 'Press Enter to close.'; read -r _ || true\n"
+            + "  exit \"$status\"\nfi\n";
     }
 
     /** Upload a local file (already copied into Termux storage) to a remote folder, then delete the temp copy. */
@@ -168,10 +166,13 @@ public final class SshCommandBuilder {
     }
 
     /** Interactive sftp shell starting in the local download folder (get/put/ls/cd...). */
-    public static String sftpScript(SshHost h) {
-        return ENSURE_SSH + PICK_DOWNLOAD_DIR
-            + "cd \"$dest\" && echo \"[ssh] local dir: $dest  (get <file>, put <file>, help)\"\n"
-            + "sftp " + scpOptions(h) + " " + shellQuote(h.user + "@" + h.host) + "\n"
+    public static String sftpScript(SshHost h, String directory) {
+        String prefix = scpTargetPrefix(h);
+        String target = prefix.substring(0, prefix.length() - 1);
+        return ENSURE_SSH + "dest=" + shellQuote(directory) + "\n"
+            + "cd -- \"$dest\" || exit 1\n"
+            + "echo \"[ssh] local dir: $dest  (get <file>, put <file>, help)\"\n"
+            + "sftp " + scpOptions(h) + " " + shellQuote(target) + "\n"
             + PRESS_ENTER;
     }
 }

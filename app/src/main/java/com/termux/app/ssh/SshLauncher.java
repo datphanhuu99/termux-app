@@ -1,5 +1,6 @@
 package com.termux.app.ssh;
 
+import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -66,6 +67,11 @@ public final class SshLauncher {
     }
 
     public static boolean runInNewSession(Context context, String sessionName, String script) {
+        return runInNewSession(context, sessionName, script, null);
+    }
+
+    public static boolean runInNewSession(Context context, String sessionName, String script,
+                                          PendingIntent result) {
         Uri uri = new Uri.Builder().scheme(TERMUX_SERVICE.URI_SCHEME_SERVICE_EXECUTE)
             .path(BASH).build();
         Intent intent = new Intent(TERMUX_SERVICE.ACTION_SERVICE_EXECUTE, uri);
@@ -74,6 +80,7 @@ public final class SshLauncher {
         intent.putExtra(TERMUX_SERVICE.EXTRA_WORKDIR, TermuxConstants.TERMUX_HOME_DIR_PATH);
         intent.putExtra(TERMUX_SERVICE.EXTRA_SHELL_NAME, sessionName);
         intent.putExtra(TERMUX_SERVICE.EXTRA_COMMAND_LABEL, sessionName);
+        if (result != null) intent.putExtra(TERMUX_SERVICE.EXTRA_PENDING_INTENT, result);
         intent.putExtra(TERMUX_SERVICE.EXTRA_SESSION_ACTION,
             String.valueOf(TERMUX_SERVICE.VALUE_EXTRA_SESSION_ACTION_SWITCH_TO_NEW_SESSION_AND_OPEN_ACTIVITY));
         return startSessionService(context, intent);

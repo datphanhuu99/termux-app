@@ -277,6 +277,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         setActivityTheme();
 
         super.onCreate(savedInstanceState);
+        com.termux.app.files.DownloadTransfer.showCompletions(this);
 
         setContentView(R.layout.activity_termux);
 

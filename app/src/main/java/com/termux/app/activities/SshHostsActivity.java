@@ -27,6 +27,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.termux.R;
 import com.termux.app.attachment.AttachmentFiles;
 import com.termux.app.crash.CrashReporter;
+import com.termux.app.files.FileBrowserActivity;
 import com.termux.app.ssh.SshCommandBuilder;
 import com.termux.app.ssh.SshHostCodec;
 import com.termux.app.ssh.SshHost;
@@ -145,9 +146,8 @@ public class SshHostsActivity extends AppCompatActivity {
                     reload();
                     break;
                 case 4:
-                    askText(h, R.string.label_ssh_remote_path, "~/", path -> {
-                        runInTerminal("scp-get:" + h.displayName(), SshCommandBuilder.downloadScript(h, path));
-                    });
+                    askText(h, R.string.label_ssh_remote_path, "~/", path ->
+                        startActivity(FileBrowserActivity.downloadIntent(this, h, Collections.singletonList(path))));
                     break;
                 case 5:
                     if (stagingUpload || uploadDialog != null) break;
@@ -163,7 +163,7 @@ public class SshHostsActivity extends AppCompatActivity {
                     }
                     break;
                 case 6:
-                    runInTerminal("sftp:" + h.displayName(), SshCommandBuilder.sftpScript(h));
+                    startActivity(FileBrowserActivity.sftpIntent(this, h));
                     break;
             }
         }).show();

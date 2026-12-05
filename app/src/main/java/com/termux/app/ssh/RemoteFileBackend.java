@@ -45,15 +45,17 @@ public final class RemoteFileBackend extends FileBackend {
             + shellQuote("cd -- " + shellQuote(dir) + " && exec \"${SHELL:-sh}\" -l") + "\n";
     }
 
-    public static String downloadScript(SshHost host, List<String> remotePaths, String localDir) {
-        StringBuilder sb = new StringBuilder("set -e\nmkdir -p -- " + shellQuote(localDir) + "\n");
-        for (String p : remotePaths) {
-            sb.append("scp -r ").append(SshCommandBuilder.scpOptions(host))
-                .append(SshCommandBuilder.sharedConnectionOptions(host)).append(' ')
-                .append(shellQuote(SshCommandBuilder.scpTargetPrefix(host) + p)).append(' ')
-                .append(shellQuote(localDir + "/")).append('\n');
+    /** Each source gets an empty staging directory so scp cannot merge or overwrite entries. */
+    public static String downloadScript(SshHost host, List<String> remotePaths, String stagingDirectory) {
+        StringBuilder script = new StringBuilder("set -e\n").append(SshCommandBuilder.ENSURE_SSH);
+        for (int i = 0; i < remotePaths.size(); i++) {
+            String item = stagingDirectory + "/partial-" + i;
+            String complete = stagingDirectory + "/complete-" + i;
+            script.append("mkdir -- ").append(shellQuote(item)).append('\n')
+                .append(SshCommandBuilder.downloadScript(host, remotePaths.get(i), item))
+                .append("mv -T -- ").append(shellQuote(item)).append(' ').append(shellQuote(complete)).append('\n');
         }
-        return sb.append("echo '[files] download done'\n").toString();
+        return script.toString();
     }
 
     public static String uploadScript(SshHost host, List<String> localPaths, String remoteDir) {

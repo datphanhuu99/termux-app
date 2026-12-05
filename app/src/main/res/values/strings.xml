@@ -401,4 +401,16 @@
     <string name="action_external_display_text_smaller">Decrease external display text size</string>
     <string name="action_external_display_text_larger">Increase external display text size</string>
     <string name="action_external_display_touchpad">Touchpad</string>
+    <string name="download_folder">Download folder</string>
+    <string name="download_ask_every_time">Ask every time</string>
+    <string name="download_choose_folder">Choose folder</string>
+    <string name="download_reset">Reset to default</string>
+    <string name="download_use_folder">Use this folder</string>
+    <string name="download_permission_denied">Storage permission denied. Shared folders are unavailable.</string>
+    <string name="download_permission_fallback">Storage permission denied. Using %1$s</string>
+    <string name="download_folder_fallback">Cannot write to %1$s. Using %2$s</string>
+    <string name="download_failed">Download failed</string>
+    <string name="download_saved">Download saved</string>
+    <string name="download_open_folder">Open folder</string>
+    <string name="download_move_copies">Transfers between devices copy files. Delete the source manually if needed.</string>
 </resources>

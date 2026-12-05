@@ -1,6 +1,8 @@
 package com.termux.app.activities;
 
+import android.app.AlertDialog;
 import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.Environment;
 
@@ -10,6 +12,8 @@ import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 
 import com.termux.R;
+import com.termux.app.files.DownloadFolder;
+import com.termux.app.files.FileBrowserActivity;
 import com.termux.shared.activities.ReportActivity;
 import com.termux.shared.file.FileUtils;
 import com.termux.shared.models.ReportInfo;
@@ -53,12 +57,67 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     public static class RootPreferencesFragment extends PreferenceFragmentCompat {
+        private static final int REQUEST_DOWNLOAD_FOLDER = 640;
+        private Preference downloadFolder;
+
+        @Override
+        public void onResume() {
+            super.onResume();
+            updateDownloadFolderSummary();
+        }
+
+        private void updateDownloadFolderSummary() {
+            if (downloadFolder == null) return;
+            String path = DownloadFolder.configured(requireContext()).getAbsolutePath();
+            downloadFolder.setSummary(DownloadFolder.askEveryTime(requireContext())
+                ? getString(R.string.download_ask_every_time) + "\n" + path : path);
+        }
+
+        private void showDownloadFolderSettings() {
+            Context context = requireContext();
+            boolean[] ask = {DownloadFolder.askEveryTime(context)};
+            new AlertDialog.Builder(context).setTitle(R.string.download_folder)
+                .setMultiChoiceItems(new String[]{getString(R.string.download_ask_every_time)}, ask,
+                    (dialog, which, enabled) -> {
+                        DownloadFolder.setAskEveryTime(context, enabled);
+                        updateDownloadFolderSummary();
+                    })
+                .setPositiveButton(R.string.download_choose_folder, (dialog, which) ->
+                    startActivityForResult(FileBrowserActivity.chooseDownloadFolder(context), REQUEST_DOWNLOAD_FOLDER))
+                .setNeutralButton(R.string.download_reset, (dialog, which) -> {
+                    DownloadFolder.reset(context);
+                    updateDownloadFolderSummary();
+                })
+                .setNegativeButton(android.R.string.ok, null)
+                .show();
+        }
+
+        @Override
+        public void onActivityResult(int requestCode, int resultCode, Intent data) {
+            super.onActivityResult(requestCode, resultCode, data);
+            if (requestCode == REQUEST_DOWNLOAD_FOLDER && resultCode == android.app.Activity.RESULT_OK && data != null) {
+                String path = data.getStringExtra(FileBrowserActivity.EXTRA_LOCAL_PATH);
+                if (path != null) {
+                    DownloadFolder.set(requireContext(), path);
+                    updateDownloadFolderSummary();
+                }
+            }
+        }
+
         @Override
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
             Context context = getContext();
             if (context == null) return;
 
             setPreferencesFromResource(R.xml.root_preferences, rootKey);
+            downloadFolder = findPreference("download_folder");
+            if (downloadFolder != null) {
+                updateDownloadFolderSummary();
+                downloadFolder.setOnPreferenceClickListener(preference -> {
+                    showDownloadFolderSettings();
+                    return true;
+                });
+            }
 
             new Thread() {
                 @Override

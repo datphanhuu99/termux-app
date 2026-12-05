@@ -114,6 +114,10 @@
             android:label="@string/files_title"
             android:theme="@style/Theme.TermuxApp.ExtraKeys" />
 
+        <receiver
+            android:name=".app.files.DownloadTransfer"
+            android:exported="false" />
+
         <activity
             android:name=".app.activities.SshHostsActivity"
             android:exported="false"
