@@ -1,20 +1,21 @@
 package com.termux.app;
 
 import java.util.ArrayList;
-import java.util.LinkedList;
 import java.util.List;
 
 /** Recent text copied by Termux, kept only for the lifetime of the app process. */
 final class RecentClipboard {
     private static final int LIMIT = 10;
-    private final LinkedList<String> entries = new LinkedList<>();
+    // ArrayList + index ops on purpose: with compileSdk 36, addFirst/removeLast bind to the Java 21
+    // List methods, which the desugar runtime lacks -> NoSuchMethodError crash on copy.
+    private final ArrayList<String> entries = new ArrayList<>();
 
     void record(String text) {
         if (text == null || text.isEmpty()) return;
 
         entries.remove(text);
-        entries.addFirst(text);
-        if (entries.size() > LIMIT) entries.removeLast();
+        entries.add(0, text);
+        if (entries.size() > LIMIT) entries.remove(entries.size() - 1);
     }
 
     List<String> snapshot() {
