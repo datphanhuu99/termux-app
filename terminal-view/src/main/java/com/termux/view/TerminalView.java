@@ -223,7 +223,10 @@ public final class TerminalView extends View {
                 // Do not start scrolling until last fling has been taken care of:
                 if (!mScroller.isFinished()) return true;
 
-                final boolean mouseTrackingAtStartOfFling = mEmulator.isMouseTrackingActive();
+                final TerminalEmulator emulator = mEmulator;
+                final boolean mouseTrackingAtStartOfFling = emulator.isMouseTrackingActive();
+                final int[] mouseCell = mouseTrackingAtStartOfFling ? getColumnAndRow(e2, false) : null;
+                final long downTime = e2.getDownTime();
                 float SCALE = 0.25f;
                 if (mouseTrackingAtStartOfFling) {
                     mScroller.fling(0, 0, 0, -(int) (velocityY * SCALE), 0, 0, -mEmulator.mRows / 2, mEmulator.mRows / 2);
@@ -236,7 +239,8 @@ public final class TerminalView extends View {
 
                     @Override
                     public void run() {
-                        if (mouseTrackingAtStartOfFling != mEmulator.isMouseTrackingActive()) {
+                        if (!isAttachedToWindow() || mEmulator != emulator
+                            || mouseTrackingAtStartOfFling != emulator.isMouseTrackingActive()) {
                             mScroller.abortAnimation();
                             return;
                         }
@@ -244,7 +248,7 @@ public final class TerminalView extends View {
                         boolean more = mScroller.computeScrollOffset();
                         int newY = mScroller.getCurrY();
                         int diff = mouseTrackingAtStartOfFling ? (newY - mLastY) : (newY - mTopRow);
-                        doScroll(e2, diff);
+                        doScroll(mouseCell, downTime, diff);
                         mLastY = newY;
                         if (more) post(this);
                     }
@@ -672,14 +676,18 @@ public final class TerminalView extends View {
     /** Send a single mouse event code to the terminal. */
     void sendMouseEventCode(MotionEvent e, int button, boolean pressed) {
         int[] columnAndRow = getColumnAndRow(e, false);
+        sendMouseEventCode(columnAndRow, e.getDownTime(), button, pressed);
+    }
+
+    private void sendMouseEventCode(int[] columnAndRow, long downTime, int button, boolean pressed) {
         int x = columnAndRow[0] + 1;
         int y = columnAndRow[1] + 1;
         if (pressed && (button == TerminalEmulator.MOUSE_WHEELDOWN_BUTTON || button == TerminalEmulator.MOUSE_WHEELUP_BUTTON)) {
-            if (mMouseStartDownTime == e.getDownTime()) {
+            if (mMouseStartDownTime == downTime) {
                 x = mMouseScrollStartX;
                 y = mMouseScrollStartY;
             } else {
-                mMouseStartDownTime = e.getDownTime();
+                mMouseStartDownTime = downTime;
                 mMouseScrollStartX = x;
                 mMouseScrollStartY = y;
             }
@@ -689,11 +697,18 @@ public final class TerminalView extends View {
 
     /** Perform a scroll, either from dragging the screen or by scrolling a mouse wheel. */
     void doScroll(MotionEvent event, int rowsDown) {
+        if (mEmulator == null) return;
+        int[] mouseCell = mEmulator.isMouseTrackingActive() ? getColumnAndRow(event, false) : null;
+        doScroll(mouseCell, mouseCell == null ? 0 : event.getDownTime(), rowsDown);
+    }
+
+    private void doScroll(int[] mouseCell, long downTime, int rowsDown) {
         boolean up = rowsDown < 0;
         int amount = Math.abs(rowsDown);
         for (int i = 0; i < amount; i++) {
-            if (mEmulator.isMouseTrackingActive()) {
-                sendMouseEventCode(event, up ? TerminalEmulator.MOUSE_WHEELUP_BUTTON : TerminalEmulator.MOUSE_WHEELDOWN_BUTTON, true);
+            if (mouseCell != null) {
+                sendMouseEventCode(mouseCell, downTime,
+                    up ? TerminalEmulator.MOUSE_WHEELUP_BUTTON : TerminalEmulator.MOUSE_WHEELDOWN_BUTTON, true);
             } else if (mEmulator.isAlternateBufferActive()) {
                 // Send up and down key events for scrolling, which is what some terminals do to make scroll work in
                 // e.g. less, which shifts to the alt screen without mouse handling.

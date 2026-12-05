@@ -19,6 +19,7 @@ import androidx.core.content.ContextCompat;
 import androidx.fragment.app.FragmentActivity;
 
 import com.termux.R;
+import com.termux.app.crash.CrashReporter;
 
 /**
  * Optional fingerprint/device-credential lock. Only covers the UI with an opaque view;
@@ -67,7 +68,8 @@ public final class AppLock {
         if (result == BiometricManager.BIOMETRIC_SUCCESS) return true;
         // Below API 30 device credential fallback works even without enrolled biometrics.
         android.app.KeyguardManager km = (android.app.KeyguardManager) activity.getSystemService(Context.KEYGUARD_SERVICE);
-        return Build.VERSION.SDK_INT < 30 && km != null && km.isDeviceSecure();
+        return Build.VERSION.SDK_INT < 30 && km != null
+            && (Build.VERSION.SDK_INT >= 23 ? km.isDeviceSecure() : km.isKeyguardSecure());
     }
 
     private void showCover() {
@@ -96,7 +98,9 @@ public final class AppLock {
 
     @SuppressWarnings("deprecation")
     private void prompt() {
-        if (prompting || activity.isFinishing()) return;
+        if (prompting || activity.isFinishing() || activity.isDestroyed()
+            || activity.getSupportFragmentManager().isStateSaved()) return;
+        CrashReporter.action("Authenticate app lock");
         BiometricPrompt.PromptInfo.Builder info = new BiometricPrompt.PromptInfo.Builder()
             .setTitle(activity.getString(R.string.app_lock_title));
         if (Build.VERSION.SDK_INT >= 30) info.setAllowedAuthenticators(AUTHENTICATORS_30);

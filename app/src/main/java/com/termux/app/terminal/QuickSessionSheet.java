@@ -23,6 +23,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 
 import com.termux.R;
+import com.termux.app.crash.CrashReporter;
 import com.termux.app.TermuxActivity;
 import com.termux.app.TermuxService;
 import com.termux.app.home.TermuxHomeView;
@@ -195,10 +196,12 @@ public final class QuickSessionSheet {
     }
 
     private void selectRemote(RemoteMuxSession session) {
-        if (changingRemote) return;
+        if (changingRemote || host == null || dialog == null || !dialog.isShowing()) return;
         TerminalSession attached = findAttached(session);
         SshHost target = host;
-        seenByHost.get(SshLauncher.hostKey(target)).put(session.key(), session.activity);
+        Map<String, Long> seen = seenByHost.get(SshLauncher.hostKey(target));
+        if (seen == null || !seen.containsKey(session.key())) return;
+        seen.put(session.key(), session.activity);
         dismiss();
         if (attached != null) {
             activity.openSession(attached);
@@ -208,21 +211,26 @@ public final class QuickSessionSheet {
     }
 
     private void showRemoteActions(View anchor, RemoteMuxSession session) {
-        if (changingRemote) return;
+        if (changingRemote || dialog == null || !dialog.isShowing()) return;
+        Dialog owner = dialog;
         PopupMenu menu = new PopupMenu(theme, anchor);
         menu.getMenu().add(0, 1, 0, R.string.action_session_rename);
         menu.getMenu().add(0, 2, 1, R.string.action_session_close);
         menu.setOnMenuItemClickListener(item -> {
+            if (dialog != owner || !owner.isShowing()) return false;
             if (item.getItemId() == 1) {
                 TextInputDialogUtils.textInput(activity, R.string.title_rename_session, session.name,
                     R.string.action_rename_session_confirm, name -> {
+                        if (dialog != owner || !owner.isShowing()) return;
                         if (RemoteMuxSession.validName(name)) loadRemote(session.rename(name));
                         else activity.showToast(activity.getString(R.string.quick_sessions_invalid_name), true);
                     }, -1, null, -1, null, null);
             } else {
                 new AlertDialog.Builder(theme)
                     .setMessage(activity.getString(R.string.title_session_close_confirm, session.name))
-                    .setPositiveButton(R.string.action_session_close, (d, w) -> loadRemote(session.close()))
+                    .setPositiveButton(R.string.action_session_close, (d, w) -> {
+                        if (dialog == owner && owner.isShowing()) loadRemote(session.close());
+                    })
                     .setNegativeButton(android.R.string.cancel, null)
                     .show();
             }
@@ -232,20 +240,21 @@ public final class QuickSessionSheet {
     }
 
     private void loadRemote(String operation) {
-        if (dialog == null || host == null || changingRemote) return;
+        if (dialog == null || host == null || changingRemote || worker.isShutdown()) return;
         main.removeCallbacks(poll);
         Dialog owner = dialog;
         int request = ++requestId;
         SshHost target = host;
         Context context = activity.getApplicationContext();
         changingRemote = operation != null;
+        if (changingRemote) CrashReporter.action("Change remote terminal session");
         cancelRemoteProbe();
         Runnable requestWork = () -> {
             boolean changeFailed = false;
             if (operation != null) {
                 try {
                     RemoteMuxClient.change(context, target, operation);
-                } catch (IOException e) {
+                } catch (IOException | RuntimeException e) {
                     changeFailed = true;
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
@@ -255,7 +264,7 @@ public final class QuickSessionSheet {
             List<RemoteMuxSession> result = null;
             try {
                 result = RemoteMuxClient.list(context, target);
-            } catch (IOException ignored) {
+            } catch (IOException | RuntimeException ignored) {
                 // The host may be offline or may require interactive authentication.
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -264,7 +273,8 @@ public final class QuickSessionSheet {
             List<RemoteMuxSession> sessions = result;
             boolean failed = changeFailed;
             main.post(() -> {
-                if (dialog != owner || request != requestId) return;
+                if (dialog != owner || request != requestId || worker.isShutdown()
+                    || activity.isFinishing() || activity.isDestroyed()) return;
                 changingRemote = false;
                 if (failed) activity.showToast(activity.getString(R.string.quick_sessions_operation_error), true);
                 int oldStatus = remoteStatus;

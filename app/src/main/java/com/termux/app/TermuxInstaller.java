@@ -61,8 +61,16 @@ final class TermuxInstaller {
 
     private static final String LOG_TAG = "TermuxInstaller";
 
+    // Main-thread state. Recreated activities must not install into the same staging directory.
+    private static boolean installingBootstrap;
+
     /** Performs bootstrap setup if necessary. */
     static void setupBootstrapIfNeeded(final Activity activity, final Runnable whenDone, final Runnable whenAborted) {
+        if (installingBootstrap) {
+            Logger.showToast(activity, activity.getString(R.string.bootstrap_installer_body), false);
+            whenAborted.run();
+            return;
+        }
         String bootstrapErrorMessage;
         Error filesDirectoryAccessibleError;
 
@@ -117,6 +125,7 @@ final class TermuxInstaller {
         }
 
         final ProgressDialog progress = ProgressDialog.show(activity, null, activity.getString(R.string.bootstrap_installer_body), true, false);
+        installingBootstrap = true;
         new Thread() {
             @Override
             public void run() {
@@ -223,7 +232,10 @@ final class TermuxInstaller {
                     // Recreate env file since termux prefix was wiped earlier
                     TermuxShellEnvironment.writeEnvironmentToFile(activity);
 
-                    activity.runOnUiThread(whenDone);
+                    activity.runOnUiThread(() -> {
+                        installingBootstrap = false;
+                        whenDone.run();
+                    });
 
                 } catch (final Exception e) {
                     showBootstrapErrorDialog(activity, whenDone, whenAborted, Logger.getStackTracesMarkdownString(null, Logger.getStackTracesStringArray(e)));
@@ -248,6 +260,11 @@ final class TermuxInstaller {
         sendBootstrapCrashReportNotification(activity, message);
 
         activity.runOnUiThread(() -> {
+            installingBootstrap = false;
+            if (activity.isFinishing() || activity.isDestroyed()) {
+                whenAborted.run();
+                return;
+            }
             try {
                 new AlertDialog.Builder(activity).setTitle(R.string.bootstrap_error_title).setMessage(R.string.bootstrap_error_body)
                     .setOnCancelListener(dialog -> whenAborted.run())
@@ -258,7 +275,6 @@ final class TermuxInstaller {
                     })
                     .setPositiveButton(R.string.bootstrap_error_try_again, (dialog, which) -> {
                         dialog.dismiss();
-                        FileUtils.deleteFile("termux prefix directory", TERMUX_PREFIX_DIR_PATH, true);
                         try {
                             setupBootstrapIfNeeded(activity, whenDone, whenAborted);
                         } catch (WindowManager.BadTokenException e) {

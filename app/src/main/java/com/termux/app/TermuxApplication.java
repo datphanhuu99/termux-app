@@ -1,6 +1,10 @@
 package com.termux.app;
 
+import android.app.Activity;
 import android.app.Application;
+import android.os.Bundle;
+
+import com.termux.app.crash.CrashReporter;
 import android.content.Context;
 
 import com.termux.BuildConfig;
@@ -28,6 +32,20 @@ public class TermuxApplication extends Application {
 
         // Set crash handler for the app
         TermuxCrashUtils.setDefaultCrashHandler(this);
+        CrashReporter.install(this);
+        registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
+            @Override public void onActivityCreated(Activity activity, Bundle state) {}
+            @Override public void onActivityStarted(Activity activity) {}
+            @Override public void onActivityResumed(Activity activity) {
+                CrashReporter.activity(activity.getClass().getSimpleName(), "resumed");
+            }
+            @Override public void onActivityPaused(Activity activity) {
+                CrashReporter.activity(activity.getClass().getSimpleName(), "paused");
+            }
+            @Override public void onActivityStopped(Activity activity) {}
+            @Override public void onActivitySaveInstanceState(Activity activity, Bundle state) {}
+            @Override public void onActivityDestroyed(Activity activity) {}
+        });
 
         // Set log config for the app
         setLogConfig(context);

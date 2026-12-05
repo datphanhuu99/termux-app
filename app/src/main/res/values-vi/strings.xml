@@ -5,4 +5,9 @@
     <string name="termux_ime_text_editing_on">Cho phép Gboard sửa chữ và thêm dấu. Nếu nhập sai trong Vim hoặc ứng dụng terminal khác, hãy tắt tùy chọn này.</string>
     <string name="terminal_chat_highlight_title">Tô màu hội thoại AI</string>
     <string name="terminal_chat_highlight_summary">Làm nổi bật lời nhắc, nội dung kỹ thuật và lỗi trong terminal.</string>
+    <string name="crash_logs_title">Nhật ký lỗi</string>
+    <string name="crash_logs_empty">Chưa có nhật ký lỗi.</string>
+    <string name="crash_logs_share">Chia sẻ nhật ký lỗi</string>
+    <string name="crash_logs_error">Không thể mở hoặc chia sẻ nhật ký lỗi này.</string>
+    <string name="crash_logs_truncated">Bản xem trước đã được rút gọn. Chia sẻ để xuất toàn bộ nhật ký.</string>
 </resources>

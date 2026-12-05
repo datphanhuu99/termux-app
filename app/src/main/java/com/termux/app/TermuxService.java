@@ -790,6 +790,10 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      * so that the {@link TermuxService} and {@link TerminalSession} and {@link TerminalEmulator}
      * clients do not hold an activity references.
      */
+    public synchronized void unsetTermuxTerminalSessionClient(TermuxTerminalSessionActivityClient owner) {
+        if (mTermuxTerminalSessionActivityClient == owner) unsetTermuxTerminalSessionClient();
+    }
+
     public synchronized void unsetTermuxTerminalSessionClient() {
         for (int i = 0; i < mShellManager.mTermuxSessions.size(); i++)
             mShellManager.mTermuxSessions.get(i).getTerminalSession().updateTerminalSessionClient(mTermuxTerminalSessionServiceClient);

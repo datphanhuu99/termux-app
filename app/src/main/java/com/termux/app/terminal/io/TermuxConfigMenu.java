@@ -11,6 +11,8 @@ import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
+import com.termux.app.crash.CrashLogs;
+import com.termux.app.crash.CrashReporter;
 import com.termux.app.activities.ExtraKeysSettingsActivity;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.shared.activity.ActivityUtils;
@@ -30,6 +32,8 @@ public final class TermuxConfigMenu {
     private static final int ID_APP_LOCK = 10;
     private static final int ID_FILES = 11;
     private static final int ID_SUGGEST = 12;
+
+    private static final int ID_CRASH_LOGS = 13;
 
     private TermuxConfigMenu() {}
 
@@ -54,10 +58,15 @@ public final class TermuxConfigMenu {
         menu.add(Menu.NONE, ID_APP_LOCK, 18, R.string.app_lock_title);
         menu.add(Menu.NONE, ID_KEYBOARD, 20, R.string.action_toggle_soft_keyboard);
         menu.add(Menu.NONE, ID_DRAWER, 30, R.string.action_config_menu_sessions);
+        menu.add(Menu.NONE, ID_CRASH_LOGS, 35, R.string.crash_logs_title);
         menu.add(Menu.NONE, ID_RELOAD, 40, R.string.action_config_menu_reload);
         popup.setOnMenuItemClickListener(item -> {
+            CrashReporter.action("Configuration menu / " + item.getTitle());
             if (beforeAction != null) beforeAction.run();
             switch (item.getItemId()) {
+                case ID_CRASH_LOGS:
+                    CrashLogs.show(activity);
+                    return true;
                 case ID_HOME:
                     activity.showHome();
                     return true;

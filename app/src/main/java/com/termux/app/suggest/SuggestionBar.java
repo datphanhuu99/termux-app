@@ -25,7 +25,7 @@ import com.termux.terminal.TerminalSession;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
+import java.io.RandomAccessFile;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -38,6 +38,7 @@ public final class SuggestionBar {
     private static final String ENABLED = "enabled";
     private static final String PINS = "pins";
     private static final int MAX = 3;
+    private static final int MAX_HISTORY_BYTES = 256 * 1024;
     private static final String REMOTE_HISTORY =
         "tail -n 3000 ~/.zsh_history 2>/dev/null; tail -n 3000 ~/.bash_history 2>/dev/null; true";
 
@@ -49,6 +50,7 @@ public final class SuggestionBar {
     private final Set<String> loading = new HashSet<>();
     private final Runnable refresh = this::refreshNow;
     private String lastShown = "";
+    private boolean destroyed;
 
     public SuggestionBar(TermuxActivity activity, View scroll, LinearLayout strip) {
         this.activity = activity;
@@ -69,6 +71,7 @@ public final class SuggestionBar {
 
     /** Debounced; call on terminal text change or session switch. */
     public void update() {
+        if (destroyed) return;
         handler.removeCallbacks(refresh);
         handler.postDelayed(refresh, 150);
     }
@@ -81,7 +84,7 @@ public final class SuggestionBar {
     private void refreshNow() {
         TerminalSession session = activity.getCurrentSession();
         TermuxService service = activity.getTermuxService();
-        if (!isEnabled() || activity.isShowingHome() || session == null || service == null
+        if (!activity.isVisible() || !isEnabled() || activity.isShowingHome() || session == null || service == null
             || session.getEmulator() == null || !session.isRunning()) { hide(); return; }
         TerminalEmulator emu = session.getEmulator();
         if (emu.isAlternateBufferActive()) { hide(); return; } // vim, less, TUIs
@@ -98,7 +101,7 @@ public final class SuggestionBar {
 
         List<String> items = suggester.suggest(prefix, pins(), MAX);
         if (items.isEmpty()) { hide(); return; }
-        String signature = prefix + "\n" + items;
+        String signature = session.mHandle + "\n" + prefix + "\n" + items;
         if (signature.equals(lastShown) && scroll.getVisibility() == View.VISIBLE) return;
         lastShown = signature;
         strip.removeAllViews();
@@ -126,7 +129,7 @@ public final class SuggestionBar {
 
     /** Insert without Enter: append the missing suffix, or clear the line (Ctrl+U) and type the command. */
     private void insert(TerminalSession session, String prefix, String cmd) {
-        if (!session.isRunning()) return;
+        if (activity.getCurrentSession() != session || !session.isRunning()) return;
         if (cmd.startsWith(prefix)) session.write(cmd.substring(prefix.length()));
         else session.write("\u0015" + cmd);
         update();
@@ -153,17 +156,41 @@ public final class SuggestionBar {
                     StringBuilder sb = new StringBuilder();
                     for (String name : new String[]{".bash_history", ".zsh_history"}) {
                         File f = new File(TermuxConstants.TERMUX_HOME_DIR_PATH, name);
-                        if (f.isFile()) sb.append(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8)).append('\n');
+                        if (!f.isFile()) continue;
+                        try (RandomAccessFile input = new RandomAccessFile(f, "r")) {
+                            long start = Math.max(0, input.length() - MAX_HISTORY_BYTES);
+                            input.seek(start);
+                            if (start > 0) {
+                                // Skip the partial command at the beginning of the retained history.
+                                int next;
+                                while ((next = input.read()) != -1 && next != '\n') {}
+                            }
+                            byte[] bytes = new byte[MAX_HISTORY_BYTES];
+                            int count = input.read(bytes);
+                            if (count > 0) sb.append(new String(bytes, 0, count, StandardCharsets.UTF_8)).append('\n');
+                        }
                     }
                     text = sb.toString();
                 } else {
                     text = new RemoteFileBackend(activity, host).run(REMOTE_HISTORY).out;
                 }
-            } catch (Exception ignored) {}
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (java.io.IOException | RuntimeException ignored) {}
             CommandSuggester s = new CommandSuggester();
             s.load(text);
-            handler.post(() -> { cache.put(key, s); loading.remove(key); update(); });
+            handler.post(() -> {
+                if (destroyed) return;
+                cache.put(key, s);
+                loading.remove(key);
+                update();
+            });
         }, "TermuxSuggestHistory").start();
+    }
+
+    public void destroy() {
+        destroyed = true;
+        handler.removeCallbacks(refresh);
     }
 
     /** Drop cached history so new commands show up (e.g. after resume). */

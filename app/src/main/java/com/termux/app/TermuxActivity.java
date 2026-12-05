@@ -28,6 +28,7 @@ import android.widget.RelativeLayout;
 import android.widget.Toast;
 
 import com.termux.R;
+import com.termux.app.crash.CrashReporter;
 import com.termux.app.api.file.FileReceiverActivity;
 import com.termux.app.activities.SshHostsActivity;
 import com.termux.app.attachment.TerminalAttachments;
@@ -246,6 +247,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        CrashReporter.activity("TermuxActivity", "creating");
         Logger.logDebug(LOG_TAG, "onCreate");
         mIsOnResumeAfterOnCreate = true;
         attachments.restore(savedInstanceState);
@@ -390,7 +392,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // notification with the crash details if it did
         TermuxCrashUtils.notifyAppCrashFromCrashLogFile(this, LOG_TAG);
 
-        if (mShowingHome) mHome.render(this);
+        if (mShowingHome) renderHome();
         else if (mTermuxService != null) mTermuxService.markSessionSeen(getCurrentSession());
 
         mIsOnResumeAfterOnCreate = false;
@@ -424,16 +426,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     public void onDestroy() {
         if (mQuickSessions != null) mQuickSessions.destroy();
+        if (mSuggestionBar != null) mSuggestionBar.destroy();
         attachments.closeProgress();
         super.onDestroy();
 
         Logger.logDebug(LOG_TAG, "onDestroy");
 
-        if (mIsInvalidState) return;
-
         if (mTermuxService != null) {
             // Do not leave service and session clients with references to activity.
-            mTermuxService.unsetTermuxTerminalSessionClient();
+            mTermuxService.unsetTermuxTerminalSessionClient(mTermuxTerminalSessionActivityClient);
             mTermuxService = null;
         }
 
@@ -484,6 +485,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public void onServiceConnected(ComponentName componentName, IBinder service) {
         Logger.logDebug(LOG_TAG, "onServiceConnected");
 
+        if (isDestroyed() || isFinishing() || mIsInvalidState) return;
         mTermuxService = ((TermuxService.LocalBinder) service).service;
 
         setTermuxSessionsListView();
@@ -499,7 +501,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mPendingSshAction = null;
             launchSshAction(sshAction);
         } else if (mShowingHome) {
-            mHome.render(this);
+            renderHome();
         } else if (mIsVisible) {
             openTerminalFromIntent(intent, !mIsActivityRecreated);
         } else if (mTermuxService.isTermuxSessionsEmpty()) {
@@ -547,6 +549,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     public void showHome() {
+        CrashReporter.action("Show home");
         if (mQuickSessions != null) mQuickSessions.dismiss();
         mShowingHome = true;
         mTermuxTerminalViewClient.onStop();
@@ -555,7 +558,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         getDrawer().closeDrawers();
         findViewById(R.id.activity_termux_root_relative_layout).setVisibility(View.GONE);
         mHome.setVisibility(View.VISIBLE);
+        renderHome();
+    }
+
+    private void renderHome() {
+        long started = android.os.SystemClock.elapsedRealtime();
         mHome.render(this);
+        CrashReporter.logSlowMainThreadWork("Render home", started);
     }
 
     private void showTerminal() {
@@ -573,6 +582,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     public void openSession(TerminalSession session) {
         if (mTermuxService == null || mTermuxService.getIndexOfSession(session) < 0) return;
+        CrashReporter.action("Select terminal session");
         boolean openedFromHome = mShowingHome;
         showTerminal();
         boolean alreadySelected = getCurrentSession() == session;
@@ -581,6 +591,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     public void createLocalSession(boolean failsafe, String name) {
+        CrashReporter.action("Create local session");
         prepareSession(() -> mTermuxTerminalSessionActivityClient.addNewSession(failsafe, name));
     }
 
@@ -600,6 +611,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     public void runSshSession(String name, String script) {
+        CrashReporter.action("Start SSH session");
         prepareSession(() -> {
             if (!mTermuxTerminalSessionActivityClient.canAddSession()) return;
             TerminalSession created = SshLauncher.createSession(mTermuxService, name, script);
@@ -614,13 +626,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void prepareSession(Runnable action) {
         if (mTermuxService == null || mPreparingSession || isFinishing()) return;
         mPreparingSession = true;
+        long started = android.os.SystemClock.elapsedRealtime();
         try {
             TermuxInstaller.setupBootstrapIfNeeded(this, () -> {
                 mPreparingSession = false;
-                if (mTermuxService != null && !isFinishing()) action.run();
+                if (mTermuxService != null && !isFinishing() && !isDestroyed()) action.run();
             }, () -> mPreparingSession = false);
         } catch (WindowManager.BadTokenException e) {
             mPreparingSession = false;
+        } finally {
+            CrashReporter.logSlowMainThreadWork("Prepare terminal session", started);
         }
     }
 
@@ -1214,7 +1229,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTermuxSessionListViewController != null) mTermuxSessionListViewController.notifyDataSetChanged();
         updateSessionTabs();
         refreshQuickSessions();
-        if (mShowingHome && mIsVisible) mHome.render(this);
+        if (mShowingHome && mIsVisible) renderHome();
     }
 
     public boolean isVisible() {
@@ -1325,7 +1340,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Reload extra keys and styling, e.g. after the extra keys layout was changed in-app. */
     public void reloadExtraKeys() {
+        CrashReporter.action("Reload shortcut bar");
+        long started = android.os.SystemClock.elapsedRealtime();
         reloadActivityStyling(false);
+        CrashReporter.logSlowMainThreadWork("Reload shortcut bar", started);
     }
 
     private void reloadActivityStyling(boolean recreateActivity) {

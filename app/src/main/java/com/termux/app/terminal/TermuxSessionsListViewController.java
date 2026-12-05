@@ -94,13 +94,16 @@ public class TermuxSessionsListViewController extends ArrayAdapter<TermuxSession
 
     @Override
     public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+        if (position < 0 || position >= getCount()) return;
         TermuxSession clickedSession = getItem(position);
+        if (clickedSession == null) return;
         mActivity.getTermuxTerminalSessionClient().setCurrentSession(clickedSession.getTerminalSession());
         mActivity.getDrawer().closeDrawers();
     }
 
     @Override
     public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
+        if (position < 0 || position >= getCount()) return true;
         final TermuxSession selectedSession = getItem(position);
         if (selectedSession == null) return true;
         return showSessionActions(selectedSession.getTerminalSession(), position);

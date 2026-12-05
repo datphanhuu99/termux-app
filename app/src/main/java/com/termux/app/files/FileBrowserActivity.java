@@ -26,6 +26,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
 import com.termux.R;
+import com.termux.app.crash.CrashReporter;
 import com.termux.app.TermuxService;
 import com.termux.app.ssh.RemoteFileBackend;
 import com.termux.app.ssh.SshHost;
@@ -68,6 +69,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private TextView status, pasteLabel;
     private Adapter adapter;
     private ProgressDialog progress;
+    private int listingRequest;
 
     public static void open(Context context, SshHost host) {
         Intent i = new Intent(context, FileBrowserActivity.class);
@@ -100,7 +102,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
-        if (progress != null) progress.dismiss();
+        if (progress != null) { progress.dismiss(); progress = null; }
         super.onDestroy();
     }
 
@@ -146,8 +148,14 @@ public final class FileBrowserActivity extends AppCompatActivity {
         list.setDivider(null);
         adapter = new Adapter();
         list.setAdapter(adapter);
-        list.setOnItemClickListener((p, v, pos, id) -> onTap(entries.get(pos)));
-        list.setOnItemLongClickListener((p, v, pos, id) -> { toggle(entries.get(pos)); return true; });
+        list.setOnItemClickListener((p, v, pos, id) -> {
+            if (pos >= 0 && pos < entries.size()) onTap(entries.get(pos));
+        });
+        list.setOnItemLongClickListener((p, v, pos, id) -> {
+            if (pos < 0 || pos >= entries.size()) return false;
+            toggle(entries.get(pos));
+            return true;
+        });
         root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
         selectionBar = bar();
@@ -244,7 +252,9 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private interface Done { void run(FileBackend.Result r); }
 
     private void exec(FileBackend b, String script, boolean showProgress, Done done) {
+        CrashReporter.action(showProgress ? "Run file operation" : "List files");
         if (showProgress) {
+            if (progress != null) return;
             progress = new ProgressDialog(this, R.style.TermuxTerminalLinkDialog);
             progress.setMessage(getString(R.string.files_working));
             progress.setCancelable(false);
@@ -253,12 +263,17 @@ public final class FileBrowserActivity extends AppCompatActivity {
         new Thread(() -> {
             FileBackend.Result r;
             try { r = b.run(script); }
-            catch (Exception e) { r = new FileBackend.Result(-1, String.valueOf(e.getMessage())); }
+            catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                r = new FileBackend.Result(-1, "");
+            } catch (java.io.IOException | RuntimeException e) {
+                r = new FileBackend.Result(-1, String.valueOf(e.getMessage()));
+            }
             FileBackend.Result result = r;
             runOnUiThread(() -> {
-                if (progress != null) { progress.dismiss(); progress = null; }
+                if (showProgress && progress != null) { progress.dismiss(); progress = null; }
                 if (isFinishing() || isDestroyed()) return;
-                if (!result.ok()) showError(result.out);
+                if (showProgress && !result.ok()) showError(result.out);
                 done.run(result);
             });
         }, "TermuxFiles").start();
@@ -273,9 +288,19 @@ public final class FileBrowserActivity extends AppCompatActivity {
     }
 
     private void load(String target) {
+        int request = ++listingRequest;
+        entries.clear();
+        selected.clear();
+        refreshSelection();
         status.setText(R.string.files_loading);
         exec(backend, FileCommands.list(target), false, r -> {
-            if (!r.ok()) { status.setText(R.string.files_error); return; }
+            if (request != listingRequest) return;
+            if (!r.ok()) {
+                status.setText(R.string.files_error);
+                showError(r.out);
+                return;
+            }
+            long started = android.os.SystemClock.elapsedRealtime();
             FileCommands.Listing l = FileCommands.parse(r.out);
             path = l.path;
             entries.clear();
@@ -285,6 +310,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
             refreshSelection();
             renderBreadcrumb();
             status.setText(getResources().getQuantityString(R.plurals.files_count, entries.size(), entries.size()));
+            CrashReporter.logSlowMainThreadWork("Render file listing", started);
         });
     }
 
@@ -329,7 +355,12 @@ public final class FileBrowserActivity extends AppCompatActivity {
         Intent send = new Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uri)
             .setType(mime == null ? "application/octet-stream" : mime)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        startActivity(Intent.createChooser(send, getString(R.string.files_share)));
+        send.setClipData(android.content.ClipData.newRawUri("File", uri));
+        try {
+            startActivity(Intent.createChooser(send, getString(R.string.files_share)));
+        } catch (android.content.ActivityNotFoundException | SecurityException e) {
+            showError(null);
+        }
     }
 
     private void openTerminalHere(String dir) {
@@ -414,8 +445,9 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private void rename() {
         if (selected.size() != 1) { showError(getString(R.string.files_rename_one)); return; }
         String old = selected.iterator().next();
+        String directory = path;
         askName(R.string.files_rename, old, name -> exec(backend,
-            FileCommands.rename(FileCommands.child(path, old), FileCommands.child(path, name)), true, r -> load(path)));
+            FileCommands.rename(FileCommands.child(directory, old), FileCommands.child(directory, name)), true, r -> load(path)));
     }
 
     private void confirmDelete() {

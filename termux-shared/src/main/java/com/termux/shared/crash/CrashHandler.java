@@ -33,12 +33,13 @@ public class CrashHandler implements Thread.UncaughtExceptionHandler {
     }
 
     public void uncaughtException(@NonNull Thread thread, @NonNull Throwable throwable) {
-        Logger.logInfo(LOG_TAG, "uncaughtException() for " + thread +  ": " + throwable.getMessage());
-        logCrash(thread, throwable);
-
-        // Don't stop the app if not on the main thread
-        if (mIsDefaultHandler)
-            mDefaultUEH.uncaughtException(thread, throwable);
+        try {
+            Logger.logInfo(LOG_TAG, "uncaughtException() for " + thread + ": " + throwable.getMessage());
+            logCrash(thread, throwable);
+        } finally {
+            if (mIsDefaultHandler && mDefaultUEH != null)
+                mDefaultUEH.uncaughtException(thread, throwable);
+        }
     }
 
     /**

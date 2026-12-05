@@ -18,6 +18,7 @@ import android.text.InputType;
 import android.widget.EditText;
 
 import com.termux.R;
+import com.termux.app.crash.CrashReporter;
 import com.termux.app.TermuxActivity;
 import com.termux.app.TermuxService;
 import com.termux.app.ssh.SshAttachmentUpload;
@@ -87,11 +88,12 @@ public final class TerminalAttachments {
             toast(R.string.attachment_host_unavailable);
             return;
         }
+        CrashReporter.action("Pick attachment");
         pendingSession = session.mHandle;
         try {
             activity.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQUEST_PICK);
-        } catch (ActivityNotFoundException e) {
+        } catch (ActivityNotFoundException | SecurityException e) {
             clearPicker();
             toast(R.string.attachment_picker_unavailable);
         }
@@ -108,7 +110,8 @@ public final class TerminalAttachments {
 
     public void transferWhenConnected() {
         TermuxService service = activity.getTermuxService();
-        if (service == null || pendingUri == null || pendingSession == null) return;
+        if (service == null || pendingUri == null || pendingSession == null
+            || activity.isFinishing() || activity.isDestroyed()) return;
         TerminalSession session = service.getTerminalSessionForHandle(pendingSession);
         SshHost host = pendingHost;
         Uri uri = pendingUri;
@@ -117,8 +120,8 @@ public final class TerminalAttachments {
             toast(R.string.attachment_session_unavailable);
             return;
         }
-        File directory = host == null ? AttachmentFiles.directory(configuredDirectory(), HOME)
-            : activity.getCacheDir();
+        CrashReporter.action(host == null ? "Copy attachment" : "Upload SSH attachment");
+        String directorySetting = host == null ? configuredDirectory() : null;
         progress = new ProgressDialog(activity, R.style.TermuxTerminalLinkDialog);
         progress.setMessage(activity.getString(R.string.attachment_copying));
         progress.setIndeterminate(true);
@@ -126,10 +129,13 @@ public final class TerminalAttachments {
         progress.show();
         new Thread(() -> {
             try {
+                File directory = host == null ? AttachmentFiles.directory(directorySetting, HOME)
+                    : activity.getCacheDir();
                 String path = copyAndUpload(uri, directory, host);
                 String promptText = AttachmentFiles.promptText(path);
                 activity.runOnUiThread(() -> finish(session, path, promptText));
             } catch (IOException | InterruptedException | RuntimeException e) {
+                if (e instanceof InterruptedException) Thread.currentThread().interrupt();
                 Logger.logWarn("TerminalAttachments", "Attachment transfer failed: " + e.getClass().getSimpleName());
                 activity.runOnUiThread(() -> {
                     closeProgress();
@@ -212,8 +218,13 @@ public final class TerminalAttachments {
             session.getEmulator().paste(promptText);
         } else {
             ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
-            clipboard.setPrimaryClip(ClipData.newPlainText(activity.getString(R.string.attachment_pick), path));
-            toast(R.string.attachment_path_copied);
+            try {
+                if (clipboard == null) { toast(R.string.attachment_failed); return; }
+                clipboard.setPrimaryClip(ClipData.newPlainText(activity.getString(R.string.attachment_pick), path));
+                toast(R.string.attachment_path_copied);
+            } catch (SecurityException e) {
+                toast(R.string.attachment_failed);
+            }
         }
     }
 

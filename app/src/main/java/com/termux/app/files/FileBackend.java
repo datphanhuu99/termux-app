@@ -11,6 +11,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 
 /** Runs a shell script either locally (Termux bash) or on a remote host (subclass wraps it in ssh). */
 public class FileBackend {
@@ -37,25 +39,42 @@ public class FileBackend {
         return java.util.Arrays.asList(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/bash", "-c", script);
     }
 
+    private static final int MAX_OUTPUT_BYTES = 2 * 1024 * 1024;
+
     public Result run(String script) throws IOException, InterruptedException {
         ProcessBuilder builder = new ProcessBuilder(command(script));
         builder.environment().clear();
         builder.environment().putAll(new TermuxShellEnvironment().getEnvironment(context, false));
         builder.directory(new File(TermuxConstants.TERMUX_HOME_DIR_PATH));
         builder.redirectErrorStream(false);
-        Process p = builder.start();
-        p.getOutputStream().close();
-        String out = readAll(p.getInputStream());
-        String err = readAll(p.getErrorStream());
-        int exit = p.waitFor();
-        return new Result(exit, exit == 0 ? out : (err.isEmpty() ? out : err));
+        return readProcess(builder.start());
     }
 
-    private static String readAll(InputStream in) throws IOException {
+    static Result readProcess(Process process) throws IOException, InterruptedException {
+        try (InputStream stdout = process.getInputStream(); InputStream stderr = process.getErrorStream()) {
+            process.getOutputStream().close();
+            FutureTask<String> errors = new FutureTask<>(() -> readOutput(stderr, false));
+            new Thread(errors, "TermuxFilesStderr").start();
+            String out = readOutput(stdout, true);
+            int exit = process.waitFor();
+            String err = errors.get();
+            return new Result(exit, exit == 0 ? out : (err.isEmpty() ? out : err));
+        } catch (ExecutionException e) {
+            throw new IOException("Could not read file command output", e.getCause());
+        } finally {
+            process.destroy();
+        }
+    }
+
+    private static String readOutput(InputStream in, boolean rejectOverflow) throws IOException {
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         byte[] chunk = new byte[16 * 1024];
         int n;
-        while ((n = in.read(chunk)) != -1) buffer.write(chunk, 0, n);
+        while ((n = in.read(chunk)) != -1) {
+            int available = MAX_OUTPUT_BYTES - buffer.size();
+            if (rejectOverflow && n > available) throw new IOException("File command output too large");
+            buffer.write(chunk, 0, Math.min(n, available));
+        }
         return new String(buffer.toByteArray(), StandardCharsets.UTF_8);
     }
 }

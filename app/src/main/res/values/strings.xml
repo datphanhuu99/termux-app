@@ -387,4 +387,9 @@
     <string name="suggest_off">Command suggestions off</string>
     <string name="suggest_pinned">Pinned</string>
     <string name="suggest_unpinned">Unpinned</string>
+    <string name="crash_logs_title">Crash logs</string>
+    <string name="crash_logs_empty">No crash logs yet.</string>
+    <string name="crash_logs_share">Share crash log</string>
+    <string name="crash_logs_error">Could not open or share this crash log.</string>
+    <string name="crash_logs_truncated">Preview shortened. Share to export the full log.</string>
 </resources>
