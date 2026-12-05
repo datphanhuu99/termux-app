@@ -10,6 +10,9 @@ import android.system.Os;
 import android.util.Pair;
 import android.view.WindowManager;
 
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleEventObserver;
+
 import com.termux.R;
 import com.termux.shared.file.FileUtils;
 import com.termux.shared.termux.crash.TermuxCrashUtils;
@@ -65,7 +68,7 @@ final class TermuxInstaller {
     private static boolean installingBootstrap;
 
     /** Performs bootstrap setup if necessary. */
-    static void setupBootstrapIfNeeded(final Activity activity, final Runnable whenDone, final Runnable whenAborted) {
+    static void setupBootstrapIfNeeded(final TermuxActivity activity, final Runnable whenDone, final Runnable whenAborted) {
         if (installingBootstrap) {
             Logger.showToast(activity, activity.getString(R.string.bootstrap_installer_body), false);
             whenAborted.run();
@@ -125,6 +128,10 @@ final class TermuxInstaller {
         }
 
         final ProgressDialog progress = ProgressDialog.show(activity, null, activity.getString(R.string.bootstrap_installer_body), true, false);
+        LifecycleEventObserver dismissOnDestroy = (owner, event) -> {
+            if (event == Lifecycle.Event.ON_DESTROY) progress.dismiss();
+        };
+        activity.getLifecycle().addObserver(dismissOnDestroy);
         installingBootstrap = true;
         new Thread() {
             @Override
@@ -242,18 +249,15 @@ final class TermuxInstaller {
 
                 } finally {
                     activity.runOnUiThread(() -> {
-                        try {
-                            progress.dismiss();
-                        } catch (RuntimeException e) {
-                            // Activity already dismissed - ignore.
-                        }
+                        activity.getLifecycle().removeObserver(dismissOnDestroy);
+                        if (progress.isShowing()) progress.dismiss();
                     });
                 }
             }
         }.start();
     }
 
-    private static void showBootstrapErrorDialog(Activity activity, Runnable whenDone, Runnable whenAborted, String message) {
+    private static void showBootstrapErrorDialog(TermuxActivity activity, Runnable whenDone, Runnable whenAborted, String message) {
         Logger.logErrorExtended(LOG_TAG, "Bootstrap Error:\n" + message);
 
         // Send a notification with the exception so that the user knows why bootstrap setup failed

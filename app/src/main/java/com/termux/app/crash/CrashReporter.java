@@ -51,15 +51,20 @@ public final class CrashReporter implements Thread.UncaughtExceptionHandler {
 
     @Override
     public void uncaughtException(Thread thread, Throwable error) {
+        boolean ownsRecording = recording.compareAndSet(false, true);
         try {
-            if (recording.compareAndSet(false, true)) {
+            if (ownsRecording) {
                 store.write(System.currentTimeMillis(), thread,
                     "Recent activity: " + activity + "\nRecent action: " + action, error);
             }
         } catch (Throwable failure) {
             Log.e(TAG, "Could not archive crash log", failure);
         } finally {
-            if (previous != null) previous.uncaughtException(thread, error);
+            try {
+                if (previous != null) previous.uncaughtException(thread, error);
+            } finally {
+                if (ownsRecording) recording.set(false);
+            }
         }
     }
 }

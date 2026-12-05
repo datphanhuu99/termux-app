@@ -52,6 +52,18 @@ public class CrashLogStoreTest {
         assertTrue(unrelated.isFile());
     }
 
+    @Test public void recordsLaterCrashIfPreviousHandlerReturns() throws Exception {
+        CrashLogStore store = new CrashLogStore(temp.newFolder());
+        int[] delegations = {0};
+        CrashReporter reporter = new CrashReporter(store, (thread, error) -> delegations[0]++);
+
+        reporter.uncaughtException(new Thread("first"), new IllegalStateException("first"));
+        reporter.uncaughtException(new Thread("second"), new IllegalStateException("second"));
+
+        assertEquals(2, delegations[0]);
+        assertEquals(2, store.list().size());
+    }
+
     @Test public void retainsLatestWritesWhenWallClockMovesBackward() throws Exception {
         File directory = temp.newFolder();
         for (int i = 0; i < 12; i++) {

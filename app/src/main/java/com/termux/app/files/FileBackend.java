@@ -52,17 +52,20 @@ public class FileBackend {
 
     static Result readProcess(Process process) throws IOException, InterruptedException {
         try (InputStream stdout = process.getInputStream(); InputStream stderr = process.getErrorStream()) {
-            process.getOutputStream().close();
-            FutureTask<String> errors = new FutureTask<>(() -> readOutput(stderr, false));
-            new Thread(errors, "TermuxFilesStderr").start();
-            String out = readOutput(stdout, true);
-            int exit = process.waitFor();
-            String err = errors.get();
-            return new Result(exit, exit == 0 ? out : (err.isEmpty() ? out : err));
+            try {
+                process.getOutputStream().close();
+                FutureTask<String> errors = new FutureTask<>(() -> readOutput(stderr, false));
+                new Thread(errors, "TermuxFilesStderr").start();
+                String out = readOutput(stdout, true);
+                int exit = process.waitFor();
+                String err = errors.get();
+                return new Result(exit, exit == 0 ? out : (err.isEmpty() ? out : err));
+            } finally {
+                // Stop the writer before closing a pipe the stderr worker may still be reading.
+                process.destroy();
+            }
         } catch (ExecutionException e) {
             throw new IOException("Could not read file command output", e.getCause());
-        } finally {
-            process.destroy();
         }
     }
 
