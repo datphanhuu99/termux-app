@@ -5,6 +5,7 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
@@ -61,5 +62,15 @@ public class DownloadPathsTest {
         assertTrue(DownloadPaths.isShared(new File(alias, "Download"), storage, shared));
         assertTrue(DownloadPaths.isShared(new File(storage, "ABCD/Download"), storage, shared));
         assertFalse(DownloadPaths.isShared(new File(root, "storage-private"), storage, shared));
+    }
+
+    @Test public void recognizesSharedPathBeforeFilesystemPermissionIsGranted() throws Exception {
+        File storage = temp.newFolder();
+        File download = new File(storage, "emulated/0/Download") {
+            @Override public String getCanonicalPath() throws IOException {
+                throw new IOException("Permission denied");
+            }
+        };
+        assertTrue(DownloadPaths.isShared(download, storage, new File(storage, "emulated/0")));
     }
 }

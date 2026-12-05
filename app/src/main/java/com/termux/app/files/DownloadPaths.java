@@ -12,10 +12,12 @@ public final class DownloadPaths {
     private DownloadPaths() {}
 
     static boolean isShared(File folder, File storageRoot, File primary) throws IOException {
+        String absolute = folder.getAbsolutePath();
+        if (contains(storageRoot.getAbsolutePath(), absolute)
+            || contains(primary.getAbsolutePath(), absolute)) return true;
         String path = folder.getCanonicalPath();
         return contains(storageRoot.getCanonicalPath(), path)
-            || contains(primary.getCanonicalPath(), path)
-            || contains(storageRoot.getAbsolutePath(), folder.getAbsolutePath());
+            || contains(primary.getCanonicalPath(), path);
     }
 
     private static boolean contains(String root, String path) {

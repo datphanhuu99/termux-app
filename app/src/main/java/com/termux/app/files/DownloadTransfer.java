@@ -40,6 +40,8 @@ public final class DownloadTransfer extends BroadcastReceiver {
         new MutableLiveData<>(new ArrayDeque<>());
 
     static boolean start(Context context, SshHost host, List<String> sources, File folder) throws IOException {
+        // MediaScanner needs the shared path even when the picker used a Termux storage symlink.
+        folder = folder.getCanonicalFile();
         File staging = new File(folder, ".termux-download-" + UUID.randomUUID());
         if (!staging.mkdir()) throw new IOException(folder.getAbsolutePath());
         Intent intent = new Intent(context, DownloadTransfer.class)
