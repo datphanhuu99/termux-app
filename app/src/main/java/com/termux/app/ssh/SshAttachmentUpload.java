@@ -10,6 +10,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.UUID;
 
 import static com.termux.app.ssh.SshCommandBuilder.shellQuote;
@@ -29,7 +30,11 @@ public final class SshAttachmentUpload {
         String filename = source.getName();
         if (!filename.matches("[A-Za-z0-9._-]+")) throw new IOException("Invalid staged filename");
         String name = UUID.randomUUID() + "-" + filename;
-        String script = uploadScript(host, source.getAbsolutePath(), name);
+        return validatePath(runUpload(context, source, uploadScript(host, source.getAbsolutePath(), name), progress), name);
+    }
+
+    static String runUpload(Context context, File source, String script, ProgressListener progress)
+        throws IOException, InterruptedException {
         ProcessBuilder builder = new ProcessBuilder(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/bash", "-c", script);
         builder.environment().clear();
         builder.environment().putAll(new TermuxShellEnvironment().getEnvironment(context, false));
@@ -39,7 +44,7 @@ public final class SshAttachmentUpload {
         Process process = builder.start();
         String pathLine = "";
         int lastPercent = -1;
-        String diagnostic = "";
+        ArrayDeque<String> diagnostics = new ArrayDeque<>(4);
         try (BufferedReader output = new BufferedReader(new InputStreamReader(
             process.getInputStream(), StandardCharsets.UTF_8))) {
             process.getOutputStream().close();
@@ -55,14 +60,19 @@ public final class SshAttachmentUpload {
                     }
                 } else if (!line.trim().isEmpty()) {
                     String printable = line.replaceAll("\\p{Cntrl}", " ").trim();
-                    diagnostic = printable.substring(0, Math.min(printable.length(), 300));
+                    if (!printable.isEmpty()) {
+                        if (diagnostics.size() == 4) diagnostics.removeFirst();
+                        diagnostics.addLast(printable.substring(0, Math.min(printable.length(), 300)));
+                    }
                 }
             }
             int status = process.waitFor();
             if (status != 0) {
-                throw new IOException(diagnostic.isEmpty() ? "SSH transfer exited with status " + status : diagnostic);
+                throw new IOException(diagnostics.isEmpty() ? "SSH transfer exited with status " + status
+                    : android.text.TextUtils.join("\n", diagnostics));
             }
-            return validatePath(pathLine, name);
+            if (!pathLine.startsWith("/")) throw new IOException("Missing remote upload path");
+            return pathLine;
         } finally {
             process.destroy();
         }

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_upload_title">Share to Termux</string>
+    <string name="share_upload_host">SSH host</string>
+    <string name="share_upload_no_hosts">Add an SSH host in Termux to upload shared files.</string>
+    <string name="share_upload_folder">Remote folder</string>
+    <string name="share_upload_browse">Browse</string>
+    <string name="share_upload_send">Upload</string>
+    <string name="share_upload_save">Save on device</string>
+    <string name="share_upload_channel">Shared file transfers</string>
+    <string name="share_upload_preparing">Preparing shared files…</string>
+    <string name="share_upload_progress">Uploading %1$d/%2$d · %3$s</string>
+    <string name="share_upload_saving">Saving %1$d/%2$d · %3$s</string>
+    <string name="share_upload_done">Upload complete · %1$s</string>
+    <string name="share_upload_saved">Shared files saved</string>
+    <string name="share_upload_failed">Shared file transfer failed</string>
+    <string name="share_upload_retry">Retry</string>
+    <string name="share_upload_missing">The cached files are no longer available. Share them again.</string>
+    <string name="share_upload_invalid_folder">Enter a folder path without control characters.</string>
+    <string name="share_upload_unreadable">The sender did not provide readable files.</string>
+</resources>

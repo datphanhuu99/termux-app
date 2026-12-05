@@ -31,6 +31,7 @@ import androidx.core.content.ContextCompat;
 
 import com.termux.R;
 import com.termux.app.crash.CrashReporter;
+import com.termux.app.lock.AppLock;
 import com.termux.app.TermuxService;
 import com.termux.app.ssh.RemoteFileBackend;
 import com.termux.app.ssh.SshCommandBuilder;
@@ -55,6 +56,8 @@ import java.util.UUID;
 public final class FileBrowserActivity extends AppCompatActivity {
     public static final String EXTRA_HOST = "host";
     public static final String EXTRA_LOCAL_PATH = "local_path";
+    public static final String EXTRA_REMOTE_FOLDER = "remote_folder";
+    private static final String EXTRA_PICK_REMOTE_FOLDER = "pick_remote_folder";
     private static final String EXTRA_CHOOSE_FOLDER = "choose_folder";
     private static final String EXTRA_DOWNLOAD_SOURCES = "download_sources";
     private static final String EXTRA_SFTP = "sftp";
@@ -91,6 +94,9 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private int listingRequest;
     private boolean folderFlow, pickingFolder, permissionPending;
     private SshHost transferHost;
+    private boolean pickingRemoteFolder;
+    private AppLock pickerLock;
+    private View browserContent;
     private Button chooseFolderButton;
 
     public static void open(Context context, SshHost host) {
@@ -105,6 +111,11 @@ public final class FileBrowserActivity extends AppCompatActivity {
 
     public static Intent chooseDownloadFolder(Context context) {
         return new Intent(context, FileBrowserActivity.class).putExtra(EXTRA_CHOOSE_FOLDER, true);
+    }
+
+    public static Intent chooseRemoteFolder(Context context, SshHost host, String initialDirectory) {
+        return transferIntent(context, host).putExtra(EXTRA_PICK_REMOTE_FOLDER, true)
+            .putExtra(EXTRA_REMOTE_FOLDER, initialDirectory);
     }
 
     public static Intent downloadIntent(Context context, SshHost host, List<String> sources) {
@@ -135,12 +146,40 @@ public final class FileBrowserActivity extends AppCompatActivity {
             permissionPending = state.getBoolean(STATE_PERMISSION_PENDING);
             pickingFolder = state.getBoolean(STATE_PICKING);
         }
-        if (!folderFlow || pickingFolder) {
+        pickingRemoteFolder = transferHost != null && getIntent().getBooleanExtra(EXTRA_PICK_REMOTE_FOLDER, false);
+        if (pickingRemoteFolder) {
+            pickingFolder = true;
+            if (state == null) path = getIntent().getStringExtra(EXTRA_REMOTE_FOLDER);
+            buildUi();
+            pickerLock = new AppLock(this, () -> {
+                listingRequest++;
+                browserContent.setVisibility(View.INVISIBLE);
+            }, () -> {
+                browserContent.setVisibility(View.VISIBLE);
+                load(path);
+            });
+        } else if (!folderFlow || pickingFolder) {
             buildUi();
             load(path);
         } else if (!permissionPending) {
             resolveDownloadFolder(true);
         }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        updatePasteBar();
+        if (pickerLock != null) {
+            pickerLock.onResume();
+            if (!pickerLock.isLocked() && listingRequest == 0) load(path);
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        if (pickerLock != null) pickerLock.onStop();
+        super.onStop();
     }
 
     private void resolveDownloadFolder(boolean requestPermission) {
@@ -232,12 +271,6 @@ public final class FileBrowserActivity extends AppCompatActivity {
     }
 
     @Override
-    protected void onResume() {
-        super.onResume();
-        updatePasteBar();
-    }
-
-    @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putString(STATE_PATH, path);
@@ -253,7 +286,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
 
     @Override
     public void onBackPressed() {
-        if (folderFlow) { finish(); return; }
+        if (folderFlow || (pickerLock != null && pickerLock.isLocked())) { finish(); return; }
         if (!selected.isEmpty()) { selected.clear(); refreshSelection(); return; }
         if (!path.isEmpty() && !path.equals("/")) { load(FileCommands.parent(path)); return; }
         super.onBackPressed();
@@ -274,12 +307,13 @@ public final class FileBrowserActivity extends AppCompatActivity {
         LinearLayout top = bar();
         // Always-visible way back to the terminal: Back only walks up folders.
         top.addView(button("✕", v -> finish(), false));
-        TextView title = label(pickingFolder ? getString(R.string.download_folder)
+        TextView title = label(pickingRemoteFolder ? getString(R.string.share_upload_folder)
+            : pickingFolder ? getString(R.string.download_folder)
             : getString(R.string.files_title) + " · " + backend.label(), 18, R.color.terminal_home_text);
         title.setTypeface(null, Typeface.BOLD);
         top.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         top.addView(button(getString(R.string.files_up), v -> { if (!path.equals("/")) load(FileCommands.parent(path)); }, false));
-        top.addView(button(getString(R.string.files_more), v -> showMore(), false));
+        if (!pickingRemoteFolder) top.addView(button(getString(R.string.files_more), v -> showMore(), false));
         root.addView(top);
 
         HorizontalScrollView crumbScroll = new HorizontalScrollView(this);
@@ -329,10 +363,17 @@ public final class FileBrowserActivity extends AppCompatActivity {
         root.addView(pasteBar);
         if (pickingFolder) {
             chooseFolderButton = button(getString(R.string.download_use_folder),
-                v -> acceptDownloadFolder(new File(path)), false);
+                v -> {
+                    if (pickingRemoteFolder) {
+                        if (pickerLock.isLocked()) return;
+                        setResult(RESULT_OK, new Intent().putExtra(EXTRA_REMOTE_FOLDER, path));
+                        finish();
+                    } else acceptDownloadFolder(new File(path));
+                }, false);
             root.addView(chooseFolderButton);
         }
 
+        browserContent = root;
         setContentView(root);
     }
 
@@ -462,14 +503,16 @@ public final class FileBrowserActivity extends AppCompatActivity {
             if (request != listingRequest) return;
             if (!r.ok()) {
                 status.setText(R.string.files_error);
-                showError(r.out);
+                if (pickingRemoteFolder) status.setText(r.out.isEmpty() ? getString(R.string.files_error) : r.out);
+                else showError(r.out);
                 return;
             }
             long started = android.os.SystemClock.elapsedRealtime();
             FileCommands.Listing l = FileCommands.parse(r.out);
             if (!l.path.startsWith("/") || r.out.indexOf('\0') < 0) {
                 status.setText(R.string.files_error);
-                showError(null);
+                if (pickingRemoteFolder) status.setText(R.string.files_error);
+                else showError(null);
                 return;
             }
             path = l.path;

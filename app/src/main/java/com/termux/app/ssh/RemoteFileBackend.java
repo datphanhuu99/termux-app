@@ -5,6 +5,8 @@ import android.content.Context;
 import com.termux.app.files.FileBackend;
 import com.termux.shared.termux.TermuxConstants;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 
@@ -56,6 +58,13 @@ public final class RemoteFileBackend extends FileBackend {
                 .append("mv -T -- ").append(shellQuote(item)).append(' ').append(shellQuote(complete)).append('\n');
         }
         return script.toString();
+    }
+
+    public static String uploadSharedFile(Context context, SshHost host, File source, String destination,
+                                          SshAttachmentUpload.ProgressListener progress)
+        throws IOException, InterruptedException {
+        String script = SshCommandBuilder.sharedUploadScript(host, source.getAbsolutePath(), source.getName(), destination);
+        return SshAttachmentUpload.runUpload(context, source, script, progress);
     }
 
     public static String uploadScript(SshHost host, List<String> localPaths, String remoteDir) {

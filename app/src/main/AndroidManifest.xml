@@ -139,24 +139,36 @@
             tools:targetApi="n">
         </activity>
 
+        <activity
+            android:name=".app.api.file.ShareReceiverActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="${TERMUX_PACKAGE_NAME}.filereceiver"
+            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar" />
+
+        <activity
+            android:name=".app.api.file.SharedUploadService$RetryActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar" />
+
+        <service
+            android:name=".app.api.file.SharedUploadService"
+            android:exported="false" />
+
+        <receiver
+            android:name=".app.api.file.SharedUploadService$DiscardReceiver"
+            android:exported="false" />
+
         <activity-alias
             android:name=".app.api.file.FileShareReceiverActivity"
             android:exported="true"
-            android:targetActivity=".app.api.file.FileReceiverActivity">
-
-            <!-- Accept multiple file types when sending. -->
+            android:targetActivity=".app.api.file.ShareReceiverActivity">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
-
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
-
-                <data android:mimeType="application/*" />
-                <data android:mimeType="audio/*" />
-                <data android:mimeType="image/*" />
-                <data android:mimeType="message/*" />
-                <data android:mimeType="multipart/*" />
-                <data android:mimeType="text/*" />
-                <data android:mimeType="video/*" />
+                <data android:mimeType="*/*" />
             </intent-filter>
         </activity-alias>
 

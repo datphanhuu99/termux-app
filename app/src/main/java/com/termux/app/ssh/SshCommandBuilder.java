@@ -134,6 +134,38 @@ public final class SshCommandBuilder {
             + sharedConnectionOptions(host);
     }
 
+    /** Stage with SFTP and publish on the remote filesystem without replacing an existing path. */
+    static String sharedUploadScript(SshHost host, String source, String name, String destination) {
+        String ssh = "ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes "
+            + sshOptions(host) + sharedConnectionOptions(host) + " "
+            + shellQuote(sshTarget(host)) + " ";
+        String folder = SharedUploadPaths.directoryOperand(destination);
+        String prepare = "set -e; umask 077; unset CDPATH; mkdir -p -- " + folder + "; cd -- " + folder
+            + "; mktemp -d \"${PWD%/}/.termux-share.XXXXXXXX\"";
+        String scp = scpUploadCommand(host, false)
+            + " -o BatchMode=yes -o StrictHostKeyChecking=yes -- " + shellQuote(source)
+            + " " + shellQuote(scpTargetPrefix(host)) + "\"$stage/file\"";
+        return "set -e\n"
+            + "command -v scp >/dev/null || { echo 'Install OpenSSH in Termux (pkg install openssh)' >&2; exit 1; }\n"
+            + "stage=$(timeout -k 2 25 " + ssh + shellQuote(prepare) + ")\n"
+            + "case \"$stage\" in /*/.termux-share.*|/.termux-share.*) ;; *) echo 'Invalid remote staging path' >&2; exit 1;; esac\n"
+            + "case \"$stage\" in *[[:cntrl:]]*) echo 'Invalid remote staging path' >&2; exit 1;; esac\n"
+            + "dir=${stage%/*}; dir=${dir:-/}\n"
+            + "remote() { local limit=$1; shift; timeout -k 2 \"$limit\" " + ssh + "\"stage='$(printf '%s' \"$stage\" | sed \"s/'/'\\\\\\\\''/g\")'; "
+            + "dir='$(printf '%s' \"$dir\" | sed \"s/'/'\\\\\\\\''/g\")'; $1\"; }\n"
+            + "trap 'remote 10 \"rm -f -- \\\"$stage/file\\\"; rmdir -- \\\"$stage\\\"\" >/dev/null 2>&1 || true' EXIT\n"
+            + "trap 'kill \"$upload\" \"$monitor\" 2>/dev/null || true; exit 143' TERM\n"
+            + scp + " &\nupload=$!\n"
+            + "(while sleep 1 && kill -0 \"$upload\" 2>/dev/null; do\n"
+            + "  bytes=$(remote 3 'stat -c %s -- \"$stage/file\"' 2>/dev/null) || continue\n"
+            + "  printf '\\nTERMUX_ATTACHMENT_BYTES=%s\\n' \"$bytes\"\n"
+            + "done) &\nmonitor=$!\n"
+            + "status=0; wait \"$upload\" || status=$?\n"
+            + "kill \"$monitor\" 2>/dev/null || true\n"
+            + "[ \"$status\" -eq 0 ] || exit \"$status\"\n"
+            + "remote 25 " + shellQuote(SharedUploadPaths.publishScript(name)) + "\n";
+    }
+
     private static final String PRESS_ENTER = "echo 'Press Enter to close.'; read -r _\n";
 
     /** Copy a remote file/folder using the destination prepared by the download flow. */

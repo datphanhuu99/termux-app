@@ -33,13 +33,19 @@ public final class AppLock {
 
     private final FragmentActivity activity;
     private final Runnable onLock;
+    private final Runnable onUnlock;
     private View cover;
     private long hiddenAt;
     private boolean unlockedOnce;
     private boolean prompting;
 
     public AppLock(FragmentActivity activity, Runnable onLock) {
+        this(activity, onLock, () -> {});
+    }
+
+    public AppLock(FragmentActivity activity, Runnable onLock, Runnable onUnlock) {
         this.activity = activity;
+        this.onUnlock = onUnlock;
         this.onLock = onLock;
     }
 
@@ -102,6 +108,7 @@ public final class AppLock {
         hiddenAt = 0;
         if (cover != null && cover.getParent() instanceof ViewGroup) ((ViewGroup) cover.getParent()).removeView(cover);
         cover = null;
+        onUnlock.run();
     }
 
     @SuppressWarnings("deprecation")
