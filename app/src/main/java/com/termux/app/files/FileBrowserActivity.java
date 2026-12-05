@@ -272,6 +272,8 @@ public final class FileBrowserActivity extends AppCompatActivity {
         root.setFitsSystemWindows(true);
 
         LinearLayout top = bar();
+        // Always-visible way back to the terminal: Back only walks up folders.
+        top.addView(button("✕", v -> finish(), false));
         TextView title = label(pickingFolder ? getString(R.string.download_folder)
             : getString(R.string.files_title) + " · " + backend.label(), 18, R.color.terminal_home_text);
         title.setTypeface(null, Typeface.BOLD);
