@@ -139,7 +139,20 @@ public final class TerminalAttachments {
                 Logger.logWarn("TerminalAttachments", "Attachment transfer failed: " + e.getClass().getSimpleName());
                 activity.runOnUiThread(() -> {
                     closeProgress();
-                    if (!activity.isDestroyed()) toast(R.string.attachment_failed);
+                    if (activity.isDestroyed() || activity.isFinishing()) return;
+                    if (host == null) {
+                        toast(R.string.attachment_failed);
+                    } else {
+                        String detail = e.getMessage();
+                        if (detail == null || detail.trim().isEmpty()) {
+                            detail = activity.getString(R.string.attachment_failed);
+                        }
+                        new AlertDialog.Builder(activity, R.style.TermuxTerminalLinkDialog)
+                            .setTitle(activity.getString(R.string.attachment_upload_failed, host.displayName()))
+                            .setMessage(detail)
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show();
+                    }
                 });
             }
         }, "TermuxAttachment").start();

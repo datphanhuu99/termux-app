@@ -491,8 +491,10 @@ public final class FileBrowserActivity extends AppCompatActivity {
         // Between machines: scp in a terminal session so progress is visible.
         String script;
         if (clip.remote && !backend.isRemote()) script = RemoteFileBackend.downloadScript(clip.host, clip.paths, path);
-        else if (!clip.remote && backend.isRemote()) script = RemoteFileBackend.uploadScript(((RemoteFileBackend) backend).host(), clip.paths, path);
-        else { showError(getString(R.string.files_cross_host)); return; }
+        else if (!clip.remote && backend.isRemote()) {
+            if (path.isEmpty()) return; // Wait until the remote listing provides an absolute destination.
+            script = RemoteFileBackend.uploadScript(((RemoteFileBackend) backend).host(), clip.paths, path);
+        } else { showError(getString(R.string.files_cross_host)); return; }
         if (clip.move) script += "echo '[files] move between machines copies only; delete the source manually if needed'\n";
         if (!SshLauncher.runInNewSession(this, getString(R.string.files_transfer),
             script + "echo 'Press Enter to close.'; read -r _\n")) return;

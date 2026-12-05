@@ -113,6 +113,27 @@ public final class SshCommandBuilder {
         return sshOptions(h).replace(" -p " + h.port, " -P " + h.port);
     }
 
+    /** ssh takes a bare IPv6 address, while scp requires brackets before the path separator. */
+    static String sshTarget(SshHost host) {
+        String address = host.host;
+        if (address.startsWith("[") && address.endsWith("]")) {
+            address = address.substring(1, address.length() - 1);
+        }
+        return host.user + "@" + address;
+    }
+
+    static String scpTargetPrefix(SshHost host) {
+        String address = sshTarget(host).substring(host.user.length() + 1);
+        if (address.indexOf(':') >= 0) address = "[" + address + "]";
+        return host.user + "@" + address + ":";
+    }
+
+    /** SFTP mode treats destination paths as data, including spaces and shell metacharacters. */
+    static String scpUploadCommand(SshHost host, boolean recursive) {
+        return "scp -s " + (recursive ? "-r " : "") + scpOptions(host)
+            + sharedConnectionOptions(host);
+    }
+
     /** Local folder for downloads: shared Download/termux-ssh when storage is set up, else ~/downloads. */
     private static final String PICK_DOWNLOAD_DIR =
         "if [ ! -d ~/storage/downloads ]; then echo '[ssh] requesting storage permission (termux-setup-storage)...'; termux-setup-storage; sleep 4; fi\n"
@@ -136,11 +157,14 @@ public final class SshCommandBuilder {
         if (!dir.endsWith("/")) dir = dir + "/";
         return ENSURE_SSH
             + "src=" + shellQuote(localPath) + "\n"
-            + "dst=" + shellQuote(h.user + "@" + h.host + ":" + dir) + "\n"
+            + "dst=" + shellQuote(scpTargetPrefix(h) + dir) + "\n"
             + "echo \"[ssh] $src -> $dst\"\n"
-            + "if scp -r " + scpOptions(h) + " \"$src\" \"$dst\"; then echo '[ssh] upload done'; else echo '[ssh] upload failed'; fi\n"
+            + "status=0\n"
+            + scpUploadCommand(h, true) + " -- \"$src\" \"$dst\" || status=$?\n"
+            + "if [ \"$status\" -eq 0 ]; then echo '[ssh] upload done'; "
+            + "else echo \"[ssh] upload failed (exit $status)\" >&2; fi\n"
             + (deleteAfter ? "rm -rf \"$(dirname \"$src\")\"\n" : "")
-            + PRESS_ENTER;
+            + PRESS_ENTER + "exit \"$status\"\n";
     }
 
     /** Interactive sftp shell starting in the local download folder (get/put/ls/cd...). */

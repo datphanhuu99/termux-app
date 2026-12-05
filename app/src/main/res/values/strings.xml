@@ -334,6 +334,7 @@
     <string name="attachment_copy_progress">Copying attachment… %1$d%%</string>
     <string name="attachment_uploading">Uploading attachment to %1$s…</string>
     <string name="attachment_upload_progress">Uploading attachment to %1$s… %2$d%%</string>
+    <string name="attachment_upload_failed">Could not upload attachment to %1$s</string>
     <string name="attachment_failed">Could not attach the file. Check file access or the SSH connection.</string>
     <string name="attachment_path_copied">Attachment path copied to clipboard.</string>
     <string name="app_lock_title">App lock</string>

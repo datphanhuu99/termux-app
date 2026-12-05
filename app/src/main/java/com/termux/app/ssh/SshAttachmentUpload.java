@@ -29,36 +29,7 @@ public final class SshAttachmentUpload {
         String filename = source.getName();
         if (!filename.matches("[A-Za-z0-9._-]+")) throw new IOException("Invalid staged filename");
         String name = UUID.randomUUID() + "-" + filename;
-        String ipv6 = host.host.indexOf(':') >= 0 && !host.host.startsWith("[")
-            ? "[" + host.host + "]" : host.host;
-        String target = host.user + "@" + host.host;
-        String scpTarget = host.user + "@" + ipv6;
-        String options = " -o BatchMode=yes -o StrictHostKeyChecking=yes "
-            + SshCommandBuilder.sharedConnectionOptions(host);
-        String ssh = "ssh -T " + SshCommandBuilder.sshOptions(host) + options + " " + shellQuote(target) + " ";
-        String scp = "scp " + SshCommandBuilder.scpOptions(host) + options + " "
-            + shellQuote(source.getAbsolutePath()) + " ";
-        String partial = "\"$HOME/attachments/." + name + ".part\"";
-        String finished = "\"$HOME/attachments/" + name + "\"";
-        // Poll the partial file because scp suppresses its meter when launched without a PTY.
-        String stat = "stat -c %s " + partial + " 2>/dev/null || stat -f %z " + partial;
-        String script = "set -e\n"
-            + "timeout -k 2 20 " + ssh + shellQuote("umask 077; mkdir -p \"$HOME/attachments\"") + "\n"
-            + "trap " + shellQuote("timeout -k 2 10 " + ssh + shellQuote("rm -f " + partial)
-                + " >/dev/null 2>&1 || true") + " EXIT\n"
-            + scp + shellQuote(scpTarget + ":attachments/." + name + ".part") + " &\n"
-            + "upload=$!\n"
-            + "(while sleep 1 && kill -0 \"$upload\" 2>/dev/null; do\n"
-            + "  bytes=$(timeout -k 1 3 " + ssh + shellQuote(stat) + " 2>/dev/null) || continue\n"
-            + "  printf '\\n" + PROGRESS_MARKER + "%s\\n' \"$bytes\"\n"
-            + "done) &\n"
-            + "monitor=$!\n"
-            + "status=0; wait \"$upload\" || status=$?\n"
-            + "kill \"$monitor\" 2>/dev/null || true\n"
-            + "[ \"$status\" -eq 0 ] || exit \"$status\"\n"
-            + "timeout -k 2 20 " + ssh + shellQuote("mv " + partial + " " + finished
-                + " && printf '\\n" + PATH_MARKER + "%s\\n' " + finished) + "\n"
-            + "trap - EXIT\n";
+        String script = uploadScript(host, source.getAbsolutePath(), name);
         ProcessBuilder builder = new ProcessBuilder(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/bash", "-c", script);
         builder.environment().clear();
         builder.environment().putAll(new TermuxShellEnvironment().getEnvironment(context, false));
@@ -68,6 +39,7 @@ public final class SshAttachmentUpload {
         Process process = builder.start();
         String pathLine = "";
         int lastPercent = -1;
+        String diagnostic = "";
         try (BufferedReader output = new BufferedReader(new InputStreamReader(
             process.getInputStream(), StandardCharsets.UTF_8))) {
             process.getOutputStream().close();
@@ -81,13 +53,56 @@ public final class SshAttachmentUpload {
                         progress.onProgress(percent);
                         lastPercent = percent;
                     }
+                } else if (!line.trim().isEmpty()) {
+                    String printable = line.replaceAll("\\p{Cntrl}", " ").trim();
+                    diagnostic = printable.substring(0, Math.min(printable.length(), 300));
                 }
             }
-            if (process.waitFor() != 0) throw new IOException("SCP upload failed");
+            int status = process.waitFor();
+            if (status != 0) {
+                throw new IOException(diagnostic.isEmpty() ? "SSH transfer exited with status " + status : diagnostic);
+            }
             return validatePath(pathLine, name);
         } finally {
             process.destroy();
         }
+    }
+
+    static String uploadScript(SshHost host, String source, String name) {
+        String ssh = "ssh -T " + SshCommandBuilder.sshOptions(host)
+            + " -o BatchMode=yes -o StrictHostKeyChecking=yes"
+            + SshCommandBuilder.sharedConnectionOptions(host) + " "
+            + shellQuote(SshCommandBuilder.sshTarget(host)) + " ";
+        String scp = SshCommandBuilder.scpUploadCommand(host, false)
+            + " -o BatchMode=yes -o StrictHostKeyChecking=yes -- " + shellQuote(source) + " ";
+        String partial = "\"$HOME/attachments/." + name + ".part\"";
+        String finished = "\"$HOME/attachments/" + name + "\"";
+        // Poll the partial file because scp suppresses its meter when launched without a PTY.
+        String stat = "stat -c %s " + partial + " 2>/dev/null || stat -f %z " + partial;
+        return "set -e\n"
+            + "remote_dir=$(timeout -k 2 20 " + ssh
+            + shellQuote("umask 077; mkdir -p \"$HOME/attachments\" && cd \"$HOME/attachments\" && pwd -P") + ")\n"
+            + "case \"$remote_dir\" in\n"
+            + "  *[[:cntrl:]]*) echo 'Invalid remote attachment directory' >&2; exit 1;;\n"
+            + "  /*) ;;\n"
+            + "  *) echo 'Could not resolve remote attachment directory' >&2; exit 1;;\n"
+            + "esac\n"
+            + "trap " + shellQuote("timeout -k 2 10 " + ssh + shellQuote("rm -f " + partial)
+                + " >/dev/null 2>&1 || true") + " EXIT\n"
+            + scp + shellQuote(SshCommandBuilder.scpTargetPrefix(host))
+            + "\"${remote_dir%/}/." + name + ".part\" &\n"
+            + "upload=$!\n"
+            + "(while sleep 1 && kill -0 \"$upload\" 2>/dev/null; do\n"
+            + "  bytes=$(timeout -k 1 3 " + ssh + shellQuote(stat) + " 2>/dev/null) || continue\n"
+            + "  printf '\\n" + PROGRESS_MARKER + "%s\\n' \"$bytes\"\n"
+            + "done) &\n"
+            + "monitor=$!\n"
+            + "status=0; wait \"$upload\" || status=$?\n"
+            + "kill \"$monitor\" 2>/dev/null || true\n"
+            + "[ \"$status\" -eq 0 ] || exit \"$status\"\n"
+            + "timeout -k 2 20 " + ssh + shellQuote("mv " + partial + " " + finished
+                + " && printf '\\n" + PATH_MARKER + "%s\\n' " + finished) + "\n"
+            + "trap - EXIT\n";
     }
 
     static int uploadPercent(String output, long size) {

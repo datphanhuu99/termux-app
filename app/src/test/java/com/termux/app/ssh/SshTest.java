@@ -157,6 +157,43 @@ public class SshTest {
     }
 
     @Test
+    public void browserUploadPreservesLiteralPathsAndSavedConnection() {
+        SshHost ipv6 = new SshHost("", "dat", "2001:db8::1", 2222, "~/.ssh/id_ed25519", "");
+        String script = RemoteFileBackend.uploadScript(ipv6,
+            Arrays.asList("/local/a:b", "/local/it's here"), "/remote/it's here/");
+        assertTrue(script, script.contains("scp -s -r "));
+        assertTrue(script, script.contains("-P 2222"));
+        assertTrue(script, script.contains("-i ~/'.ssh/id_ed25519'"));
+        assertTrue(script, script.contains("-- '/local/a:b' '/local/it'\\''s here'"));
+        assertTrue(script, script.contains("'dat@[2001:db8::1]:/remote/it'\\''s here/'"));
+        assertTrue(script, script.contains("exit \"$status\""));
+    }
+
+    @Test
+    public void browserUploadWithEmptyDirectoryUsesRelativeDestination() {
+        String script = RemoteFileBackend.uploadScript(host(), Arrays.asList("/local/file"), "");
+        assertTrue(script, script.contains("'dat@192.168.1.10:./'"));
+    }
+
+    @Test
+    public void browserUploadFailureRemainsVisibleAndReturnsScpStatus() throws Exception {
+        String script = "scp() { echo 'Permission denied' >&2; return 17; }\n"
+            + RemoteFileBackend.uploadScript(host(), Arrays.asList("/local/file"), "/remote")
+            + "echo 'unexpected success'\n";
+        Process process = new ProcessBuilder("bash", "-c", script)
+            .redirectErrorStream(true).start();
+        process.getOutputStream().close();
+        String output;
+        try (java.util.Scanner scanner = new java.util.Scanner(process.getInputStream(), "UTF-8")) {
+            output = scanner.useDelimiter("\\A").next();
+        }
+        assertEquals(17, process.waitFor());
+        assertTrue(output, output.contains("Permission denied"));
+        assertTrue(output, output.contains("upload failed (exit 17)"));
+        assertFalse(output, output.contains("unexpected success"));
+    }
+
+    @Test
     public void transferScriptsUseScpPortAndQuotePaths() {
         String get = SshCommandBuilder.downloadScript(host(), "~/my dir/a'b; rm -rf /");
         assertTrue(get, get.contains("scp -r "));

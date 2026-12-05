@@ -30,7 +30,7 @@ public final class RemoteFileBackend extends FileBackend {
     static String sshCommand(SshHost host, String script) {
         return "ssh -T -o BatchMode=yes " + SshCommandBuilder.sshOptions(host)
             + SshCommandBuilder.sharedConnectionOptions(host) + " "
-            + shellQuote(host.user + "@" + host.host) + " " + shellQuote(script);
+            + shellQuote(SshCommandBuilder.sshTarget(host)) + " " + shellQuote(script);
     }
 
     @Override
@@ -41,7 +41,7 @@ public final class RemoteFileBackend extends FileBackend {
     /** Interactive shell on the host starting in dir. */
     public static String shellHereScript(SshHost host, String dir) {
         return "ssh -t " + SshCommandBuilder.sshOptions(host) + SshCommandBuilder.sharedConnectionOptions(host) + " "
-            + shellQuote(host.user + "@" + host.host) + " "
+            + shellQuote(SshCommandBuilder.sshTarget(host)) + " "
             + shellQuote("cd -- " + shellQuote(dir) + " && exec \"${SHELL:-sh}\" -l") + "\n";
     }
 
@@ -57,10 +57,14 @@ public final class RemoteFileBackend extends FileBackend {
     }
 
     public static String uploadScript(SshHost host, List<String> localPaths, String remoteDir) {
-        StringBuilder sb = new StringBuilder("set -e\nscp -r ").append(SshCommandBuilder.scpOptions(host))
-            .append(SshCommandBuilder.sharedConnectionOptions(host));
+        StringBuilder sb = new StringBuilder("if ").append(SshCommandBuilder.scpUploadCommand(host, true))
+            .append(" --");
         for (String p : localPaths) sb.append(' ').append(shellQuote(p));
-        return sb.append(' ').append(shellQuote(host.user + "@" + host.host + ":" + remoteDir + "/"))
-            .append("\necho '[files] upload done'\n").toString();
+        String dir = remoteDir.isEmpty() ? "./" : remoteDir;
+        if (!dir.endsWith("/")) dir += "/";
+        return sb.append(' ').append(shellQuote(SshCommandBuilder.scpTargetPrefix(host) + dir))
+            .append("\nthen\n  echo '[files] upload done'\nelse\n  status=$?\n")
+            .append("  echo \"[files] upload failed (exit $status)\" >&2\n")
+            .append("  echo 'Press Enter to close.'; read -r _\n  exit \"$status\"\nfi\n").toString();
     }
 }
