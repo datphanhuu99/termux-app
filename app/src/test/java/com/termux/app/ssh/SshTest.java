@@ -176,6 +176,15 @@ public class SshTest {
     }
 
     @Test
+    public void downloadUsesBracketedIpv6BeforeTheRemotePath() {
+        SshHost ipv6 = new SshHost("", "dat", "2001:db8::1", 2222, "", "");
+        String remote = "'dat@[2001:db8::1]:/remote/file'";
+        assertTrue(RemoteFileBackend.downloadScript(ipv6, Arrays.asList("/remote/file"), "/local")
+            .contains(remote));
+        assertTrue(SshCommandBuilder.downloadScript(ipv6, "/remote/file").contains(remote));
+    }
+
+    @Test
     public void browserUploadFailureRemainsVisibleAndReturnsScpStatus() throws Exception {
         String script = "scp() { echo 'Permission denied' >&2; return 17; }\n"
             + RemoteFileBackend.uploadScript(host(), Arrays.asList("/local/file"), "/remote")

@@ -145,7 +145,7 @@ public final class SshCommandBuilder {
     /** Recursively copy a remote file/folder into the local download folder. */
     public static String downloadScript(SshHost h, String remotePath) {
         return ENSURE_SSH + PICK_DOWNLOAD_DIR
-            + "src=" + shellQuote(h.user + "@" + h.host + ":" + remotePath) + "\n"
+            + "src=" + shellQuote(scpTargetPrefix(h) + remotePath) + "\n"
             + "echo \"[ssh] $src -> $dest\"\n"
             + "if scp -r " + scpOptions(h) + " \"$src\" \"$dest/\"; then echo \"[ssh] done, saved in $dest\"; else echo '[ssh] download failed'; fi\n"
             + PRESS_ENTER;

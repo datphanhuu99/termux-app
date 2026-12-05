@@ -67,6 +67,8 @@ public final class FileBrowserActivity extends AppCompatActivity {
 
     private LinearLayout breadcrumb, selectionBar, pasteBar;
     private TextView status, pasteLabel;
+    private Button pasteButton;
+    private boolean directoryReady;
     private Adapter adapter;
     private ProgressDialog progress;
     private int listingRequest;
@@ -169,7 +171,9 @@ public final class FileBrowserActivity extends AppCompatActivity {
         pasteBar = bar();
         pasteLabel = label("", 14, R.color.terminal_home_text);
         pasteBar.addView(pasteLabel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        pasteBar.addView(button(getString(R.string.files_paste), v -> paste(), false));
+        pasteButton = button(getString(R.string.files_paste), v -> paste(), false);
+        pasteButton.setEnabled(false);
+        pasteBar.addView(pasteButton);
         pasteBar.addView(button(getString(android.R.string.cancel), v -> { sClip = null; updatePasteBar(); }, false));
         root.addView(pasteBar);
 
@@ -289,6 +293,8 @@ public final class FileBrowserActivity extends AppCompatActivity {
 
     private void load(String target) {
         int request = ++listingRequest;
+        directoryReady = false;
+        pasteButton.setEnabled(false);
         entries.clear();
         selected.clear();
         refreshSelection();
@@ -308,6 +314,8 @@ public final class FileBrowserActivity extends AppCompatActivity {
                 return;
             }
             path = l.path;
+            directoryReady = true;
+            pasteButton.setEnabled(true);
             entries.clear();
             entries.addAll(l.entries);
             FileCommands.sort(entries, sortMode);
@@ -482,7 +490,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
 
     private void paste() {
         Clip clip = sClip;
-        if (clip == null) return;
+        if (clip == null || !directoryReady) return;
         if (clip.backendKey.equals(backend.key())) {
             String script = clip.move ? FileCommands.move(clip.paths, path) : FileCommands.copy(clip.paths, path);
             exec(backend, script, true, r -> { if (r.ok()) { sClip = null; updatePasteBar(); } load(path); });
@@ -492,7 +500,6 @@ public final class FileBrowserActivity extends AppCompatActivity {
         String script;
         if (clip.remote && !backend.isRemote()) script = RemoteFileBackend.downloadScript(clip.host, clip.paths, path);
         else if (!clip.remote && backend.isRemote()) {
-            if (path.isEmpty()) return; // Wait until the remote listing provides an absolute destination.
             script = RemoteFileBackend.uploadScript(((RemoteFileBackend) backend).host(), clip.paths, path);
         } else { showError(getString(R.string.files_cross_host)); return; }
         if (clip.move) script += "echo '[files] move between machines copies only; delete the source manually if needed'\n";

@@ -50,7 +50,7 @@ public final class RemoteFileBackend extends FileBackend {
         for (String p : remotePaths) {
             sb.append("scp -r ").append(SshCommandBuilder.scpOptions(host))
                 .append(SshCommandBuilder.sharedConnectionOptions(host)).append(' ')
-                .append(shellQuote(host.user + "@" + host.host + ":" + p)).append(' ')
+                .append(shellQuote(SshCommandBuilder.scpTargetPrefix(host) + p)).append(' ')
                 .append(shellQuote(localDir + "/")).append('\n');
         }
         return sb.append("echo '[files] download done'\n").toString();
