@@ -55,6 +55,7 @@ public final class QuickSessionSheet {
     private final Map<String, Map<String, Long>> seenByHost = new HashMap<>();
 
     private Dialog dialog;
+    private TextView castAction;
     private LinearLayout localRows;
     private LinearLayout remoteRows;
     private SshHost host;
@@ -71,7 +72,8 @@ public final class QuickSessionSheet {
 
     public void show() {
         TermuxService service = activity.getTermuxService();
-        if (dialog != null || service == null || activity.isShowingHome() || activity.isFinishing()) return;
+        if (dialog != null || service == null || activity.isShowingHome()
+            || activity.getAppLock().isLocked() || activity.isFinishing() || activity.isDestroyed()) return;
         host = SshLauncher.sessionHost(activity, service.getTermuxSessionForTerminalSession(activity.getCurrentSession()));
         remote = Collections.emptyList();
         remoteStatus = R.string.quick_sessions_loading;
@@ -100,6 +102,7 @@ public final class QuickSessionSheet {
         LinearLayout lists = column();
         scroll.addView(lists);
         surface.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        addTerminalActions(sheet, lists);
         lists.addView(localRows = column());
         lists.addView(remoteRows = column());
 
@@ -115,6 +118,7 @@ public final class QuickSessionSheet {
             cancelRemoteProbe();
             if (dialog == sheet) {
                 dialog = null;
+                castAction = null;
                 localRows = null;
                 remoteRows = null;
                 host = null;
@@ -125,6 +129,44 @@ public final class QuickSessionSheet {
         window.setLayout(-1, Math.min(dp(480), activity.getWindow().getDecorView().getHeight() * 2 / 3));
         refresh();
         if (host != null) loadRemote(null);
+    }
+
+    private void addTerminalActions(Dialog sheet, LinearLayout list) {
+        TermuxTerminalSessionActivityClient sessions = activity.getTermuxTerminalSessionClient();
+        TextView newSession = addAction(sheet, list, R.string.action_new_session,
+            () -> sessions.addNewSession(false, null));
+        newSession.setOnLongClickListener(v -> {
+            sheet.dismiss();
+            TextInputDialogUtils.textInput(activity, R.string.title_create_named_session, null,
+                R.string.action_create_named_session_confirm, name -> sessions.addNewSession(false, name),
+                R.string.action_new_session_failsafe, name -> sessions.addNewSession(true, name),
+                -1, null, null);
+            return true;
+        });
+        addAction(sheet, list, R.string.action_config_menu_settings, activity::openSettings);
+        TextView keyboard = addAction(sheet, list, R.string.action_toggle_soft_keyboard,
+            activity.getTermuxTerminalViewClient()::onToggleSoftKeyboardRequest);
+        keyboard.setOnLongClickListener(v -> {
+            sheet.dismiss();
+            activity.toggleTerminalToolbar();
+            return true;
+        });
+        castAction = addAction(sheet, list, activity.getExternalDisplayAction(), activity::toggleExternalDisplay);
+    }
+
+    private TextView addAction(Dialog sheet, LinearLayout list, int title, Runnable callback) {
+        TextView item = action(title);
+        item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setOnClickListener(v -> {
+            sheet.dismiss();
+            callback.run();
+        });
+        list.addView(item);
+        return item;
+    }
+
+    public void refreshExternalDisplayAction() {
+        if (castAction != null) castAction.setText(activity.getExternalDisplayAction());
     }
 
     public void dismiss() {

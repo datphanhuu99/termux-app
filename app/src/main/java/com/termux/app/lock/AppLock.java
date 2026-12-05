@@ -51,6 +51,10 @@ public final class AppLock {
         return prefs().getInt(TIMEOUT, -1);
     }
 
+    public boolean isLocked() {
+        return cover != null;
+    }
+
     public void onStop() {
         if (cover == null) hiddenAt = SystemClock.elapsedRealtime();
     }

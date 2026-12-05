@@ -11,7 +11,6 @@ import android.graphics.Typeface;
 import android.media.AudioAttributes;
 import android.media.SoundPool;
 import android.text.TextUtils;
-import android.widget.ListView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -44,7 +43,6 @@ import java.util.Properties;
 public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionClientBase {
 
     private final TermuxActivity mActivity;
-    private final Runnable mScrollToCurrentSession = this::scrollToCurrentSession;
 
     private static final int MAX_SESSIONS = 8;
 
@@ -148,9 +146,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             // and don't want an annoying toast for that.
             mActivity.showToast(toToastTitle(updatedSession), true);
         }
-
-        // OSC titles appear in the drawer, while tabs and quick sessions use session names.
-        mActivity.refreshSessionDrawer();
     }
 
     @Override
@@ -326,9 +321,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             mActivity.onTerminalSessionSelected(session);
         }
 
-        // We call the following even when the session is already being displayed since config may
-        // be stale, like current session not selected or scrolled to.
-        checkAndScrollToSession(session);
         updateBackgroundColor();
     }
 
@@ -417,7 +409,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         if (newTermuxSession == null) return;
 
         mActivity.openSession(newTermuxSession.getTerminalSession());
-        mActivity.getDrawer().closeDrawers();
     }
 
     public void setCurrentStoredSession() {
@@ -466,6 +457,30 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         removeSession(finishedSession, false);
     }
 
+    public boolean showSessionActions(TerminalSession session, int position) {
+        String name = session.mSessionName == null || session.mSessionName.isEmpty()
+            ? "[" + (position + 1) + "]" : session.mSessionName;
+        String[] actions = {mActivity.getString(R.string.action_session_rename),
+            mActivity.getString(R.string.action_session_close)};
+        new AlertDialog.Builder(mActivity)
+            .setTitle(name)
+            .setItems(actions, (dialog, action) -> {
+                if (action == 0) {
+                    renameSession(session);
+                } else {
+                    new AlertDialog.Builder(mActivity)
+                        .setMessage(mActivity.getString(R.string.title_session_close_confirm, name))
+                        .setPositiveButton(R.string.action_session_close, (confirmation, button) -> {
+                            closeSession(session);
+                            termuxSessionListNotifyUpdated();
+                        })
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show();
+                }
+            }).show();
+        return true;
+    }
+
     public void closeSession(TerminalSession session) {
         removeSession(session, true);
     }
@@ -498,33 +513,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     public void termuxSessionListNotifyUpdated() {
         mActivity.termuxSessionListNotifyUpdated();
     }
-
-    public void checkAndScrollToSession(TerminalSession session) {
-        if (!mActivity.isVisible()) return;
-        TermuxService service = mActivity.getTermuxService();
-        if (service == null) return;
-
-        final int indexOfSession = service.getIndexOfSession(session);
-        if (indexOfSession < 0) return;
-        final ListView termuxSessionsListView = mActivity.findViewById(R.id.terminal_sessions_list);
-        if (termuxSessionsListView == null) return;
-
-        termuxSessionsListView.setItemChecked(indexOfSession, true);
-        // Allow newly added rows to lay out, keeping only the latest scroll request.
-        termuxSessionsListView.removeCallbacks(mScrollToCurrentSession);
-        termuxSessionsListView.postDelayed(mScrollToCurrentSession, 1000);
-    }
-
-    private void scrollToCurrentSession() {
-        if (!mActivity.isVisible()) return;
-        TermuxService service = mActivity.getTermuxService();
-        TerminalSession current = mActivity.getCurrentSession();
-        if (service == null || current == null) return;
-        int index = service.getIndexOfSession(current);
-        ListView sessions = mActivity.findViewById(R.id.terminal_sessions_list);
-        if (sessions != null && index >= 0) sessions.smoothScrollToPosition(index);
-    }
-
 
     String toToastTitle(TerminalSession session) {
         TermuxService service = mActivity.getTermuxService();

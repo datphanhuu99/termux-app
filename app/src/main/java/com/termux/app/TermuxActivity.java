@@ -1,6 +1,5 @@
 package com.termux.app;
 
-import android.annotation.SuppressLint;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
@@ -26,7 +25,6 @@ import android.view.WindowManager;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.ImageButton;
-import android.widget.ListView;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -63,11 +61,9 @@ import com.termux.app.activities.HelpActivity;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.shared.termux.crash.TermuxCrashUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
-import com.termux.app.terminal.TermuxSessionsListViewController;
 import com.termux.app.terminal.io.TerminalToolbarViewPager;
 import com.termux.app.terminal.TermuxTerminalViewClient;
 import com.termux.shared.termux.extrakeys.ExtraKeysView;
-import com.termux.shared.termux.interact.TextInputDialogUtils;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxUtils;
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
@@ -86,7 +82,6 @@ import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.widget.ImageViewCompat;
-import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.viewpager.widget.ViewPager;
 
 import java.util.Arrays;
@@ -157,11 +152,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The client for the {@link #mExtraKeysView}.
      */
     TermuxTerminalExtraKeys mTermuxTerminalExtraKeys;
-
-    /**
-     * The termux sessions list controller.
-     */
-    TermuxSessionsListViewController mTermuxSessionListViewController;
 
     /**
      * The {@link TermuxActivity} broadcast receiver for various things like terminal style configuration changes.
@@ -317,19 +307,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             && savedInstanceState.getBoolean(ARG_NAVIGATION_GESTURES));
         setTerminalToolbarView(savedInstanceState);
 
-        setSettingsButtonView();
-
-        setNewSessionButtonView();
-
-        setToggleKeyboardView();
-
         setExternalDisplayViews();
 
         mHome = findViewById(R.id.termux_home);
         mQuickSessions = new QuickSessionSheet(this);
         mSuggestionBar = new com.termux.app.suggest.SuggestionBar(this,
             findViewById(R.id.terminal_suggestions_scroll), findViewById(R.id.terminal_suggestions));
-        findViewById(R.id.terminal_menu_button).setOnClickListener(v -> mQuickSessions.show());
+        findViewById(R.id.terminal_menu_button).setOnClickListener(v -> showQuickSessions());
         boolean showHome = savedInstanceState == null
             ? shouldShowHome(getIntent())
             : savedInstanceState.getBoolean(ARG_SHOWING_HOME);
@@ -441,7 +425,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         removeTermuxActivityRootViewGlobalLayoutListener();
 
         unregisterTermuxActivityBroadcastReceiver();
-        getDrawer().closeDrawers();
     }
 
     @Override
@@ -512,8 +495,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (isDestroyed() || isFinishing() || mIsInvalidState) return;
         mTermuxService = ((TermuxService.LocalBinder) service).service;
 
-        setTermuxSessionsListView();
-
         final Intent intent = getIntent();
         setIntent(null);
 
@@ -580,7 +561,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTermuxTerminalViewClient.onStop();
         mTerminalView.stopTextSelectionMode();
         KeyboardUtils.hideSoftKeyboard(this, mTerminalView);
-        getDrawer().closeDrawers();
         findViewById(R.id.activity_termux_root_relative_layout).setVisibility(View.GONE);
         mHome.setVisibility(View.VISIBLE);
         renderHome();
@@ -708,14 +688,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         refreshQuickSessions();
     }
 
+    public void showQuickSessions() {
+        if (mQuickSessions != null) mQuickSessions.show();
+    }
+
     public void refreshQuickSessions() {
         if (mQuickSessions != null) mQuickSessions.refresh();
     }
 
-    public void showSessionActions(TerminalSession session, int index) {
-        if (mTermuxSessionListViewController != null) {
-            mTermuxSessionListViewController.showSessionActions(session, index);
-        }
+    public boolean showSessionActions(TerminalSession session, int index) {
+        return mTermuxTerminalSessionActivityClient.showSessionActions(session, index);
     }
 
     @Override
@@ -733,7 +715,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         ExternalDisplayController controller = mExternalDisplayController;
         if (controller == null || !controller.isPresenting() || !event.isFromSource(InputDevice.SOURCE_MOUSE))
             return false;
-        if (mShowingHome || !mTerminalView.isShown() || getDrawer().isDrawerVisible(Gravity.LEFT)) {
+        if (mAppLock.isLocked() || mShowingHome || !mTerminalView.isShown()) {
             controller.cancelMouseInput();
             return false;
         }
@@ -748,9 +730,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mExternalDisplayController != null) mExternalDisplayController.cancelMouseInput();
             mSessionEdgeConsumed = false;
             mSessionEdgeCandidate = false;
-            if (mQuickSessions != null && mTermuxService != null && !mShowingHome
+            if (mQuickSessions != null && mTermuxService != null && !mShowingHome && !mAppLock.isLocked()
                 && (mExternalDisplayController == null || !mExternalDisplayController.isTouchpadEnabled())
-                && !getDrawer().isDrawerVisible(Gravity.LEFT) && !mTerminalView.isSelectingText()) {
+                && !mTerminalView.isSelectingText()) {
                 int[] location = new int[2];
                 mTerminalView.getLocationOnScreen(location);
                 WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(mTerminalView);
@@ -793,7 +775,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTermuxService == null) return;
         TerminalSessionTabs tabs = findViewById(R.id.terminal_tabs_scroll);
         tabs.render(mTermuxService.getTermuxSessions(), getCurrentSession(), this::openSession,
-            mTermuxSessionListViewController::showSessionActions);
+            this::showSessionActions);
     }
 
     @Override
@@ -803,8 +785,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Respect being stopped from the {@link TermuxService} notification action.
         finishActivityIfNotFinishing();
     }
-
-
 
 
 
@@ -870,13 +850,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mTermuxTerminalSessionActivityClient.onCreate();
     }
 
-    private void setTermuxSessionsListView() {
-        ListView termuxSessionsListView = findViewById(R.id.terminal_sessions_list);
-        mTermuxSessionListViewController = new TermuxSessionsListViewController(this, mTermuxService.getTermuxSessions());
-        termuxSessionsListView.setAdapter(mTermuxSessionListViewController);
-        termuxSessionsListView.setOnItemClickListener(mTermuxSessionListViewController);
-        termuxSessionsListView.setOnItemLongClickListener(mTermuxSessionListViewController);
-    }
 
 
 
@@ -947,29 +920,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
 
 
-    private void setSettingsButtonView() {
-        ImageButton settingsButton = findViewById(R.id.settings_button);
-        settingsButton.setOnClickListener(v -> {
-            ActivityUtils.startActivity(this, new Intent(this, SettingsActivity.class));
-        });
-    }
-
-    private void setNewSessionButtonView() {
-        View newSessionButton = findViewById(R.id.new_session_button);
-        newSessionButton.setOnClickListener(v -> mTermuxTerminalSessionActivityClient.addNewSession(false, null));
-        newSessionButton.setOnLongClickListener(v -> {
-            TextInputDialogUtils.textInput(TermuxActivity.this, R.string.title_create_named_session, null,
-                R.string.action_create_named_session_confirm, text -> mTermuxTerminalSessionActivityClient.addNewSession(false, text),
-                R.string.action_new_session_failsafe, text -> mTermuxTerminalSessionActivityClient.addNewSession(true, text),
-                -1, null, null);
-            return true;
-        });
-    }
 
     private void setExternalDisplayViews() {
         ExternalDisplayController controller = mExternalDisplayController;
         if (controller == null) return;
-        TextView button = findViewById(R.id.external_display_button);
         ImageButton castButton = findViewById(R.id.terminal_external_display_button);
         View bar = findViewById(R.id.external_display_bar);
         TextView status = findViewById(R.id.external_display_status);
@@ -979,10 +933,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (checked) mTerminalView.stopTextSelectionMode();
         });
         mTerminalView.setOnTouchListener(controller.getTouchpadGestureListener());
-        button.setOnClickListener(v -> {
-            getDrawer().closeDrawers();
-            toggleExternalDisplay();
-        });
         castButton.setOnClickListener(v -> toggleExternalDisplay());
         findViewById(R.id.external_display_text_smaller).setOnClickListener(v -> {
             if (mExternalDisplayController != null) mExternalDisplayController.decreaseTextSize();
@@ -996,9 +946,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             public void onPresentationStateChanged(boolean presenting, @Nullable String displayName) {
                 if (mExternalDisplayController == null) return;
                 mTerminalView.setSizeOwner(!presenting);
-                int action = presenting ? R.string.action_stop_external_display : R.string.action_external_display;
-                button.setText(action);
-                castButton.setContentDescription(getString(action));
+                castButton.setContentDescription(getString(getExternalDisplayAction()));
+                if (mQuickSessions != null) mQuickSessions.refreshExternalDisplayAction();
                 int tint = presenting ? R.color.extra_keys_accent : R.color.terminal_home_text;
                 ImageViewCompat.setImageTintList(castButton, ColorStateList.valueOf(ContextCompat.getColor(TermuxActivity.this, tint)));
                 bar.setVisibility(presenting ? View.VISIBLE : View.GONE);
@@ -1014,9 +963,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
     }
 
-    private void toggleExternalDisplay() {
+    public int getExternalDisplayAction() {
+        return mExternalDisplayController != null && mExternalDisplayController.isPresenting()
+            ? R.string.action_stop_external_display : R.string.action_external_display;
+    }
+
+    public void toggleExternalDisplay() {
         ExternalDisplayController controller = mExternalDisplayController;
-        if (controller == null || isFinishing() || isDestroyed()) return;
+        if (controller == null || mAppLock.isLocked() || isFinishing() || isDestroyed()) return;
         if (!controller.hasExternalDisplay() && !controller.isPresenting()) {
             showToast(getString(R.string.msg_no_external_display), true);
         } else {
@@ -1028,30 +982,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mExternalDisplayController != null) mExternalDisplayController.stopPresenting();
     }
 
-    private void setToggleKeyboardView() {
-        for (int id : new int[]{R.id.toggle_keyboard_button, R.id.drawer_keyboard_button}) {
-            View button = findViewById(id);
-            button.setOnClickListener(v -> {
-                mTermuxTerminalViewClient.onToggleSoftKeyboardRequest();
-                getDrawer().closeDrawers();
-            });
-            button.setOnLongClickListener(v -> {
-                toggleTerminalToolbar();
-                return true;
-            });
-        }
-    }
 
 
 
-
-
-    @SuppressLint("RtlHardcoded")
     @Override
     public void onBackPressed() {
-        if (getDrawer().isDrawerOpen(Gravity.LEFT)) {
-            getDrawer().closeDrawers();
-        } else if (!mShowingHome) {
+        if (!mShowingHome) {
             showHome();
         } else {
             finishActivityIfNotFinishing();
@@ -1183,7 +1119,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 ActivityUtils.startActivity(this, new Intent(this, HelpActivity.class));
                 return true;
             case CONTEXT_MENU_SETTINGS_ID:
-                ActivityUtils.startActivity(this, new Intent(this, SettingsActivity.class));
+                openSettings();
                 return true;
             case CONTEXT_MENU_REPORT_ID:
                 mTermuxTerminalViewClient.reportIssueFromTranscript();
@@ -1335,9 +1271,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mExtraKeysView = extraKeysView;
     }
 
-    public DrawerLayout getDrawer() {
-        return (DrawerLayout) findViewById(R.id.drawer_layout);
-    }
 
 
     public ViewPager getTerminalToolbarViewPager() {
@@ -1357,12 +1290,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
 
-    public void refreshSessionDrawer() {
-        if (mTermuxSessionListViewController != null) mTermuxSessionListViewController.notifyDataSetChanged();
-    }
 
     public void termuxSessionListNotifyUpdated() {
-        refreshSessionDrawer();
         updateSessionTabs();
         refreshQuickSessions();
         if (mShowingHome && mIsVisible) renderHome();
@@ -1509,7 +1438,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTermuxTerminalViewClient != null)
             mTermuxTerminalViewClient.onReloadActivityStyling();
 
-        // To change the activity and drawer theme, activity needs to be recreated.
+        // Changing the theme requires recreating the activity.
         // It will destroy the activity, including all stored variables and views, and onCreate()
         // will be called again. Extra keys input text, terminal sessions and transcripts will be preserved.
         if (recreateActivity) {

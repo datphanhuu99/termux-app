@@ -20,202 +20,121 @@
             android:layout_marginVertical="0dp"
             android:orientation="vertical">
 
-            <androidx.drawerlayout.widget.DrawerLayout
-                android:id="@+id/drawer_layout"
+            <LinearLayout
                 android:layout_width="match_parent"
+                android:layout_height="match_parent"
                 android:layout_alignParentTop="true"
                 android:layout_above="@+id/terminal_suggestions_scroll"
                 android:layout_alignWithParentIfMissing="true"
-                android:layout_height="match_parent">
+                android:orientation="vertical">
 
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:orientation="vertical">
+                    android:layout_height="48dp"
+                    android:background="@color/extra_keys_surface"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:background="@color/extra_keys_surface"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <com.termux.app.terminal.TerminalSessionTabs
-                            android:id="@+id/terminal_tabs_scroll"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            android:scrollbars="none" />
-
-                        <ImageButton
-                            android:id="@+id/terminal_external_display_button"
-                            android:layout_width="48dp"
-                            android:layout_height="match_parent"
-                            android:background="?attr/selectableItemBackgroundBorderless"
-                            android:contentDescription="@string/action_external_display"
-                            android:src="@drawable/ic_cast"
-                            app:tint="@color/terminal_home_text" />
-
-                        <ImageButton
-                            android:id="@+id/terminal_menu_button"
-                            android:layout_width="48dp"
-                            android:layout_height="match_parent"
-                            android:background="?attr/selectableItemBackgroundBorderless"
-                            android:contentDescription="@string/action_config_menu_sessions"
-                            android:src="@drawable/ic_terminal_menu"
-                            app:tint="@color/terminal_home_text" />
-
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/external_display_bar"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:background="@color/extra_keys_surface"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingStart="8dp"
-                        android:visibility="gone">
-
-                        <TextView
-                            android:id="@+id/external_display_status"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:accessibilityLiveRegion="polite"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:textColor="@color/terminal_home_text" />
-
-                        <Button
-                            android:id="@+id/external_display_text_smaller"
-                            style="?android:attr/buttonBarButtonStyle"
-                            android:layout_width="48dp"
-                            android:layout_height="wrap_content"
-                            android:minHeight="48dp"
-                            android:contentDescription="@string/action_external_display_text_smaller"
-                            android:textColor="@color/terminal_home_text"
-                            android:text="A−"
-                            tools:ignore="HardcodedText" />
-
-                        <Button
-                            android:id="@+id/external_display_text_larger"
-                            style="?android:attr/buttonBarButtonStyle"
-                            android:layout_width="48dp"
-                            android:layout_height="wrap_content"
-                            android:minHeight="48dp"
-                            android:contentDescription="@string/action_external_display_text_larger"
-                            android:textColor="@color/terminal_home_text"
-                            android:text="A+"
-                            tools:ignore="HardcodedText" />
-
-                        <CheckBox
-                            android:id="@+id/external_display_touchpad"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:minHeight="48dp"
-                            android:saveEnabled="false"
-                            android:text="@string/action_external_display_touchpad"
-                            android:textColor="@color/terminal_home_text" />
-
-                        <Button
-                            android:id="@+id/external_display_stop"
-                            style="?android:attr/buttonBarButtonStyle"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:minHeight="48dp"
-                            android:textColor="@color/terminal_home_text"
-                            android:text="@string/action_stop_external_display" />
-                    </LinearLayout>
-
-                    <com.termux.view.TerminalView
-                        android:id="@+id/terminal_view"
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
+                    <com.termux.app.terminal.TerminalSessionTabs
+                        android:id="@+id/terminal_tabs_scroll"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
                         android:layout_weight="1"
-                        android:defaultFocusHighlightEnabled="false"
-                        android:focusableInTouchMode="true"
-                        android:scrollbarThumbVertical="@drawable/terminal_scroll_shape"
-                        android:scrollbars="vertical"
-                        tools:ignore="UnusedAttribute" />
+                        android:scrollbars="none" />
+
+                    <ImageButton
+                        android:id="@+id/terminal_external_display_button"
+                        android:layout_width="48dp"
+                        android:layout_height="match_parent"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/action_external_display"
+                        android:src="@drawable/ic_cast"
+                        app:tint="@color/terminal_home_text" />
+
+                    <ImageButton
+                        android:id="@+id/terminal_menu_button"
+                        android:layout_width="48dp"
+                        android:layout_height="match_parent"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/action_config_menu_sessions"
+                        android:src="@drawable/ic_terminal_menu"
+                        app:tint="@color/terminal_home_text" />
 
                 </LinearLayout>
 
                 <LinearLayout
-                    android:id="@+id/left_drawer"
-                    android:layout_width="240dp"
-                    android:layout_height="match_parent"
-                    android:layout_gravity="start"
-                    android:choiceMode="singleChoice"
-                    android:divider="@android:color/transparent"
-                    android:dividerHeight="0dp"
-                    android:descendantFocusability="blocksDescendants"
-                    android:orientation="vertical"
-                    android:background="?attr/termuxActivityDrawerBackground">
+                    android:id="@+id/external_display_bar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@color/extra_keys_surface"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="8dp"
+                    android:visibility="gone">
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
+                    <TextView
+                        android:id="@+id/external_display_status"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical">
-                        <ImageButton
-                            android:id="@+id/settings_button"
-                            android:layout_width="40dp"
-                            android:layout_height="40dp"
-                            android:src="@drawable/ic_settings"
-                            android:background="@null"
-                            android:contentDescription="@string/action_open_settings"
-                            app:tint="?attr/termuxActivityDrawerImageTint" />
-                        <ImageButton
-                            android:id="@+id/drawer_keyboard_button"
-                            android:layout_width="40dp"
-                            android:layout_height="40dp"
-                            android:src="@drawable/ic_keyboard"
-                            android:background="@null"
-                            android:contentDescription="@string/action_toggle_soft_keyboard"
-                            app:tint="?attr/termuxActivityDrawerImageTint" />
-                    </LinearLayout>
-
-                    <ListView
-                        android:id="@+id/terminal_sessions_list"
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
-                        android:layout_gravity="top"
                         android:layout_weight="1"
-                        android:choiceMode="singleChoice"
-                        android:longClickable="true" />
+                        android:accessibilityLiveRegion="polite"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="@color/terminal_home_text" />
 
-                    <LinearLayout
-                        style="?android:attr/buttonBarStyle"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/toggle_keyboard_button"
-                            style="?android:attr/buttonBarButtonStyle"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="@string/action_toggle_soft_keyboard" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/new_session_button"
-                            style="?android:attr/buttonBarButtonStyle"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="@string/action_new_session" />
-                    </LinearLayout>
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/external_display_button"
+                    <Button
+                        android:id="@+id/external_display_text_smaller"
                         style="?android:attr/buttonBarButtonStyle"
-                        android:layout_width="match_parent"
+                        android:layout_width="48dp"
                         android:layout_height="wrap_content"
                         android:minHeight="48dp"
-                        android:text="@string/action_external_display" />
+                        android:contentDescription="@string/action_external_display_text_smaller"
+                        android:textColor="@color/terminal_home_text"
+                        android:text="A−"
+                        tools:ignore="HardcodedText" />
+
+                    <Button
+                        android:id="@+id/external_display_text_larger"
+                        style="?android:attr/buttonBarButtonStyle"
+                        android:layout_width="48dp"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:contentDescription="@string/action_external_display_text_larger"
+                        android:textColor="@color/terminal_home_text"
+                        android:text="A+"
+                        tools:ignore="HardcodedText" />
+
+                    <CheckBox
+                        android:id="@+id/external_display_touchpad"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:saveEnabled="false"
+                        android:text="@string/action_external_display_touchpad"
+                        android:textColor="@color/terminal_home_text" />
+
+                    <Button
+                        android:id="@+id/external_display_stop"
+                        style="?android:attr/buttonBarButtonStyle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:textColor="@color/terminal_home_text"
+                        android:text="@string/action_stop_external_display" />
                 </LinearLayout>
 
-            </androidx.drawerlayout.widget.DrawerLayout>
+                <com.termux.view.TerminalView
+                    android:id="@+id/terminal_view"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:defaultFocusHighlightEnabled="false"
+                    android:focusableInTouchMode="true"
+                    android:scrollbarThumbVertical="@drawable/terminal_scroll_shape"
+                    android:scrollbars="vertical"
+                    tools:ignore="UnusedAttribute" />
+
+            </LinearLayout>
 
             <HorizontalScrollView
                 android:id="@+id/terminal_suggestions_scroll"

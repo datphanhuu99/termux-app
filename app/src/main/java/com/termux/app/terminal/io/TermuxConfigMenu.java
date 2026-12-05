@@ -1,20 +1,15 @@
 package com.termux.app.terminal.io;
 
-import android.annotation.SuppressLint;
 import android.content.Intent;
-import android.view.Gravity;
 import android.view.Menu;
 import android.view.View;
 import android.widget.PopupMenu;
-
-import androidx.drawerlayout.widget.DrawerLayout;
 
 import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.crash.CrashLogs;
 import com.termux.app.crash.CrashReporter;
 import com.termux.app.activities.ExtraKeysSettingsActivity;
-import com.termux.app.activities.SettingsActivity;
 import com.termux.shared.activity.ActivityUtils;
 
 /** Popup config menu opened by the "MENU" extra key. */
@@ -22,7 +17,7 @@ public final class TermuxConfigMenu {
 
     private static final int ID_SETTINGS = 1;
     private static final int ID_KEYBOARD = 2;
-    private static final int ID_DRAWER = 3;
+    private static final int ID_SESSIONS = 3;
     private static final int ID_RELOAD = 4;
     private static final int ID_EXTRA_KEYS = 5;
     private static final int ID_SSH_HOSTS = 6;
@@ -41,7 +36,6 @@ public final class TermuxConfigMenu {
         show(activity, anchor, null);
     }
 
-    @SuppressLint("RtlHardcoded")
     public static void show(TermuxActivity activity, View anchor, Runnable beforeAction) {
         if (activity == null || anchor == null) return;
         PopupMenu popup = new PopupMenu(activity, anchor);
@@ -57,12 +51,12 @@ public final class TermuxConfigMenu {
             ? R.string.suggest_turn_off : R.string.suggest_turn_on);
         menu.add(Menu.NONE, ID_APP_LOCK, 18, R.string.app_lock_title);
         menu.add(Menu.NONE, ID_KEYBOARD, 20, R.string.action_toggle_soft_keyboard);
-        menu.add(Menu.NONE, ID_DRAWER, 30, R.string.action_config_menu_sessions);
+        menu.add(Menu.NONE, ID_SESSIONS, 30, R.string.action_config_menu_sessions);
         menu.add(Menu.NONE, ID_CRASH_LOGS, 35, R.string.crash_logs_title);
         menu.add(Menu.NONE, ID_RELOAD, 40, R.string.action_config_menu_reload);
         popup.setOnMenuItemClickListener(item -> {
             CrashReporter.action("Configuration menu / " + item.getTitle());
-            if (beforeAction != null) beforeAction.run();
+            if (beforeAction != null && item.getItemId() != ID_SESSIONS) beforeAction.run();
             switch (item.getItemId()) {
                 case ID_CRASH_LOGS:
                     CrashLogs.show(activity);
@@ -74,7 +68,7 @@ public final class TermuxConfigMenu {
                     activity.showRecentClipboard();
                     return true;
                 case ID_SETTINGS:
-                    ActivityUtils.startActivity(activity, new Intent(activity, SettingsActivity.class));
+                    activity.openSettings();
                     return true;
                 case ID_SSH_HOSTS:
                     activity.openSshHosts(false);
@@ -98,9 +92,8 @@ public final class TermuxConfigMenu {
                     if (activity.getTermuxTerminalViewClient() != null)
                         activity.getTermuxTerminalViewClient().onToggleSoftKeyboardRequest();
                     return true;
-                case ID_DRAWER:
-                    DrawerLayout drawer = activity.getDrawer();
-                    if (drawer != null) drawer.openDrawer(Gravity.LEFT);
+                case ID_SESSIONS:
+                    activity.showQuickSessions();
                     return true;
                 case ID_RELOAD:
                     activity.reloadExtraKeys();
