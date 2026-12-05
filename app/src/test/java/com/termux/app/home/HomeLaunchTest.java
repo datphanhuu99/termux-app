@@ -86,6 +86,26 @@ public class HomeLaunchTest {
     }
 
     @Test
+    public void terminalBackExitsBlankScreenBeforeTheKeyboardHandlesIt() {
+        try (ActivityController<TermuxActivity> controller = Robolectric.buildActivity(
+            TermuxActivity.class, new Intent(Intent.ACTION_RUN)).create()) {
+            TermuxActivity activity = controller.get();
+            // Robolectric's input manager cannot register the casting listener in onStart.
+            activity.onResume();
+            activity.enterBlankScreen();
+            assertTrue(activity.isScreenBlank());
+
+            assertTrue(activity.getTerminalView().onKeyPreIme(KeyEvent.KEYCODE_BACK,
+                new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)));
+            assertTrue(activity.isScreenBlank());
+            assertTrue(activity.getTerminalView().onKeyPreIme(KeyEvent.KEYCODE_BACK,
+                new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)));
+            assertFalse(activity.isScreenBlank());
+            assertFalse(activity.isShowingHome());
+        }
+    }
+
+    @Test
     public void launcherShowsHomeAndHidesTerminal() {
         assertLaunchScreen(Intent.ACTION_MAIN, false, View.VISIBLE, View.GONE);
     }

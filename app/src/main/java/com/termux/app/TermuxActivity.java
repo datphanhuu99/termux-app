@@ -1243,7 +1243,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mBlankScreen != null && mBlankScreen.isActive();
     }
 
-    private boolean exitBlankScreen() {
+    public boolean exitBlankScreen() {
         return mBlankScreen != null && mBlankScreen.exit();
     }
 

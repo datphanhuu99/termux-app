@@ -45,6 +45,10 @@ public interface TerminalViewClient {
 
     boolean shouldBackButtonBeMappedToEscape();
 
+    default boolean onBackKeyPreIme(KeyEvent event) {
+        return false;
+    }
+
     boolean shouldEnforceCharBasedInput();
 
     default boolean shouldEnableImeTextEditing() {

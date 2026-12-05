@@ -987,6 +987,7 @@ public final class TerminalView extends View {
             mClient.logInfo(LOG_TAG, "onKeyPreIme(keyCode=" + keyCode + ", event=" + event + ")");
         if (keyCode == KeyEvent.KEYCODE_BACK) {
             cancelRequestAutoFill();
+            if (mClient.onBackKeyPreIme(event)) return true;
             if (isSelectingText()) {
                 stopTextSelectionMode();
                 return true;

@@ -395,12 +395,23 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
 
     @Override
+    public boolean onBackKeyPreIme(KeyEvent event) {
+        if (!mActivity.isScreenBlank()) return false;
+        if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
+            mActivity.exitBlankScreen();
+        }
+        return true;
+    }
+
+    @Override
     public boolean onKeyUp(int keyCode, KeyEvent e) {
-        // If emulator is not set, like if bootstrap installation failed and user dismissed the error
-        // dialog, then just exit the activity, otherwise they will be stuck in a broken state.
-        if (keyCode == KeyEvent.KEYCODE_BACK && mActivity.getTerminalView().mEmulator == null) {
-            mActivity.finishActivityIfNotFinishing();
-            return true;
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (mActivity.isScreenBlank()) return onBackKeyPreIme(e);
+            // Let Back leave a terminal that failed to initialize.
+            if (mActivity.getTerminalView().mEmulator == null) {
+                mActivity.finishActivityIfNotFinishing();
+                return true;
+            }
         }
 
         return handleVirtualKeys(keyCode, e, false);
