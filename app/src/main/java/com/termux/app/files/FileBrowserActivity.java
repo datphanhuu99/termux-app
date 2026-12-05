@@ -9,6 +9,7 @@ import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.widget.Toast;
 import android.text.InputType;
 import android.view.Gravity;
@@ -554,9 +555,21 @@ public final class FileBrowserActivity extends AppCompatActivity {
 
     private void showMore() {
         if (pickingFolder) {
+            boolean shared = DownloadFolder.hasStoragePermission(this);
+            List<String> items = new ArrayList<>();
+            items.add(getString(R.string.files_new_folder));
+            items.add(getString(R.string.files_refresh));
+            items.add(getString(R.string.download_termux_home));
+            if (shared) items.add(getString(R.string.download_shared_storage));
             new AlertDialog.Builder(this, R.style.TermuxTerminalLinkDialog)
-                .setItems(new String[]{getString(R.string.files_new_folder), getString(R.string.files_refresh)},
-                    (d, w) -> { if (w == 0) newFolder(); else load(path); }).show();
+                .setItems(items.toArray(new String[0]), (dialog, which) -> {
+                    switch (which) {
+                        case 0: newFolder(); break;
+                        case 1: load(path); break;
+                        case 2: load(TermuxConstants.TERMUX_HOME_DIR_PATH); break;
+                        case 3: load(Environment.getExternalStorageDirectory().getAbsolutePath()); break;
+                    }
+                }).show();
             return;
         }
         String[] items = {getString(R.string.files_new_folder), getString(R.string.files_sort),
