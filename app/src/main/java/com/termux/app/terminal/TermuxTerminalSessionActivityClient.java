@@ -43,6 +43,7 @@ import java.util.Properties;
 public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionClientBase {
 
     private final TermuxActivity mActivity;
+    private final Runnable mScrollToCurrentSession = this::scrollToCurrentSession;
 
     private static final int MAX_SESSIONS = 8;
 
@@ -495,8 +496,19 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         if (termuxSessionsListView == null) return;
 
         termuxSessionsListView.setItemChecked(indexOfSession, true);
-        // Delay is necessary otherwise sometimes scroll to newly added session does not happen
-        termuxSessionsListView.postDelayed(() -> termuxSessionsListView.smoothScrollToPosition(indexOfSession), 1000);
+        // Allow newly added rows to lay out, keeping only the latest scroll request.
+        termuxSessionsListView.removeCallbacks(mScrollToCurrentSession);
+        termuxSessionsListView.postDelayed(mScrollToCurrentSession, 1000);
+    }
+
+    private void scrollToCurrentSession() {
+        if (!mActivity.isVisible()) return;
+        TermuxService service = mActivity.getTermuxService();
+        TerminalSession current = mActivity.getCurrentSession();
+        if (service == null || current == null) return;
+        int index = service.getIndexOfSession(current);
+        ListView sessions = mActivity.findViewById(R.id.terminal_sessions_list);
+        if (sessions != null && index >= 0) sessions.smoothScrollToPosition(index);
     }
 
 
