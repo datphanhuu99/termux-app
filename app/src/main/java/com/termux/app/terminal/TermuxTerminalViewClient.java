@@ -345,11 +345,6 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
 
 
-    @Override
-    public void copyModeChanged(boolean copyMode) {
-    }
-
-
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent e, TerminalSession currentSession) {

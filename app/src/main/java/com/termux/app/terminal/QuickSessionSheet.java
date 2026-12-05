@@ -145,7 +145,7 @@ public final class QuickSessionSheet {
         });
         addAction(sheet, list, R.string.action_config_menu_settings, activity::openSettings);
         TextView keyboard = addAction(sheet, list, R.string.action_toggle_soft_keyboard,
-            activity.getTermuxTerminalViewClient()::onToggleSoftKeyboardRequest);
+            activity::toggleTerminalKeyboard);
         keyboard.setOnLongClickListener(v -> {
             sheet.dismiss();
             activity.toggleTerminalToolbar();

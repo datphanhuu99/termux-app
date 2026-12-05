@@ -219,6 +219,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private TermuxHomeView mHome;
     private QuickSessionSheet mQuickSessions;
+    private boolean mKeyboardTogglePending;
     private boolean mSessionEdgeCandidate;
     private boolean mSessionEdgeConsumed;
     private float mSessionEdgeX;
@@ -414,6 +415,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mExternalDisplayController != null) mExternalDisplayController.onStop();
 
         mIsVisible = false;
+        mKeyboardTogglePending = false;
         if (mQuickSessions != null) mQuickSessions.dismiss();
 
         if (mTermuxTerminalSessionActivityClient != null)
@@ -558,6 +560,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         stopExternalDisplay();
         if (mQuickSessions != null) mQuickSessions.dismiss();
         mShowingHome = true;
+        mKeyboardTogglePending = false;
         mTermuxTerminalViewClient.onStop();
         mTerminalView.stopTextSelectionMode();
         KeyboardUtils.hideSoftKeyboard(this, mTerminalView);
@@ -692,6 +695,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mQuickSessions != null) mQuickSessions.show();
     }
 
+    public void toggleTerminalKeyboard() {
+        if (!mIsVisible || mShowingHome || mAppLock.isLocked()
+            || isFinishing() || mTermuxTerminalViewClient == null) return;
+        // A dialog dismissal can return before the terminal window regains IME focus.
+        if (!hasWindowFocus()) {
+            mKeyboardTogglePending = true;
+            return;
+        }
+        mKeyboardTogglePending = false;
+        mTermuxTerminalViewClient.onToggleSoftKeyboardRequest();
+    }
+
     public void refreshQuickSessions() {
         if (mQuickSessions != null) mQuickSessions.refresh();
     }
@@ -709,6 +724,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (!hasFocus && mExternalDisplayController != null) mExternalDisplayController.cancelMouseInput();
+        if (hasFocus && mKeyboardTogglePending) {
+            mTerminalView.post(() -> {
+                if (mKeyboardTogglePending) toggleTerminalKeyboard();
+            });
+        }
     }
 
     private boolean dispatchCastMouseEvent(MotionEvent event) {

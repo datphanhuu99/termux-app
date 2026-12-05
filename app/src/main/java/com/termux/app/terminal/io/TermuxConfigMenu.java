@@ -89,8 +89,7 @@ public final class TermuxConfigMenu {
                     activity.getAttachments().configure();
                     return true;
                 case ID_KEYBOARD:
-                    if (activity.getTermuxTerminalViewClient() != null)
-                        activity.getTermuxTerminalViewClient().onToggleSoftKeyboardRequest();
+                    activity.toggleTerminalKeyboard();
                     return true;
                 case ID_SESSIONS:
                     activity.showQuickSessions();
