@@ -27,6 +27,7 @@ final class ScrcpySession implements Runnable {
 
     interface Listener extends ScrcpyDecoder.Listener {
         void retrying(String reason);
+        void controlReady(ScrcpyControlChannel channel);
     }
 
     private final Context context;
@@ -57,7 +58,10 @@ final class ScrcpySession implements Runnable {
     }
 
     private void closeSocket() {
-        Socket current = socket;
+        closeSocket(socket);
+    }
+
+    private static void closeSocket(Socket current) {
         if (current != null) {
             try {
                 current.close();
@@ -139,19 +143,28 @@ final class ScrcpySession implements Runnable {
             // A PTY and exec let adbd hang up the remote process when this shell closes.
             server = adb.start("-s", endpoint, "shell", "-tt",
                 "CLASSPATH=" + remotePath, "exec", "app_process", "/", "com.genymobile.scrcpy.Server", VERSION,
-                "scid=" + id, "tunnel_forward=true", "video_codec=h264", "audio=false", "control=false",
+                "scid=" + id, "tunnel_forward=true", "video_codec=h264", "audio=false", "control=true",
+                "clipboard_autosync=false",
                 "send_device_meta=false", "max_size=" + settings.size,
                 "video_bit_rate=" + (settings.bitrateKbps * 1000), "max_fps=" + settings.fps);
             ServerOutput output = new ServerOutput(server.getInputStream());
             output.start();
             BufferedInputStream video = openVideo(Integer.parseInt(port), server, output);
-            try (ScrcpyDecoder decoder = new ScrcpyDecoder(surface, listener)) {
+            Socket videoSocket = socket;
+            // In forward mode the server accepts video first and sends the dummy byte there only.
+            try (Socket controlSocket = new Socket();
+                 ScrcpyControlChannel control = new ScrcpyControlChannel(controlSocket, () -> closeSocket(videoSocket));
+                 ScrcpyDecoder decoder = new ScrcpyDecoder(surface, listener)) {
+                controlSocket.connect(new InetSocketAddress("127.0.0.1", Integer.parseInt(port)), 500);
+                controlSocket.setTcpNoDelay(true);
+                control.start();
                 activeDecoder = decoder;
                 checkActive();
                 VideoInput monitored = new VideoInput(video, decoder);
                 ScrcpyVideoStream stream = new ScrcpyVideoStream(new BufferedInputStream(monitored, 64 * 1024));
                 checkActive();
                 decoder.start(stream.width, stream.height, settings.size);
+                listener.controlReady(control);
                 monitored.streaming = true;
                 socket.setSoTimeout(100);
                 while (!isCancelled()) {

@@ -1,22 +1,27 @@
 package com.termux.app.remote;
 
-import android.content.Context;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.text.InputType;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.SurfaceHolder;
-import android.view.SurfaceView;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SwitchCompat;
 
 import com.termux.R;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -26,7 +31,9 @@ public final class RemoteViewerActivity extends AppCompatActivity implements Sur
     private static final String STATE_STATS = "show_video_stats";
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private VideoSurface video;
+    private final List<Button> controlButtons = new ArrayList<>();
+    private RemoteInputView video;
+    private ScrcpyControlChannel control;
     private TextView status;
     private TextView stats;
     private SwitchCompat showStats;
@@ -68,7 +75,7 @@ public final class RemoteViewerActivity extends AppCompatActivity implements Sur
         FrameLayout frame = new FrameLayout(this);
         frame.setBackgroundColor(Color.BLACK);
         content.addView(frame, new LinearLayout.LayoutParams(-1, 0, 1));
-        video = new VideoSurface(this);
+        video = new RemoteInputView(this);
         video.getHolder().addCallback(this);
         frame.addView(video, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
 
@@ -85,7 +92,89 @@ public final class RemoteViewerActivity extends AppCompatActivity implements Sur
         stats.setVisibility(enabled ? View.VISIBLE : View.GONE);
         showStats.setOnCheckedChangeListener((button, checked) ->
             stats.setVisibility(checked ? View.VISIBLE : View.GONE));
+        addControls(content);
         setContentView(content);
+    }
+
+    private void addControls(LinearLayout content) {
+        LinearLayout navigation = new LinearLayout(this);
+        addControl(navigation, R.string.remote_android_back, () -> {
+            video.send(ScrcpyControl.back(KeyEvent.ACTION_DOWN));
+            video.send(ScrcpyControl.back(KeyEvent.ACTION_UP));
+        });
+        addControl(navigation, R.string.remote_android_home, () -> pressKey(KeyEvent.KEYCODE_HOME));
+        addControl(navigation, R.string.remote_android_recents, () -> pressKey(KeyEvent.KEYCODE_APP_SWITCH));
+        addControl(navigation, R.string.remote_android_send_text, this::showTextDialog);
+        content.addView(navigation);
+
+        LinearLayout device = new LinearLayout(this);
+        addControl(device, R.string.remote_android_volume_down, () -> pressKey(KeyEvent.KEYCODE_VOLUME_DOWN));
+        addControl(device, R.string.remote_android_volume_up, () -> pressKey(KeyEvent.KEYCODE_VOLUME_UP));
+        addControl(device, R.string.remote_android_rotate, () -> video.send(ScrcpyControl.rotate()));
+        addControl(device, R.string.remote_android_screen_off, () -> video.send(ScrcpyControl.power(false)));
+        addControl(device, R.string.remote_android_screen_on, () -> video.send(ScrcpyControl.power(true)));
+        content.addView(device);
+    }
+
+    private void addControl(LinearLayout row, int label, Runnable action) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setMinHeight(dp(48));
+        button.setMinimumWidth(0);
+        button.setMinWidth(0);
+        button.setPadding(dp(2), 0, dp(2), 0);
+        button.setEnabled(false);
+        button.setOnClickListener(view -> action.run());
+        row.addView(button, new LinearLayout.LayoutParams(0, -2, 1));
+        controlButtons.add(button);
+    }
+
+    private void pressKey(int key) {
+        video.send(ScrcpyControl.key(KeyEvent.ACTION_DOWN, key, 0, 0));
+        video.send(ScrcpyControl.key(KeyEvent.ACTION_UP, key, 0, 0));
+    }
+
+    private void showTextDialog() {
+        ScrcpyControlChannel target = control;
+        EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        input.setHint(R.string.remote_android_send_text_hint);
+        FrameLayout container = new FrameLayout(this);
+        container.setPadding(dp(24), 0, dp(24), 0);
+        container.addView(input, new FrameLayout.LayoutParams(-1, -2));
+        AlertDialog dialog = new AlertDialog.Builder(this)
+            .setTitle(R.string.remote_android_send_text).setView(container)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.remote_android_paste, null).create();
+        input.requestFocus();
+        dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
+            String text = input.getText().toString();
+            if (text.isEmpty()) return;
+            try {
+                if (target == null || target != control || !target.send(ScrcpyControl.paste(text))) {
+                    input.setError(getString(R.string.remote_android_control_disconnected));
+                    return;
+                }
+            } catch (IllegalArgumentException e) {
+                input.setError(getString(R.string.remote_android_text_too_large));
+                return;
+            }
+            dialog.dismiss();
+        });
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        return (video != null && video.forwardKey(event)) || super.dispatchKeyEvent(event);
+    }
+
+    private void setControl(ScrcpyControlChannel channel) {
+        control = channel;
+        video.setControl(channel);
+        for (Button button : controlButtons) button.setEnabled(channel != null);
     }
 
     private TextView overlayText() {
@@ -149,9 +238,15 @@ public final class RemoteViewerActivity extends AppCompatActivity implements Sur
                 @Override
                 public void retrying(String reason) {
                     dispatch(current, () -> {
+                        setControl(null);
                         showStatus(getString(R.string.remote_android_video_retrying, reason));
                         stats.setText(R.string.remote_android_video_waiting_stats);
                     });
+                }
+
+                @Override
+                public void controlReady(ScrcpyControlChannel channel) {
+                    dispatch(current, () -> setControl(channel));
                 }
 
                 @Override
@@ -182,6 +277,7 @@ public final class RemoteViewerActivity extends AppCompatActivity implements Sur
     private void stopVideo() {
         if (session == null) return;
         ++generation;
+        setControl(null);
         session.cancel();
         session = null;
     }
@@ -201,33 +297,4 @@ public final class RemoteViewerActivity extends AppCompatActivity implements Sur
         return Math.round(pixels * getResources().getDisplayMetrics().density);
     }
 
-    private static final class VideoSurface extends SurfaceView {
-        private int videoWidth;
-        private int videoHeight;
-
-        VideoSurface(Context context) {
-            super(context);
-        }
-
-        void setVideoSize(int width, int height) {
-            if (videoWidth == width && videoHeight == height) return;
-            videoWidth = width;
-            videoHeight = height;
-            requestLayout();
-        }
-
-        @Override
-        protected void onMeasure(int widthSpec, int heightSpec) {
-            int width = MeasureSpec.getSize(widthSpec);
-            int height = MeasureSpec.getSize(heightSpec);
-            if (videoWidth > 0 && videoHeight > 0) {
-                if ((long) width * videoHeight > (long) height * videoWidth) {
-                    width = Math.round((float) height * videoWidth / videoHeight);
-                } else {
-                    height = Math.round((float) width * videoHeight / videoWidth);
-                }
-            }
-            setMeasuredDimension(width, height);
-        }
-    }
 }

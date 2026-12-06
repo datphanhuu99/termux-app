@@ -49,4 +49,17 @@
     <string name="remote_android_video_latency">%1$.1f ms</string>
     <string name="remote_android_video_waiting_stats">Waiting for video stats…</string>
     <string name="remote_android_video_no_latency">—</string>
+    <string name="remote_android_back">Back</string>
+    <string name="remote_android_home">Home</string>
+    <string name="remote_android_recents">Recents</string>
+    <string name="remote_android_volume_down">Vol −</string>
+    <string name="remote_android_volume_up">Vol +</string>
+    <string name="remote_android_rotate">Rotate</string>
+    <string name="remote_android_screen_off">Screen off</string>
+    <string name="remote_android_screen_on">Screen on</string>
+    <string name="remote_android_send_text">Send text</string>
+    <string name="remote_android_send_text_hint">Text to paste on the target</string>
+    <string name="remote_android_paste">Paste</string>
+    <string name="remote_android_text_too_large">The text exceeds the remote clipboard limit.</string>
+    <string name="remote_android_control_disconnected">The control connection closed. Reopen Send text after reconnecting.</string>
 </resources>
