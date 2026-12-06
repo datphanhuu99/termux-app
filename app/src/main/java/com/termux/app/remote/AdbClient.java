@@ -32,15 +32,19 @@ final class AdbClient {
     }
 
     Result run(String... args) throws IOException, InterruptedException {
-        return runWithInput("", args);
+        return runWithInput("", 12, args);
     }
 
     Result pair(String address, String code) throws IOException, InterruptedException {
         // adb pair accepts the code over stdin. Keep it out of process arguments and storage.
-        return runWithInput(code + "\n", "pair", address);
+        return runWithInput(code + "\n", 12, "pair", address);
     }
 
-    private Result runWithInput(String input, String... args) throws IOException, InterruptedException {
+    Result runWithTimeout(int seconds, String... args) throws IOException, InterruptedException {
+        return runWithInput("", seconds, args);
+    }
+
+    Process start(String... args) throws IOException {
         List<String> command = new ArrayList<>();
         command.add(BINARY.getAbsolutePath());
         Collections.addAll(command, args);
@@ -49,7 +53,11 @@ final class AdbClient {
         builder.environment().putAll(new TermuxShellEnvironment().getEnvironment(context, false));
         builder.directory(new File(TermuxConstants.TERMUX_HOME_DIR_PATH));
 
-        Process process = builder.start();
+        return builder.start();
+    }
+
+    private Result runWithInput(String input, int seconds, String... args) throws IOException, InterruptedException {
+        Process process = start(args);
         FutureTask<Result> read = new FutureTask<>(() -> {
             try (OutputStream stdin = process.getOutputStream()) {
                 stdin.write(input.getBytes(StandardCharsets.UTF_8));
@@ -69,7 +77,7 @@ final class AdbClient {
         reader.setDaemon(true);
         reader.start();
         try {
-            return read.get(12, TimeUnit.SECONDS);
+            return read.get(seconds, TimeUnit.SECONDS);
         } catch (TimeoutException e) {
             throw new IOException("ADB command timed out", e);
         } catch (ExecutionException e) {

@@ -1,5 +1,6 @@
 package com.termux.app.remote;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -187,6 +188,8 @@ public final class RemoteAndroidActivity extends AppCompatActivity {
         actions.addView(summary);
         AlertDialog dialog = new AlertDialog.Builder(this).setView(actions)
             .setNegativeButton(android.R.string.cancel, null).create();
+        addAction(actions, dialog, R.string.remote_android_view, () -> viewDevice(address));
+        addAction(actions, dialog, R.string.remote_android_video_settings, () -> editVideoSettings(address));
         addAction(actions, dialog, R.string.remote_android_connect, () -> connect(address));
         addAction(actions, dialog, R.string.remote_android_disconnect, () -> disconnect(address));
         addAction(actions, dialog, R.string.remote_android_edit, () -> edit(address));
@@ -199,6 +202,58 @@ public final class RemoteAndroidActivity extends AppCompatActivity {
             dialog.dismiss();
             action.run();
         }));
+    }
+
+    private void viewDevice(String address) {
+        if (!ready()) return;
+        startActivity(new Intent(this, RemoteViewerActivity.class)
+            .putExtra(RemoteViewerActivity.EXTRA_ENDPOINT, address)
+            .putExtra(RemoteViewerActivity.EXTRA_NAME, devices.get(address)));
+    }
+
+    private void editVideoSettings(String address) {
+        RemoteVideoSettings settings = store.videoSettings(address);
+        LinearLayout fields = column();
+        EditText size = numberField(fields, R.string.remote_android_video_size, settings.size);
+        EditText bitrate = numberField(fields, R.string.remote_android_video_bitrate, settings.bitrateKbps);
+        EditText fps = numberField(fields, R.string.remote_android_video_fps, settings.fps);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(fields);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle(R.string.remote_android_video_settings)
+            .setView(scroll).setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok, null).create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            .setOnClickListener(view -> {
+                int maximumSize = readNumber(size, 128, RemoteVideoSettings.MAX_SIZE);
+                int bitrateKbps = readNumber(bitrate, 100, RemoteVideoSettings.MAX_BITRATE_KBPS);
+                int maximumFps = readNumber(fps, 1, RemoteVideoSettings.MAX_FPS);
+                if (maximumSize < 0 || bitrateKbps < 0 || maximumFps < 0) return;
+                store.saveVideoSettings(address, new RemoteVideoSettings(maximumSize, bitrateKbps, maximumFps));
+                dialog.dismiss();
+            }));
+        dialog.show();
+    }
+
+    private EditText numberField(LinearLayout fields, int label, int value) {
+        TextView text = new TextView(this);
+        text.setText(label);
+        fields.addView(text);
+        EditText input = field(fields, label, InputType.TYPE_CLASS_NUMBER);
+        input.setId(View.generateViewId());
+        text.setLabelFor(input.getId());
+        input.setText(Integer.toString(value));
+        return input;
+    }
+
+    private int readNumber(EditText field, int minimum, int maximum) {
+        try {
+            int value = Integer.parseInt(field.getText().toString().trim());
+            if (value >= minimum && value <= maximum) return value;
+        } catch (NumberFormatException ignored) {
+            // An empty or overflowing number also falls outside the allowed range.
+        }
+        field.setError(getString(R.string.remote_android_video_range, minimum, maximum));
+        return -1;
     }
 
     private void edit(String previous) {
@@ -225,7 +280,11 @@ public final class RemoteAndroidActivity extends AppCompatActivity {
                     address.setError(getString(R.string.remote_android_duplicate));
                     return;
                 }
-                if (previous != null && !previous.equals(endpoint)) devices.remove(previous);
+                if (previous != null && !previous.equals(endpoint)) {
+                    store.saveVideoSettings(endpoint, store.videoSettings(previous));
+                    store.deleteVideoSettings(previous);
+                    devices.remove(previous);
+                }
                 devices.put(endpoint, label);
                 saveDevices();
                 dialog.dismiss();
@@ -238,6 +297,7 @@ public final class RemoteAndroidActivity extends AppCompatActivity {
             .setMessage(getString(R.string.remote_android_delete_message, devices.get(address)))
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.remote_android_delete, (dialog, which) -> {
+                store.deleteVideoSettings(address);
                 devices.remove(address);
                 saveDevices();
             }).show();
