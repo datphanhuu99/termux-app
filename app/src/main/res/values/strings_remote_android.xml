@@ -32,6 +32,7 @@
     <string name="remote_android_pair_success">Pairing succeeded. Add or edit a device with the IP address and port from the main Wireless debugging screen, then tap Connect. The pairing port can differ from the connection port.</string>
     <string name="remote_android_pair_failed">ADB pairing failed. Confirm the pairing address and code are still current, then retry.</string>
     <string name="remote_android_missing">ADB is required to connect, pair, or view a screen. Install the Termux android-tools package to continue.</string>
+    <string name="remote_android_auto_installing">Installing adb (android-tools) in the background… try again in a minute.</string>
     <string name="remote_android_install">Install android-tools</string>
     <string name="remote_android_install_message">Run pkg install -y android-tools in a Termux session. Return to Remote Android once the installation completes.</string>
     <string name="remote_android_working">Running ADB…</string>

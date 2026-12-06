@@ -634,6 +634,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         try {
             TermuxInstaller.setupBootstrapIfNeeded(this, () -> {
                 mPreparingSession = false;
+                com.termux.app.remote.RemoteToolsInstaller.ensure(this);
                 if (mTermuxService != null && !isFinishing() && !isDestroyed()) action.run();
             }, () -> mPreparingSession = false);
         } catch (WindowManager.BadTokenException e) {

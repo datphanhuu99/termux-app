@@ -1,0 +1,36 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# T-095: xem + điều khiển máy Android khác từ Termux (adb + scrcpy qua Termux:X11).
+# Dùng: remote-android <host[:port]> [tham số scrcpy thêm]
+#   remote-android 10.42.0.200          # Mi 5 qua hotspot (cổng 5555)
+#   remote-android 100.x.y.z:5555 --turn-screen-off
+# Cần: app Termux:X11 (https://github.com/termux/termux-x11/releases), máy đích đã bật ADB qua mạng.
+set -u
+target=${1:-}
+[ -z "$target" ] && { sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
+shift
+case "$target" in *:*) ;; *) target="$target:5555" ;; esac
+
+need() { command -v "$1" >/dev/null 2>&1; }
+if ! need adb || ! need scrcpy || ! need termux-x11; then
+  echo "[remote] cài x11-repo, android-tools, scrcpy, termux-x11..."
+  pkg install -y x11-repo && pkg install -y android-tools scrcpy termux-x11-nightly || exit 1
+fi
+
+if ! pm list packages 2>/dev/null | grep -q com.termux.x11; then
+  echo "[remote] chưa có app Termux:X11 — tải APK tại https://github.com/termux/termux-x11/releases rồi chạy lại."
+fi
+
+export DISPLAY=:0
+if ! pgrep -f "termux-x11 :0" >/dev/null 2>&1; then
+  termux-x11 :0 >/dev/null 2>&1 &
+  sleep 2
+fi
+am start -n com.termux.x11/.MainActivity >/dev/null 2>&1
+
+echo "[remote] adb connect $target"
+adb connect "$target" | grep -q "connected" || { echo "[remote] không kết nối được $target (máy đích bật ADB qua mạng chưa? cùng LAN/Tailscale?)"; exit 1; }
+state=$(adb -s "$target" get-state 2>&1)
+[ "$state" = device ] || { echo "[remote] máy đích báo '$state' — mở máy đích và bấm Cho phép gỡ lỗi USB, rồi chạy lại."; exit 1; }
+
+echo "[remote] scrcpy -> Termux:X11 (thoát: đóng cửa sổ hoặc Ctrl+C)"
+exec scrcpy -s "$target" --max-size=1024 --video-bit-rate=4M --max-fps=30 --no-audio --stay-awake "$@"

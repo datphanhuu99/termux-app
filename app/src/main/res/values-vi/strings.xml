@@ -35,4 +35,5 @@
     <string name="keep_screen_on_while_casting">Giữ màn hình sáng khi trình chiếu</string>
     <string name="action_blank_screen">Màn hình đen</string>
     <string name="msg_blank_screen_exit">Giữ hai ngón tay trong một giây hoặc nhấn Quay lại để thoát.</string>
+    <string name="remote_android_auto_installing">Đang tự cài adb (android-tools) ở nền… thử lại sau khoảng một phút.</string>
 </resources>

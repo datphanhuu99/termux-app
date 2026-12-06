@@ -386,6 +386,10 @@ public final class RemoteAndroidActivity extends AppCompatActivity {
     }
 
     private void offerInstall() {
+        if (RemoteToolsInstaller.isRunning()) {
+            status.setText(R.string.remote_android_auto_installing);
+            return;
+        }
         new AlertDialog.Builder(this).setTitle(R.string.remote_android_install)
             .setMessage(R.string.remote_android_install_message)
             .setNegativeButton(android.R.string.cancel, null)
