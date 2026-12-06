@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_android_title">Remote Android</string>
+    <string name="remote_android_hint">Save the ADB address of an Android device you want to control. For Wireless debugging, use the connection address shown on the target.</string>
+    <string name="remote_android_empty">No saved devices</string>
+    <string name="remote_android_add">Add device</string>
+    <string name="remote_android_edit">Edit device</string>
+    <string name="remote_android_delete">Delete device</string>
+    <string name="remote_android_delete_message">Remove %1$s from saved devices?</string>
+    <string name="remote_android_connect">Connect</string>
+    <string name="remote_android_disconnect">Disconnect</string>
+    <string name="remote_android_name">Device name</string>
+    <string name="remote_android_address">Connection address (host:port)</string>
+    <string name="remote_android_invalid_name">Enter a device name.</string>
+    <string name="remote_android_invalid_address">Enter a host and port, such as 10.42.0.200:5555 or [fd7a::1]:5555.</string>
+    <string name="remote_android_duplicate">This connection address is already saved.</string>
+    <string name="remote_android_row">%1$s\n%2$s · %3$s</string>
+    <string name="remote_android_connected">Connected</string>
+    <string name="remote_android_unauthorized">Unauthorized</string>
+    <string name="remote_android_offline">Offline</string>
+    <string name="remote_android_disconnected">Disconnected</string>
+    <string name="remote_android_unavailable">Status unavailable</string>
+    <string name="remote_android_status_failed">Could not read ADB device status. Retrying…</string>
+    <string name="remote_android_rsa">Unlock the target Android device and accept the RSA fingerprint prompt (Allow USB debugging). Then tap Connect again. Choose Always allow from this computer on the target to keep authorization for future connections.</string>
+    <string name="remote_android_connection_info">ADB is connected to %1$s.</string>
+    <string name="remote_android_connection_failed">Could not connect to %1$s. Check that ADB debugging is enabled and the target is reachable.\n\n%2$s</string>
+    <string name="remote_android_pair">Pair with code</string>
+    <string name="remote_android_pair_hint">On the Android 11+ target, open Developer options → Wireless debugging → Pair device with pairing code. Keep that screen open and enter its pairing address and code here.</string>
+    <string name="remote_android_pair_address">Pairing address (host:port)</string>
+    <string name="remote_android_pair_code">Six-digit pairing code</string>
+    <string name="remote_android_invalid_code">Enter the six-digit code shown on the target.</string>
+    <string name="remote_android_pair_success">Pairing succeeded. Add or edit a device with the IP address and port from the main Wireless debugging screen, then tap Connect. The pairing port can differ from the connection port.</string>
+    <string name="remote_android_pair_failed">ADB pairing failed. Confirm the pairing address and code are still current, then retry.</string>
+    <string name="remote_android_missing">ADB is required to connect or pair. Install the Termux android-tools package to continue.</string>
+    <string name="remote_android_install">Install android-tools</string>
+    <string name="remote_android_install_message">Run pkg install -y android-tools in a Termux session. Return to Remote Android once the installation completes.</string>
+    <string name="remote_android_working">Running ADB…</string>
+    <string name="remote_android_command_failed">ADB command failed.\n\n%1$s</string>
+</resources>

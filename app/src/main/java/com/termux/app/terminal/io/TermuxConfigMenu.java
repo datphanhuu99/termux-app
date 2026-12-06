@@ -10,6 +10,7 @@ import com.termux.app.TermuxActivity;
 import com.termux.app.crash.CrashLogs;
 import com.termux.app.crash.CrashReporter;
 import com.termux.app.activities.ExtraKeysSettingsActivity;
+import com.termux.app.remote.RemoteAndroidActivity;
 import com.termux.shared.activity.ActivityUtils;
 
 /** Popup config menu opened by the "MENU" extra key. */
@@ -29,6 +30,7 @@ public final class TermuxConfigMenu {
     private static final int ID_SUGGEST = 12;
 
     private static final int ID_CRASH_LOGS = 13;
+    private static final int ID_REMOTE_ANDROID = 14;
 
     private TermuxConfigMenu() {}
 
@@ -44,6 +46,7 @@ public final class TermuxConfigMenu {
         menu.add(Menu.NONE, ID_SSH_HOSTS, 5, R.string.action_config_menu_ssh_hosts);
         menu.add(Menu.NONE, ID_FILES, 6, R.string.files_title);
         menu.add(Menu.NONE, ID_RECENT_CLIPBOARD, 7, R.string.recent_clipboard_title);
+        menu.add(Menu.NONE, ID_REMOTE_ANDROID, 8, R.string.remote_android_title);
         menu.add(Menu.NONE, ID_SETTINGS, 10, R.string.action_config_menu_settings);
         menu.add(Menu.NONE, ID_EXTRA_KEYS, 15, R.string.action_config_menu_extra_keys);
         menu.add(Menu.NONE, ID_ATTACHMENT_FOLDER, 17, R.string.attachment_folder);
@@ -72,6 +75,9 @@ public final class TermuxConfigMenu {
                     return true;
                 case ID_SSH_HOSTS:
                     activity.openSshHosts(false);
+                    return true;
+                case ID_REMOTE_ANDROID:
+                    ActivityUtils.startActivity(activity, new Intent(activity, RemoteAndroidActivity.class));
                     return true;
                 case ID_EXTRA_KEYS:
                     ActivityUtils.startActivity(activity, new Intent(activity, ExtraKeysSettingsActivity.class));
