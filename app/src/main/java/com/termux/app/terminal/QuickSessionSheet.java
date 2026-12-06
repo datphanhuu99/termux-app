@@ -144,6 +144,8 @@ public final class QuickSessionSheet {
             return true;
         });
         addAction(sheet, list, R.string.action_config_menu_settings, activity::openSettings);
+        addAction(sheet, list, R.string.remote_android_title, () -> activity.startActivity(
+            new android.content.Intent(activity, com.termux.app.remote.RemoteAndroidActivity.class)));
         TextView keyboard = addAction(sheet, list, R.string.action_toggle_soft_keyboard,
             activity::toggleTerminalKeyboard);
         keyboard.setOnLongClickListener(v -> {
