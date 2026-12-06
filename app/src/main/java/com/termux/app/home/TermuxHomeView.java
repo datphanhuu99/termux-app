@@ -52,6 +52,8 @@ public final class TermuxHomeView extends ScrollView {
             service != null);
         action(R.string.action_home_new_host, () -> activity.openSshHosts(true), true);
         action(R.string.files_title, () -> com.termux.app.files.FileBrowserActivity.open(activity, null), true);
+        action(R.string.remote_android_title, () -> activity.startActivity(
+            new android.content.Intent(activity, com.termux.app.remote.RemoteAndroidActivity.class)), true);
         action(R.string.action_open_settings, activity::openSettings, true);
 
         List<SshHost> hosts = SshHostStore.load(activity);
