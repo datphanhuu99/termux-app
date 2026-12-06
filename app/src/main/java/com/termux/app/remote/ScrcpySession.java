@@ -102,15 +102,21 @@ final class ScrcpySession implements Runnable {
         boolean pushed = false;
         try {
             AdbClient.Result connect = adb.run("connect", endpoint);
+            checkActive();
             AdbClient.Result state = adb.run("-s", endpoint, "get-state");
-            if (state.exitCode != 0 || AdbOutput.state(state.output) != AdbOutput.State.CONNECTED) {
-                if (AdbOutput.state(connect.output) == AdbOutput.State.UNAUTHORIZED
-                    || AdbOutput.state(state.output) == AdbOutput.State.UNAUTHORIZED) {
+            checkActive();
+            AdbOutput.State transportState = AdbOutput.state(state.output);
+            if (state.exitCode != 0 || transportState != AdbOutput.State.CONNECTED) {
+                if (transportState == AdbOutput.State.UNAUTHORIZED
+                    || AdbOutput.state(connect.output) == AdbOutput.State.UNAUTHORIZED) {
                     throw new IOException(context.getString(R.string.remote_android_rsa));
+                }
+                if (transportState == AdbOutput.State.OFFLINE) {
+                    // adb connect can return an existing offline transport.
+                    cleanup("reconnect");
                 }
                 throw new IOException("ADB: " + connect.output + " " + state.output);
             }
-            checkActive();
             checkTransport();
             checkActive();
             asset = File.createTempFile("scrcpy-", ".jar", context.getCacheDir());
