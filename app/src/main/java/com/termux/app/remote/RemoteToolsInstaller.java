@@ -65,7 +65,13 @@ public final class RemoteToolsInstaller {
         log.getParentFile().mkdirs();
         ProcessBuilder builder = new ProcessBuilder(Arrays.asList(
             TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/bash", "-c",
-            "pkg install -y -o Dpkg::Options::=--force-confold android-tools"))
+            "o='-o Dpkg::Options::=--force-confold'; pkg install -y $o android-tools; "
+                // Termux does not support partial upgrades: a fresh adb may need newer libs
+                // (e.g. libc++). Upgrade its dependencies, then everything, until adb runs.
+                + "adb version >/dev/null 2>&1 && exit 0; "
+                + "apt-get install -y $o --only-upgrade $(apt-cache depends android-tools | awk '/Depends:/{print $2}'); "
+                + "adb version >/dev/null 2>&1 && exit 0; "
+                + "pkg upgrade -y $o; adb version"))
             .redirectErrorStream(true)
             .redirectOutput(log);
         builder.environment().clear();
