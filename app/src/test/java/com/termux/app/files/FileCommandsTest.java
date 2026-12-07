@@ -9,6 +9,17 @@ import java.util.List;
 import static org.junit.Assert.*;
 
 public class FileCommandsTest {
+    @Test public void filtersByNameIgnoringCaseAndKeepingListingOrder() {
+        FileCommands.Entry first = new FileCommands.Entry("Src", true, 0, 0);
+        FileCommands.Entry second = new FileCommands.Entry("main.SRC", false, 12, 0);
+        List<FileCommands.Entry> entries = Arrays.asList(first,
+            new FileCommands.Entry("README", false, 4, 0), second);
+
+        assertEquals(Arrays.asList(first, second), FileCommands.filterByName(entries, "sRc"));
+        assertEquals(entries, FileCommands.filterByName(entries, ""));
+        assertTrue(FileCommands.filterByName(entries, "missing").isEmpty());
+    }
+
     @Test public void listHomeWhenEmpty() {
         assertTrue(FileCommands.list("").contains("; cd && printf"));
         assertTrue(FileCommands.list("/a b").contains("cd -- '/a b'"));

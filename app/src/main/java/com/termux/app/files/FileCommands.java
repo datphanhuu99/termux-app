@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 import static com.termux.app.ssh.SshCommandBuilder.shellQuote;
 
@@ -69,6 +70,16 @@ public final class FileCommands {
             : mode == SORT_TIME ? (a, b) -> Long.compare(b.mtime, a.mtime) : byName;
         Collections.sort(entries, (a, b) -> a.dir != b.dir ? (a.dir ? -1 : 1)
             : c.compare(a, b) != 0 ? c.compare(a, b) : byName.compare(a, b));
+    }
+
+    static List<Entry> filterByName(List<Entry> entries, String query) {
+        if (query.isEmpty()) return entries;
+        String needle = query.toLowerCase(Locale.ROOT);
+        List<Entry> matches = new ArrayList<>();
+        for (Entry entry : entries) {
+            if (entry.name.toLowerCase(Locale.ROOT).contains(needle)) matches.add(entry);
+        }
+        return matches;
     }
 
     public static String child(String dir, String name) {
