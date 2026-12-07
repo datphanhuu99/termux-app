@@ -83,8 +83,7 @@ public final class QuickSessionSheet {
         TermuxService service = activity.getTermuxService();
         if (dialog != null || service == null || activity.isShowingHome()
             || activity.getAppLock().isLocked() || activity.isFinishing() || activity.isDestroyed()) return;
-        savedHosts = SshHostStore.load(activity);
-        host = SshLauncher.findSessionHost(service.getTermuxSessionForTerminalSession(activity.getCurrentSession()), savedHosts);
+        TermuxSession initialSession = service.getTermuxSessionForTerminalSession(activity.getCurrentSession());
         remote = Collections.emptyList();
         remoteStatus = R.string.quick_sessions_loading;
         changingRemote = false;
@@ -143,7 +142,23 @@ public final class QuickSessionSheet {
         });
         sheet.show();
         refresh();
-        if (host != null) loadRemote(null);
+        loadSavedHosts(sheet, initialSession);
+    }
+
+    private void loadSavedHosts(Dialog sheet, TermuxSession initialSession) {
+        Context context = activity.getApplicationContext();
+        remoteProbe = worker.submit(() -> {
+            List<SshHost> hosts = SshHostStore.load(context);
+            SshHost initialHost = SshLauncher.findSessionHost(initialSession, hosts);
+            main.post(() -> {
+                if (dialog != sheet || !sheet.isShowing() || worker.isShutdown()) return;
+                remoteProbe = null;
+                savedHosts = hosts;
+                host = initialHost;
+                refresh();
+                if (host != null) loadRemote(null);
+            });
+        });
     }
 
     private void addQuickActions(Dialog sheet, LinearLayout content, boolean keyboardActive) {
