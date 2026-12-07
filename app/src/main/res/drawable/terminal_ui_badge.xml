@@ -1,0 +1,4 @@
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/terminal_ui_accent_container" />
+    <corners android:radius="@dimen/terminal_ui_pill_radius" />
+</shape>

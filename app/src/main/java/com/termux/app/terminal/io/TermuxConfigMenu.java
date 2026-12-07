@@ -35,78 +35,90 @@ public final class TermuxConfigMenu {
     private TermuxConfigMenu() {}
 
     public static void show(TermuxActivity activity, View anchor) {
-        show(activity, anchor, null);
-    }
-
-    public static void show(TermuxActivity activity, View anchor, Runnable beforeAction) {
         if (activity == null || anchor == null) return;
         PopupMenu popup = new PopupMenu(activity, anchor);
         Menu menu = popup.getMenu();
-        menu.add(Menu.NONE, ID_HOME, 0, R.string.title_termux_home);
-        menu.add(Menu.NONE, ID_SSH_HOSTS, 5, R.string.action_config_menu_ssh_hosts);
-        menu.add(Menu.NONE, ID_FILES, 6, R.string.files_title);
-        menu.add(Menu.NONE, ID_RECENT_CLIPBOARD, 7, R.string.recent_clipboard_title);
-        menu.add(Menu.NONE, ID_REMOTE_ANDROID, 8, R.string.remote_android_title);
-        menu.add(Menu.NONE, ID_SETTINGS, 10, R.string.action_config_menu_settings);
-        menu.add(Menu.NONE, ID_EXTRA_KEYS, 15, R.string.action_config_menu_extra_keys);
-        menu.add(Menu.NONE, ID_ATTACHMENT_FOLDER, 17, R.string.attachment_folder);
-        menu.add(Menu.NONE, ID_SUGGEST, 16, activity.getSuggestionBar() != null && activity.getSuggestionBar().isEnabled()
-            ? R.string.suggest_turn_off : R.string.suggest_turn_on);
-        menu.add(Menu.NONE, ID_APP_LOCK, 18, R.string.app_lock_title);
+        forEachSecondaryAction(activity, (id, order, title, action) ->
+            menu.add(Menu.NONE, id, order, title));
         menu.add(Menu.NONE, ID_KEYBOARD, 20, R.string.action_toggle_soft_keyboard);
         menu.add(Menu.NONE, ID_SESSIONS, 30, R.string.action_config_menu_sessions);
-        menu.add(Menu.NONE, ID_CRASH_LOGS, 35, R.string.crash_logs_title);
-        menu.add(Menu.NONE, ID_RELOAD, 40, R.string.action_config_menu_reload);
         popup.setOnMenuItemClickListener(item -> {
-            CrashReporter.action("Configuration menu / " + item.getTitle());
-            if (beforeAction != null && item.getItemId() != ID_SESSIONS) beforeAction.run();
-            switch (item.getItemId()) {
-                case ID_CRASH_LOGS:
-                    CrashLogs.show(activity);
-                    return true;
-                case ID_HOME:
-                    activity.showHome();
-                    return true;
-                case ID_RECENT_CLIPBOARD:
-                    activity.showRecentClipboard();
-                    return true;
-                case ID_SETTINGS:
-                    activity.openSettings();
-                    return true;
-                case ID_SSH_HOSTS:
-                    activity.openSshHosts(false);
-                    return true;
-                case ID_REMOTE_ANDROID:
-                    ActivityUtils.startActivity(activity, new Intent(activity, RemoteAndroidActivity.class));
-                    return true;
-                case ID_EXTRA_KEYS:
-                    ActivityUtils.startActivity(activity, new Intent(activity, ExtraKeysSettingsActivity.class));
-                    return true;
-                case ID_SUGGEST:
-                    if (activity.getSuggestionBar() != null) activity.getSuggestionBar().toggleEnabled();
-                    return true;
-                case ID_FILES:
-                    activity.openFiles();
-                    return true;
-                case ID_APP_LOCK:
-                    activity.getAppLock().configure();
-                    return true;
-                case ID_ATTACHMENT_FOLDER:
-                    activity.getAttachments().configure();
-                    return true;
-                case ID_KEYBOARD:
-                    activity.toggleTerminalKeyboard();
-                    return true;
-                case ID_SESSIONS:
-                    activity.showQuickSessions();
-                    return true;
-                case ID_RELOAD:
-                    activity.reloadExtraKeys();
-                    return true;
-                default:
-                    return false;
-            }
+            runAction(activity, item.getItemId(), item.getTitle());
+            return true;
         });
         popup.show();
+    }
+
+    public interface ActionConsumer {
+        void add(int id, int order, int title, Runnable action);
+    }
+
+    /** Entries shared by the MENU extra key and the terminal overflow sheet. */
+    public static void forEachSecondaryAction(TermuxActivity activity, ActionConsumer consumer) {
+        add(activity, consumer, ID_SETTINGS, 10, R.string.action_config_menu_settings);
+        add(activity, consumer, ID_REMOTE_ANDROID, 8, R.string.remote_android_title);
+        add(activity, consumer, ID_FILES, 6, R.string.files_title);
+        add(activity, consumer, ID_HOME, 0, R.string.title_termux_home);
+        add(activity, consumer, ID_SSH_HOSTS, 5, R.string.action_config_menu_ssh_hosts);
+        add(activity, consumer, ID_RECENT_CLIPBOARD, 7, R.string.recent_clipboard_title);
+        add(activity, consumer, ID_EXTRA_KEYS, 15, R.string.action_config_menu_extra_keys);
+        add(activity, consumer, ID_SUGGEST, 16, activity.getSuggestionBar() != null
+            && activity.getSuggestionBar().isEnabled() ? R.string.suggest_turn_off : R.string.suggest_turn_on);
+        add(activity, consumer, ID_ATTACHMENT_FOLDER, 17, R.string.attachment_folder);
+        add(activity, consumer, ID_APP_LOCK, 18, R.string.app_lock_title);
+        add(activity, consumer, ID_CRASH_LOGS, 35, R.string.crash_logs_title);
+        add(activity, consumer, ID_RELOAD, 40, R.string.action_config_menu_reload);
+    }
+
+    private static void add(TermuxActivity activity, ActionConsumer consumer, int id, int order, int title) {
+        consumer.add(id, order, title, () -> runAction(activity, id, activity.getText(title)));
+    }
+
+    private static void runAction(TermuxActivity activity, int id, CharSequence title) {
+        CrashReporter.action("Configuration menu / " + title);
+        switch (id) {
+            case ID_CRASH_LOGS:
+                CrashLogs.show(activity);
+                return;
+            case ID_HOME:
+                activity.showHome();
+                return;
+            case ID_RECENT_CLIPBOARD:
+                activity.showRecentClipboard();
+                return;
+            case ID_SETTINGS:
+                activity.openSettings();
+                return;
+            case ID_SSH_HOSTS:
+                activity.openSshHosts(false);
+                return;
+            case ID_REMOTE_ANDROID:
+                ActivityUtils.startActivity(activity, new Intent(activity, RemoteAndroidActivity.class));
+                return;
+            case ID_EXTRA_KEYS:
+                ActivityUtils.startActivity(activity, new Intent(activity, ExtraKeysSettingsActivity.class));
+                return;
+            case ID_SUGGEST:
+                if (activity.getSuggestionBar() != null) activity.getSuggestionBar().toggleEnabled();
+                return;
+            case ID_FILES:
+                activity.openFiles();
+                return;
+            case ID_APP_LOCK:
+                activity.getAppLock().configure();
+                return;
+            case ID_ATTACHMENT_FOLDER:
+                activity.getAttachments().configure();
+                return;
+            case ID_KEYBOARD:
+                activity.toggleTerminalKeyboard();
+                return;
+            case ID_SESSIONS:
+                activity.showQuickSessions();
+                return;
+            case ID_RELOAD:
+                activity.reloadExtraKeys();
+                return;
+        }
     }
 }

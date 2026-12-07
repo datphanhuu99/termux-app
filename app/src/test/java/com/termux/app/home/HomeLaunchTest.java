@@ -9,6 +9,8 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.widget.EditText;
 
+import androidx.core.view.ViewCompat;
+
 import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.TermuxService;
@@ -68,10 +70,20 @@ public class HomeLaunchTest {
             Dialog sheet = ShadowDialog.getLatestDialog();
             assertTrue(sheet.isShowing());
             ArrayList<View> rows = new ArrayList<>();
-            String badge = activity.getString(R.string.quick_sessions_activity, "Second shell");
-            sheet.getWindow().getDecorView().findViewsWithText(rows, badge, View.FIND_VIEWS_WITH_TEXT);
+            int status = second.isRunning() ? R.string.status_home_running : R.string.terminal_menu_session_ended;
+            String description = activity.getString(R.string.terminal_menu_session_description,
+                "Second shell", activity.getString(R.string.quick_sessions_device), activity.getString(status));
+            sheet.getWindow().getDecorView().findViewsWithText(rows, description,
+                View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
             assertEquals(1, rows.size());
-            assertTrue(rows.get(0).performClick());
+            View sessionCard = rows.get(0);
+            assertEquals(activity.getString(R.string.terminal_menu_session_activity),
+                ViewCompat.getStateDescription(sessionCard));
+            ArrayList<View> badges = new ArrayList<>();
+            sessionCard.findViewsWithText(badges, activity.getString(R.string.terminal_menu_session_with_activity,
+                activity.getString(status)), View.FIND_VIEWS_WITH_TEXT);
+            assertEquals(1, badges.size());
+            assertTrue(sessionCard.performClick());
 
             assertSame(second, activity.getCurrentSession());
             assertFalse(service.hasSessionActivity(second));

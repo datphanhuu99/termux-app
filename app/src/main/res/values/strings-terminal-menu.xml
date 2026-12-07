@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="terminal_menu_cast">Cast</string>
+    <string name="terminal_menu_black_screen">Black screen</string>
+    <string name="terminal_menu_more_actions">More actions</string>
+    <string name="terminal_menu_no_sessions">No sessions</string>
+    <string name="terminal_menu_session_ended">Ended</string>
+    <string name="terminal_menu_session_remote">Remote host</string>
+    <string name="terminal_menu_session_activity">New activity</string>
+    <string name="terminal_menu_session_with_activity">%1$s · New activity</string>
+    <string name="terminal_menu_session_description">%1$s, %2$s, %3$s</string>
+</resources>

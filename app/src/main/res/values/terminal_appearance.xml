@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="terminal_ui_surface">@color/extra_keys_surface</color>
+    <color name="terminal_ui_card">@color/terminal_home_card</color>
+    <color name="terminal_ui_text">@color/terminal_home_text</color>
+    <color name="terminal_ui_secondary">@color/terminal_home_secondary</color>
+    <color name="terminal_ui_accent">@color/extra_keys_accent</color>
+    <color name="terminal_ui_accent_container">#34486B</color>
+    <color name="terminal_ui_on_accent">#162640</color>
+    <color name="terminal_ui_ripple">#30C8DDFF</color>
+
+    <dimen name="terminal_ui_sheet_radius">32dp</dimen>
+    <dimen name="terminal_ui_card_radius">20dp</dimen>
+    <dimen name="terminal_ui_pill_radius">100dp</dimen>
+    <dimen name="terminal_ui_padding">16dp</dimen>
+    <dimen name="terminal_ui_gap">8dp</dimen>
+    <dimen name="terminal_ui_touch_target">48dp</dimen>
+    <dimen name="terminal_ui_icon_size">24dp</dimen>
+
+    <style name="Theme.TermuxApp.TerminalSheet" parent="Theme.Material3.Dark.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.TermuxApp.TerminalSheet</item>
+        <item name="colorPrimary">@color/terminal_ui_accent</item>
+        <item name="colorSurface">@color/terminal_ui_surface</item>
+        <item name="android:navigationBarColor">@color/terminal_ui_surface</item>
+    </style>
+
+    <style name="Widget.TermuxApp.TerminalSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="backgroundTint">@color/terminal_ui_surface</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.TermuxApp.TerminalSheet</item>
+        <item name="shapeAppearanceOverlay">@null</item>
+        <item name="shouldRemoveExpandedCorners">false</item>
+        <item name="paddingBottomSystemWindowInsets">true</item>
+    </style>
+
+    <style name="ShapeAppearance.TermuxApp.TerminalSheet" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">@dimen/terminal_ui_sheet_radius</item>
+        <item name="cornerSizeTopRight">@dimen/terminal_ui_sheet_radius</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+</resources>

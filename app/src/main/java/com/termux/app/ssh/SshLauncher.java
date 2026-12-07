@@ -13,6 +13,7 @@ import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.terminal.TerminalSession;
 
 import java.util.Collections;
+import java.util.List;
 
 /** Starts a new foreground Termux session running a bash script and switches to it. */
 public final class SshLauncher {
@@ -38,10 +39,16 @@ public final class SshLauncher {
     }
 
     public static SshHost sessionHost(Context context, TermuxSession session) {
+        if (sessionScript(session) == null) return null;
+        return findSessionHost(session, SshHostStore.load(context));
+    }
+
+    public static SshHost findSessionHost(TermuxSession session, List<SshHost> hosts) {
         String script = sessionScript(session);
         if (script == null) return null;
-        for (SshHost host : SshHostStore.load(context)) {
-            if (matchesHost(session, host) || script.startsWith(RemoteMuxClient.attachPrefix(host))) return host;
+        for (SshHost host : hosts) {
+            if (SshCommandBuilder.connectScript(host).equals(script)
+                || script.startsWith(RemoteMuxClient.attachPrefix(host))) return host;
         }
         return null;
     }
