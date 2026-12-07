@@ -75,6 +75,12 @@ public class SshTest {
     }
 
     @Test
+    public void recognizesSavedHostConnectScriptAsManaged() {
+        assertTrue(SshLauncher.isManagedSshScript(SshCommandBuilder.connectScript(host())));
+        assertFalse(SshLauncher.isManagedSshScript("exec bash -l"));
+    }
+
+    @Test
     public void installKeyUsesPublicKey() {
         String s = SshCommandBuilder.installKeyScript(host());
         assertTrue(s.contains("~/'.ssh/id_ed25519.pub'"));
