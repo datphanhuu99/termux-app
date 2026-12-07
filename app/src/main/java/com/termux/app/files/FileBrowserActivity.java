@@ -62,6 +62,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /** Simple file browser for local storage or a saved SSH host. Operations run as shell commands. */
 public final class FileBrowserActivity extends AppCompatActivity {
@@ -96,6 +99,10 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private List<FileCommands.Entry> visibleEntries = Collections.emptyList();
     private final Set<String> selected = new HashSet<>();
     private int sortMode = FileCommands.SORT_NAME;
+    private int entriesSortMode = FileCommands.SORT_NAME;
+    private final ExecutorService searchExecutor = Executors.newSingleThreadExecutor();
+    private Future<?> pendingSearch;
+    private int searchRequest;
 
     private LinearLayout breadcrumb, pasteBar;
     private TextView status, pasteLabel;
@@ -297,6 +304,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        searchExecutor.shutdownNow();
         if (progress != null) { progress.dismiss(); progress = null; }
         super.onDestroy();
     }
@@ -714,7 +722,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
         pasteButton.setEnabled(true);
         if (chooseFolderButton != null) chooseFolderButton.setEnabled(true);
         entries = listing.entries;
-        if (requestedSort != sortMode) FileCommands.sort(entries, sortMode);
+        entriesSortMode = requestedSort;
         selected.clear();
         applySearch();
         renderBreadcrumb();
@@ -821,7 +829,6 @@ public final class FileBrowserActivity extends AppCompatActivity {
         new AlertDialog.Builder(this, R.style.TermuxTerminalLinkDialog).setTitle(R.string.files_sort)
             .setSingleChoiceItems(items, sortMode, (d, w) -> {
                 sortMode = w;
-                FileCommands.sort(entries, sortMode);
                 applySearch();
                 d.dismiss();
             }).show();
@@ -857,17 +864,37 @@ public final class FileBrowserActivity extends AppCompatActivity {
     }
 
     private void applySearch() {
-        String query = search.getText().toString();
-        visibleEntries = FileCommands.filterByName(entries, query);
-        if (!selected.isEmpty() && !query.isEmpty()) {
-            Set<String> hiddenSelections = new HashSet<>(selected);
-            for (FileCommands.Entry entry : visibleEntries) {
-                hiddenSelections.remove(entry.name);
-                if (hiddenSelections.isEmpty()) break;
-            }
-            selected.removeAll(hiddenSelections);
+        int request = ++searchRequest;
+        if (pendingSearch != null) {
+            pendingSearch.cancel(false);
+            pendingSearch = null;
         }
-        refreshSelection();
+        String query = search.getText().toString();
+        int requestedSort = sortMode;
+        boolean needsSort = entriesSortMode != requestedSort;
+        if (entries.isEmpty() || (query.isEmpty() && !needsSort)) {
+            visibleEntries = entries;
+            refreshSelection();
+            return;
+        }
+        List<FileCommands.Entry> snapshot = entries;
+        pendingSearch = searchExecutor.submit(() -> {
+            List<FileCommands.Entry> sorted = needsSort ? new ArrayList<>(snapshot) : snapshot;
+            if (needsSort) FileCommands.sort(sorted, requestedSort);
+            List<FileCommands.Entry> matches = FileCommands.filterByName(sorted, query);
+            Set<String> matchingNames = new HashSet<>();
+            if (!query.isEmpty()) {
+                for (FileCommands.Entry entry : matches) matchingNames.add(entry.name);
+            }
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed() || request != searchRequest) return;
+                entries = sorted;
+                entriesSortMode = requestedSort;
+                visibleEntries = matches;
+                if (!query.isEmpty()) selected.retainAll(matchingNames);
+                refreshSelection();
+            });
+        });
     }
 
     private void refreshSelection() {
