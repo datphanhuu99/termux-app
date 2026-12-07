@@ -495,7 +495,7 @@ public final class ExtraKeysView extends GridLayout {
                 }
 
                 LayoutParams param = new GridLayout.LayoutParams();
-                if (getParent() instanceof android.widget.HorizontalScrollView) {
+                if (isInHorizontalScroll()) {
                     param.width = getScrollableButtonWidth(button, 160);
                 } else {
                     param.width = 0;
@@ -539,6 +539,13 @@ public final class ExtraKeysView extends GridLayout {
     }
 
     /** Keep short labels compact while giving longer labels room within the width limit. */
+    private boolean isInHorizontalScroll() {
+        for (android.view.ViewParent p = getParent(); p != null; p = p.getParent()) {
+            if (p instanceof android.widget.HorizontalScrollView) return true;
+        }
+        return false;
+    }
+
     public static int getScrollableButtonWidth(MaterialButton button, int maxWidthDp) {
         float density = button.getResources().getDisplayMetrics().density;
         int minWidth = button.getResources().getDimensionPixelSize(R.dimen.extra_keys_row_height);
