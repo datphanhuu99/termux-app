@@ -4,7 +4,9 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 
 import androidx.appcompat.view.ContextThemeWrapper;
@@ -13,11 +15,14 @@ import androidx.core.content.ContextCompat;
 import com.google.android.material.button.MaterialButton;
 import com.termux.R;
 import com.termux.app.TermuxActivity;
+import com.termux.app.terminal.TerminalStatusBar;
+import com.termux.app.terminal.io.TerminalToolbarViewPager;
 import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
 import com.termux.shared.termux.extrakeys.ExtraKeyButton;
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
 import com.termux.shared.termux.extrakeys.ExtraKeysInfo;
 import com.termux.shared.termux.extrakeys.ExtraKeysView;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
 import com.termux.shared.termux.terminal.io.TerminalExtraKeys;
 import com.termux.view.TerminalView;
@@ -148,6 +153,44 @@ public class ShortcutBarTest {
         GradientDrawable idleShape = (GradientDrawable) background.getDrawable().getCurrent();
         assertEquals(ContextCompat.getColor(context, R.color.terminal_ui_card), idleShape.getColor().getDefaultColor());
         assertTrue(activeShape.getCornerRadius() > idleShape.getCornerRadius());
+    }
+
+    @Test
+    public void keepScreenShortcutTogglesPreferenceAndSelectedState() {
+        TermuxActivity activity = Robolectric.buildActivity(TermuxActivity.class).get();
+        activity.setTheme(R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        View content = LayoutInflater.from(activity).inflate(R.layout.activity_termux, null);
+        activity.getWindow().setContentView(content);
+        TerminalView terminal = content.findViewById(R.id.terminal_view);
+        TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(activity);
+        assertNotNull(preferences);
+        preferences.setKeepScreenOn(false);
+        ReflectionHelpers.setField(activity, "mPreferences", preferences);
+        ReflectionHelpers.setField(activity, "mTerminalView", terminal);
+        ReflectionHelpers.setField(activity, "mProperties", TermuxAppSharedProperties.init(activity));
+        ReflectionHelpers.setField(activity, "mScreenPowerForeground", true);
+        ReflectionHelpers.setField(activity, "mTerminalStatusBar", new TerminalStatusBar(activity));
+        ReflectionHelpers.setField(activity, "mTermuxTerminalExtraKeys",
+            new TermuxTerminalExtraKeys(activity, terminal, null, null));
+        ReflectionHelpers.setField(activity, "mTerminalToolbarDefaultHeight", 48f);
+        FrameLayout toolbar = new FrameLayout(activity);
+        ((ViewGroup) content).addView(toolbar);
+        new TerminalToolbarViewPager.PageAdapter(activity, null).instantiateItem(toolbar, 0);
+        View screenButton = toolbar.findViewById(R.id.terminal_keep_screen_button);
+        try {
+            assertFalse(screenButton.isSelected());
+            assertTrue(screenButton.performClick());
+            assertTrue(preferences.shouldKeepScreenOn());
+            assertTrue(screenButton.isSelected());
+            assertTrue(activity.isKeepScreenOnRequested());
+
+            assertTrue(screenButton.performClick());
+            assertFalse(preferences.shouldKeepScreenOn());
+            assertFalse(screenButton.isSelected());
+            assertFalse(activity.isKeepScreenOnRequested());
+        } finally {
+            preferences.setKeepScreenOn(false);
+        }
     }
 
     private ExtraKeysInfo layout(String json) throws Exception {

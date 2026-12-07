@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.Intent;
 
 import com.termux.R;
+import com.termux.terminal.TerminalBuffer;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 
@@ -36,10 +37,18 @@ public final class ScpTransfer {
         if (transfer == null) return;
         TerminalEmulator emulator = session.getEmulator();
         if (emulator == null) return;
-        // Read only around the cursor. scp redraws its meter in place with a carriage return.
+        // Read five logical lines around the cursor, including soft wraps in scrollback.
+        // scp redraws its meter in place with a carriage return.
+        TerminalBuffer screen = emulator.getScreen();
         int cursor = emulator.getCursorRow();
-        String text = emulator.getScreen().getSelectedText(0, cursor - 4,
-            emulator.mColumns - 1, cursor, true);
+        int firstRow = cursor;
+        int oldestRow = -screen.getActiveTranscriptRows();
+        int precedingLines = 0;
+        while (firstRow > oldestRow) {
+            if (!screen.getLineWrap(firstRow - 1) && ++precedingLines == 5) break;
+            firstRow--;
+        }
+        String text = screen.getSelectedText(0, firstRow, emulator.mColumns - 1, cursor, true);
         String failure = transfer.upload ? "[files] upload failed (exit " : "[files] download failed (exit ";
         if (text.startsWith(failure) || text.contains("\n" + failure)) {
             sessions.remove(session);
