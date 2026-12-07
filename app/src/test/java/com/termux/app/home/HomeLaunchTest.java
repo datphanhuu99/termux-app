@@ -5,6 +5,7 @@ import android.app.Application;
 import android.app.Dialog;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.View;
 import android.widget.EditText;
@@ -34,6 +35,7 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowAlertDialog;
 import org.robolectric.shadows.ShadowDialog;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -43,6 +45,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class)
@@ -93,6 +96,74 @@ public class HomeLaunchTest {
         } finally {
             service.getTermuxSessions().clear();
         }
+    }
+
+    @Test
+    public void quickSessionCloseConfirmsBeforeClosingRunningSession() {
+        verifyQuickSessionClose(true);
+    }
+
+    @Test
+    public void quickSessionCloseRemovesEndedSessionWithoutConfirmation() {
+        verifyQuickSessionClose(false);
+    }
+
+    private void verifyQuickSessionClose(boolean running) {
+        TermuxShellManager.init(RuntimeEnvironment.getApplication());
+        TermuxService service = Robolectric.buildService(TermuxService.class).create().get();
+        Application application = RuntimeEnvironment.getApplication();
+        Intent binding = new Intent(application, TermuxService.class);
+        shadowOf(application).setComponentNameAndServiceForBindService(binding.getComponent(), service.onBind(binding));
+        try (ActivityController<TermuxActivity> controller = Robolectric.buildActivity(
+            TermuxActivity.class, new Intent(Intent.ACTION_MAIN)).create()) {
+            TermuxActivity activity = controller.get();
+            TerminalSession first = service.createTermuxSession(null, null, null, "/", true,
+                "First shell").getTerminalSession();
+            TerminalSession target = service.createTermuxSession(null, null, null, "/", true,
+                "Target shell").getTerminalSession();
+            // Model the process state without starting a native shell in Robolectric.
+            ReflectionHelpers.setField(target, "mShellPid", running ? 0 : -1);
+            shadowOf(Looper.getMainLooper()).idle();
+            activity.openSession(first);
+            activity.showQuickSessions();
+            Dialog sheet = ShadowDialog.getLatestDialog();
+            assertTrue(sheet.isShowing());
+            String description = activity.getString(R.string.quick_sessions_close_for, "Target shell");
+            assertTrue(findCloseButton(sheet, description).performClick());
+
+            if (running) {
+                AlertDialog confirmation = ShadowAlertDialog.getLatestAlertDialog();
+                assertNotNull(confirmation);
+                assertTrue(confirmation.isShowing());
+                assertEquals(1, service.getIndexOfSession(target));
+                assertTrue(confirmation.getButton(Dialog.BUTTON_NEGATIVE).performClick());
+                shadowOf(Looper.getMainLooper()).idle();
+                assertFalse(confirmation.isShowing());
+                assertTrue(target.isRunning());
+                assertEquals(1, service.getIndexOfSession(target));
+                assertTrue(sheet.isShowing());
+
+                assertTrue(findCloseButton(sheet, description).performClick());
+                confirmation = ShadowAlertDialog.getLatestAlertDialog();
+                assertTrue(confirmation.isShowing());
+                assertTrue(confirmation.getButton(Dialog.BUTTON_POSITIVE).performClick());
+                shadowOf(Looper.getMainLooper()).idle();
+            } else {
+                assertSame(sheet, ShadowDialog.getLatestDialog());
+            }
+            assertEquals(-1, service.getIndexOfSession(target));
+            assertSame(first, activity.getCurrentSession());
+        } finally {
+            service.getTermuxSessions().clear();
+        }
+    }
+
+    private View findCloseButton(Dialog sheet, String description) {
+        ArrayList<View> matches = new ArrayList<>();
+        sheet.getWindow().getDecorView().findViewsWithText(matches, description,
+            View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+        assertEquals(1, matches.size());
+        return matches.get(0);
     }
 
     @Test

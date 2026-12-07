@@ -471,17 +471,21 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
                 if (action == 0) {
                     renameSession(session);
                 } else {
-                    new AlertDialog.Builder(mActivity)
-                        .setMessage(mActivity.getString(R.string.title_session_close_confirm, name))
-                        .setPositiveButton(R.string.action_session_close, (confirmation, button) -> {
-                            closeSession(session);
-                            termuxSessionListNotifyUpdated();
-                        })
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .show();
+                    confirmCloseSession(session, name);
                 }
             }).show();
         return true;
+    }
+
+    void confirmCloseSession(TerminalSession session, String name) {
+        new AlertDialog.Builder(mActivity)
+            .setMessage(mActivity.getString(R.string.title_session_close_confirm, name))
+            .setPositiveButton(R.string.action_session_close, (confirmation, button) -> {
+                closeSession(session);
+                termuxSessionListNotifyUpdated();
+            })
+            .setNegativeButton(android.R.string.cancel, null)
+            .show();
     }
 
     public void closeSession(TerminalSession session) {

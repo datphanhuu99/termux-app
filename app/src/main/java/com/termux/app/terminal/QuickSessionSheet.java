@@ -312,9 +312,13 @@ public final class QuickSessionSheet {
                     activity.showSessionActions(session, index);
                 },
                 () -> {
-                    session.finishIfRunning();
-                    activity.getTermuxTerminalSessionClient().removeFinishedSession(session);
-                    main.post(this::refresh);
+                    TermuxTerminalSessionActivityClient sessions = activity.getTermuxTerminalSessionClient();
+                    if (session.isRunning()) {
+                        sessions.confirmCloseSession(session, name);
+                    } else {
+                        sessions.removeFinishedSession(session);
+                        main.post(this::refresh);
+                    }
                 });
         }
         renderRemote();
