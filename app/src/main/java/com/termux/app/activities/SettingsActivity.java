@@ -249,8 +249,7 @@ public class SettingsActivity extends AppCompatActivity {
                 String signingCertificateSHA256Digest = PackageUtils.getSigningCertificateSHA256DigestForPackage(context);
                 if (signingCertificateSHA256Digest == null) return;
                 String apkRelease = TermuxUtils.getAPKRelease(signingCertificateSHA256Digest);
-                if (apkRelease == null || TermuxConstants.APK_RELEASE_GOOGLE_PLAYSTORE_SIGNING_CERTIFICATE_SHA256_DIGEST
-                    .equals(apkRelease)) return;
+                if (TermuxConstants.APK_RELEASE_GOOGLE_PLAYSTORE.equals(apkRelease)) return;
 
                 mainHandler.post(() -> {
                     donatePreference.setOnPreferenceClickListener(preference -> {
