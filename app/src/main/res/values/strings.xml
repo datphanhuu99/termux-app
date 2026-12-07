@@ -79,6 +79,7 @@
     <string name="quick_sessions_current">Current session</string>
     <string name="quick_sessions_more">⋮</string>
     <string name="quick_sessions_more_for">Actions for %1$s</string>
+    <string name="quick_sessions_close_for">Close %1$s</string>
     <string name="action_config_menu_sessions">Sessions</string>
     <string name="action_config_menu_reload">Reload extra keys</string>
     <string name="action_config_menu_extra_keys">Edit extra keys</string>

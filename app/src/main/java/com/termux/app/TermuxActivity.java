@@ -1254,6 +1254,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 .setNegativeButton(android.R.string.cancel, null).show();
         }
     }
+    public boolean isKeepScreenOnRequested() {
+        return (getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) != 0;
+    }
+
     public void toggleKeepScreenOn() {
         mPreferences.setKeepScreenOn(!mPreferences.shouldKeepScreenOn());
         updateKeepScreenOn();
@@ -1264,7 +1268,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean manual = mPreferences != null && mPreferences.shouldKeepScreenOn();
         boolean keepScreenOn = mScreenPowerForeground && mPreferences != null && (manual
             || (casting && mPreferences.shouldKeepScreenOnWhileCasting()));
-        mTerminalStatusBar.setKeepScreenOn(keepScreenOn, !manual);
+        View screenButton = findViewById(R.id.terminal_keep_screen_button);
+        if (screenButton != null) screenButton.setSelected(keepScreenOn);
         if (keepScreenOn) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         } else {

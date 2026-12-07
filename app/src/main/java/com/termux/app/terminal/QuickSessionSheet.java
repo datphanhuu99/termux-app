@@ -164,9 +164,8 @@ public final class QuickSessionSheet {
     private void addQuickActions(Dialog sheet, LinearLayout content, boolean keyboardActive) {
         TermuxTerminalSessionActivityClient sessions = activity.getTermuxTerminalSessionClient();
         LinearLayout firstRow = new LinearLayout(activity);
-        LinearLayout secondRow = new LinearLayout(activity);
+        LinearLayout secondRow = firstRow;
         content.addView(firstRow);
-        content.addView(secondRow);
         TextView newSession = quickAction(sheet, firstRow, R.string.action_new_session, R.drawable.ic_new_session,
             true, false, null, () -> sessions.addNewSession(false, null));
         newSession.setOnLongClickListener(v -> {
@@ -200,8 +199,12 @@ public final class QuickSessionSheet {
                                  boolean selected, CharSequence description, Runnable callback) {
         TextView item = action(title);
         item.setGravity(Gravity.CENTER);
-        item.setPadding(dp(8), dp(10), dp(8), dp(10));
-        item.setCompoundDrawablePadding(dp(4));
+        item.setTextSize(11);
+        item.setMaxLines(1);
+        item.setEllipsize(TextUtils.TruncateAt.END);
+        item.setMinHeight(0);
+        item.setPadding(dp(2), dp(6), dp(2), dp(6));
+        item.setCompoundDrawablePadding(dp(2));
         int tint = primary ? R.color.terminal_ui_on_accent : R.color.terminal_ui_text;
         item.setCompoundDrawablesRelativeWithIntrinsicBounds(null, icon(icon, tint), null, null);
         item.setTextColor(color(tint));
@@ -211,8 +214,8 @@ public final class QuickSessionSheet {
             callback.run();
         });
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -1, 1);
-        params.bottomMargin = size(R.dimen.terminal_ui_gap);
-        if (row.getChildCount() > 0) params.setMarginStart(size(R.dimen.terminal_ui_gap));
+        params.bottomMargin = dp(4);
+        if (row.getChildCount() > 0) params.setMarginStart(dp(4));
         row.addView(item, params);
         return item;
     }
@@ -225,21 +228,37 @@ public final class QuickSessionSheet {
     }
 
     private void addSecondaryActions(Dialog sheet, LinearLayout content) {
+        secondaryRow = null;
         heading(content, activity.getString(R.string.terminal_menu_more_actions));
         TermuxConfigMenu.forEachSecondaryAction(activity, (id, order, title, callback) ->
             addSecondaryAction(sheet, content, title, callback));
         muxAction = addSecondaryAction(sheet, content, R.string.amux_tabs, activity::showRemoteMuxTabs);
     }
 
+    private LinearLayout secondaryRow;
+
     private TextView addSecondaryAction(Dialog sheet, LinearLayout content, int title, Runnable callback) {
         TextView item = action(title);
-        item.setPadding(size(R.dimen.terminal_ui_padding), dp(8), size(R.dimen.terminal_ui_padding), dp(8));
-        item.setBackgroundResource(R.drawable.terminal_ui_card);
+        item.setTextSize(13);
+        item.setGravity(Gravity.CENTER);
+        item.setMaxLines(1);
+        item.setEllipsize(TextUtils.TruncateAt.END);
+        item.setMinHeight(dp(36));
+        item.setPadding(dp(6), dp(4), dp(6), dp(4));
+        item.setBackgroundResource(R.drawable.terminal_ui_pill);
         item.setOnClickListener(v -> {
             sheet.dismiss();
             callback.run();
         });
-        addSpacedRow(content, item);
+        if (secondaryRow == null || secondaryRow.getParent() != content || secondaryRow.getChildCount() >= 3) {
+            secondaryRow = new LinearLayout(activity);
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, -2);
+            rowParams.bottomMargin = dp(4);
+            content.addView(secondaryRow, rowParams);
+        }
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
+        if (secondaryRow.getChildCount() > 0) params.setMarginStart(dp(4));
+        secondaryRow.addView(item, params);
         return item;
     }
 
@@ -264,7 +283,12 @@ public final class QuickSessionSheet {
         if (dialog == null || service == null) return;
         localRows.removeAllViews();
         muxAction.setVisibility(activity.hasRemoteMuxTabs() ? View.VISIBLE : View.GONE);
-        heading(localRows, activity.getString(R.string.action_config_menu_sessions));
+        collapsibleHeading(localRows, activity.getString(R.string.action_config_menu_sessions)
+            + " (" + service.getTermuxSessions().size() + ")", sLocalCollapsed, () -> sLocalCollapsed = !sLocalCollapsed);
+        if (sLocalCollapsed) {
+            renderRemote();
+            return;
+        }
         if (service.getTermuxSessions().isEmpty()) {
             localRows.addView(label(activity.getString(R.string.terminal_menu_no_sessions), 14,
                 R.color.terminal_ui_secondary));
@@ -286,6 +310,11 @@ public final class QuickSessionSheet {
                 v -> {
                     dismiss();
                     activity.showSessionActions(session, index);
+                },
+                () -> {
+                    session.finishIfRunning();
+                    activity.getTermuxTerminalSessionClient().removeFinishedSession(session);
+                    main.post(this::refresh);
                 });
         }
         renderRemote();
@@ -294,7 +323,9 @@ public final class QuickSessionSheet {
     private void renderRemote() {
         remoteRows.removeAllViews();
         if (host == null) return;
-        heading(remoteRows, host.displayName());
+        collapsibleHeading(remoteRows, host.displayName() + (remote.isEmpty() ? "" : " (" + remote.size() + ")"),
+            sRemoteCollapsed, () -> sRemoteCollapsed = !sRemoteCollapsed);
+        if (sRemoteCollapsed) return;
         if (remote.isEmpty() || remoteStatus == R.string.quick_sessions_remote_error) {
             remoteRows.addView(label(activity.getString(remoteStatus), 14, R.color.terminal_ui_secondary));
             return;
@@ -310,7 +341,7 @@ public final class QuickSessionSheet {
             if (!current && live != null && service != null) unread |= service.hasSessionActivity(live);
             String hostName = activity.getString(R.string.quick_sessions_remote_name, host.displayName(), session.mux);
             row(remoteRows, session.name, hostName, R.string.status_home_running, current, unread, () -> selectRemote(session),
-                session.canModify() ? v -> showRemoteActions(v, session) : null);
+                session.canModify() ? v -> showRemoteActions(v, session) : null, null);
         }
     }
 
@@ -456,40 +487,30 @@ public final class QuickSessionSheet {
     }
 
     private void row(LinearLayout list, String name, String hostName, int status, boolean current,
-                     boolean unread, Runnable select, View.OnClickListener actions) {
+                     boolean unread, Runnable select, View.OnClickListener actions, Runnable close) {
         LinearLayout line = new LinearLayout(activity);
         line.setGravity(Gravity.CENTER_VERTICAL);
         line.setBackgroundResource(current ? R.drawable.terminal_ui_selected : R.drawable.terminal_ui_card);
-        line.setPaddingRelative(dp(12), dp(10), dp(4), dp(10));
+        line.setPaddingRelative(dp(10), dp(2), dp(2), dp(2));
 
         ImageView sessionIcon = new ImageView(theme);
         sessionIcon.setImageDrawable(icon(R.drawable.ic_terminal_session,
             current ? R.color.terminal_ui_accent : R.color.terminal_ui_secondary));
         sessionIcon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        int iconSize = size(R.dimen.terminal_ui_icon_size);
-        line.addView(sessionIcon, new LinearLayout.LayoutParams(iconSize, iconSize));
+        line.addView(sessionIcon, new LinearLayout.LayoutParams(dp(18), dp(18)));
 
         LinearLayout details = column();
-        details.setPaddingRelative(dp(12), 0, dp(8), 0);
-        TextView title = label(name, 16, R.color.terminal_ui_text);
-        title.setTypeface(null, Typeface.BOLD);
-        title.setMaxLines(2);
+        details.setPaddingRelative(dp(10), 0, dp(4), 0);
+        String suffix = status == R.string.status_home_running ? "" : " · " + activity.getString(status);
+        TextView title = label((unread ? "● " : "") + name, 14, R.color.terminal_ui_text);
+        title.setTypeface(null, current ? Typeface.BOLD : Typeface.NORMAL);
+        title.setMaxLines(1);
         title.setEllipsize(TextUtils.TruncateAt.END);
         details.addView(title);
-        TextView hostLabel = label(hostName, 13, R.color.terminal_ui_secondary);
-        hostLabel.setMaxLines(2);
+        TextView hostLabel = label(hostName + suffix, 11, R.color.terminal_ui_secondary);
+        hostLabel.setMaxLines(1);
         hostLabel.setEllipsize(TextUtils.TruncateAt.END);
         details.addView(hostLabel);
-
-        String badge = unread ? activity.getString(R.string.terminal_menu_session_with_activity,
-            activity.getString(status)) : activity.getString(status);
-        TextView state = label(badge, 12,
-            current || unread ? R.color.terminal_ui_accent : R.color.terminal_ui_secondary);
-        state.setBackgroundResource(current || unread ? R.drawable.terminal_ui_badge : R.drawable.terminal_ui_neutral_badge);
-        state.setPadding(dp(8), dp(2), dp(8), dp(2));
-        LinearLayout.LayoutParams badgeParams = new LinearLayout.LayoutParams(-2, -2);
-        badgeParams.topMargin = dp(4);
-        details.addView(state, badgeParams);
         line.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
 
         line.setFocusable(true);
@@ -505,16 +526,26 @@ public final class QuickSessionSheet {
                 actions.onClick(v);
                 return true;
             });
-            TextView more = action(R.string.quick_sessions_more);
-            more.setGravity(Gravity.CENTER);
-            more.setTextSize(20);
-            more.setBackgroundResource(R.drawable.terminal_ui_pill);
-            more.setContentDescription(activity.getString(R.string.quick_sessions_more_for, name));
-            more.setOnClickListener(actions);
-            int target = size(R.dimen.terminal_ui_touch_target);
-            line.addView(more, new LinearLayout.LayoutParams(target, target));
+            if (close == null) {
+                TextView more = action(R.string.quick_sessions_more);
+                more.setGravity(Gravity.CENTER);
+                more.setTextSize(18);
+                more.setContentDescription(activity.getString(R.string.quick_sessions_more_for, name));
+                more.setOnClickListener(actions);
+                line.addView(more, new LinearLayout.LayoutParams(dp(40), dp(40)));
+            }
         }
-        addSpacedRow(list, line);
+        if (close != null) {
+            TextView closeButton = label("✕", 16, R.color.terminal_ui_secondary);
+            closeButton.setGravity(Gravity.CENTER);
+            closeButton.setFocusable(true);
+            closeButton.setContentDescription(activity.getString(R.string.quick_sessions_close_for, name));
+            closeButton.setOnClickListener(v -> close.run());
+            line.addView(closeButton, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        }
+        LinearLayout.LayoutParams lineParams = new LinearLayout.LayoutParams(-1, -2);
+        lineParams.bottomMargin = dp(3);
+        list.addView(line, lineParams);
     }
 
     private void addSpacedRow(LinearLayout list, View view) {
@@ -523,10 +554,27 @@ public final class QuickSessionSheet {
         list.addView(view, params);
     }
 
+    private static boolean sLocalCollapsed;
+    private static boolean sRemoteCollapsed;
+
+    private void collapsibleHeading(LinearLayout list, String title, boolean collapsed, Runnable toggle) {
+        TextView heading = label((collapsed ? "▸ " : "▾ ") + title, 14, R.color.terminal_ui_text);
+        heading.setTypeface(null, Typeface.BOLD);
+        heading.setPadding(0, dp(8), 0, dp(4));
+        heading.setFocusable(true);
+        heading.setBackgroundResource(android.R.color.transparent);
+        ViewCompat.setAccessibilityHeading(heading, true);
+        heading.setOnClickListener(v -> {
+            toggle.run();
+            refresh();
+        });
+        list.addView(heading);
+    }
+
     private void heading(LinearLayout list, String title) {
         TextView heading = label(title, 16, R.color.terminal_ui_text);
         heading.setTypeface(null, Typeface.BOLD);
-        heading.setPadding(0, dp(12), 0, size(R.dimen.terminal_ui_gap));
+        heading.setPadding(0, dp(8), 0, dp(4));
         ViewCompat.setAccessibilityHeading(heading, true);
         list.addView(heading);
     }

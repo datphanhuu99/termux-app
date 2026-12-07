@@ -46,6 +46,9 @@ public class TerminalToolbarViewPager {
                 View muxButton = layout.findViewById(R.id.terminal_amux_tabs_button);
                 muxButton.setVisibility(mActivity.hasRemoteMuxTabs() ? View.VISIBLE : View.GONE);
                 muxButton.setOnClickListener(v -> mActivity.showRemoteMuxTabs());
+                View screenButton = layout.findViewById(R.id.terminal_keep_screen_button);
+                screenButton.setSelected(mActivity.isKeepScreenOnRequested());
+                screenButton.setOnClickListener(v -> mActivity.toggleKeepScreenOn());
                 ExtraKeysView extraKeysView = layout.findViewById(R.id.terminal_toolbar_extra_keys);
                 extraKeysView.setExtraKeysViewClient(mActivity.getTermuxTerminalExtraKeys());
                 extraKeysView.setButtonTextAllCaps(mActivity.getProperties().shouldExtraKeysTextBeAllCaps());
