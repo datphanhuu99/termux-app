@@ -3,7 +3,7 @@
 Open **SSH hosts** from the terminal menu. Add a host with its username,
 address, port (default 22), optional private key path and session name
 (default `main`). Tap its row to open a foreground terminal and attach
-`amux new -A -s main`. If amux is missing or fails, tmux is tried; if neither
+`amux new -A -s main`. If amux is missing, Termux tries tmux. If neither
 is installed, a login shell opens. Long-press a row to edit, install its
 public key or delete it. Hosts persist across app restarts.
 
@@ -30,8 +30,9 @@ only as long as its server session does.
    app and confirm the host remains. Edit and delete a second test host.
 2. Tap the host and confirm the remote session is `main`. Detach and tap the
    host again; confirm the same remote session is attached.
-3. Test a server with tmux only, and an amux executable that exits with an
-   error: both should attach tmux. A server without either opens a shell.
+3. Test a server with tmux only and confirm it attaches to tmux. With amux
+   installed, verify that an amux startup error exits the SSH command. A
+   server without either multiplexer opens a shell.
 4. Disable networking during a connection, wait for keepalive detection,
    then restore it. Confirm the same session reattaches. During retry, press
    Ctrl+C and confirm no further attempts occur.
@@ -40,6 +41,22 @@ only as long as its server session does.
    action may ask interactively. Check that no password field exists in the
    saved-host form. Test key passphrase prompts separately.
 6. On a small screen with the keyboard open, scroll the host form and save.
+
+## Remote window tabs (T-034)
+
+1. Attach to a saved host and create two windows in the remote session. Open
+   **amux tabs** from the three-dot menu, then repeat with the **amux** button
+   in the shortcut row. Check the window indexes and names and confirm the
+   active window is highlighted.
+2. From another remote client, rename a window and trigger monitored activity
+   or a bell. Check that the name and alert dot update within one polling
+   interval (about two seconds on a responsive connection).
+3. Tap a different window. Check that the sheet closes and that the attached
+   terminal switches in under a second with a warm SSH connection. Repeat
+   on a tmux-only host and from a named session opened via the three-dot menu.
+4. Delete the saved host while its terminal is open, then try opening the
+   sheet. Verify the short missing-host message. Repeat with a saved host
+   whose SSH connection is unavailable and check the load error.
 
 Build with `docker compose run --rm builder debug`; never invoke the Gradle
 wrapper on the host. SSH unit tests also execute generated scripts with
