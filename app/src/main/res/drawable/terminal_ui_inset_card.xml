@@ -1,0 +1,9 @@
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/terminal_ui_ripple">
+    <item>
+        <shape>
+            <solid android:color="@color/terminal_ui_surface" />
+            <corners android:radius="@dimen/terminal_ui_card_radius" />
+        </shape>
+    </item>
+</ripple>

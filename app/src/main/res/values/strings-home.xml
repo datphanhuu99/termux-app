@@ -1,18 +1,21 @@
 <resources>
+    <item type="id" name="termux_home_scroll" />
     <string name="title_termux_home">Home</string>
     <string name="action_terminal_menu">Terminal menu</string>
     <string name="action_home_resume_terminal">Resume terminal</string>
     <string name="action_home_new_local">New local session</string>
-    <string name="action_home_new_host">New host</string>
+    <string name="action_home_new_connection">+ New connection</string>
     <string name="action_home_manage_hosts">Manage hosts</string>
     <string name="title_home_local_sessions">Running local sessions</string>
     <string name="title_home_recent_sessions">Recent sessions</string>
     <string name="msg_home_no_hosts">No saved SSH hosts</string>
     <string name="msg_home_no_running">No running local sessions</string>
-    <string name="msg_home_no_recent">No recent sessions</string>
+    <string name="msg_home_no_recent_other">No other recent sessions</string>
     <string name="msg_home_loading_sessions">Loading sessions…</string>
     <string name="label_home_ssh_address">%1$s@%2$s:%3$d · %4$s</string>
-    <string name="status_home_ssh_active">SSH session active</string>
+    <string name="label_home_ssh_default_address">%1$s@%2$s · %3$s</string>
+    <string name="status_home_ssh_active">Active</string>
+    <string name="status_home_ssh_loading">Loading…</string>
     <string name="status_home_ssh_idle">Idle</string>
     <string name="status_home_running">Running</string>
     <string name="status_home_ended">Ended · Start a new shell</string>

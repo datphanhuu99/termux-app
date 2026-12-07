@@ -284,10 +284,42 @@ public class HomeLaunchTest {
             service.onBind(binding));
     }
 
+    @Test
+    public void homeGroupsSshHistoryUnderItsSavedHost() {
+        try (ActivityController<TermuxActivity> controller = Robolectric.buildActivity(
+            TermuxActivity.class, new Intent(Intent.ACTION_MAIN)).create()) {
+            TermuxActivity activity = controller.get();
+            SshHost host = new SshHost("Work server", "user", "example.org", 22, "", "work");
+            SshHostStore.save(activity, Collections.singletonList(host));
+            RecentSessions.record(activity, new RecentSessions.Entry(
+                "old-ssh", "Previous SSH shell", SshLauncher.hostKey(host), false));
+            RecentSessions.record(activity, new RecentSessions.Entry(
+                "old-local", "Previous local shell", "", false));
+            TermuxHomeView home = activity.findViewById(R.id.termux_home);
+            home.render(activity);
+
+            View hostTitle = findHomeText(home, host.displayName());
+            View hostCard = (View) hostTitle.getParent().getParent().getParent();
+            findHomeText(hostCard, "Previous SSH shell");
+            ArrayList<View> localMatches = new ArrayList<>();
+            hostCard.findViewsWithText(localMatches, "Previous local shell", View.FIND_VIEWS_WITH_TEXT);
+            assertTrue(localMatches.isEmpty());
+            findHomeText(home, "Previous local shell");
+        }
+    }
+
     private void clickHomeText(TermuxActivity activity, String label) {
+        View view = findHomeText(activity.findViewById(R.id.termux_home), label);
+        while (!view.isClickable() && view.getParent() instanceof View) {
+            view = (View) view.getParent();
+        }
+        assertTrue(view.performClick());
+    }
+
+    private View findHomeText(View root, String label) {
         ArrayList<View> matches = new ArrayList<>();
-        activity.findViewById(R.id.termux_home).findViewsWithText(matches, label, View.FIND_VIEWS_WITH_TEXT);
+        root.findViewsWithText(matches, label, View.FIND_VIEWS_WITH_TEXT);
         assertEquals(1, matches.size());
-        assertTrue(((View) matches.get(0).getParent()).performClick());
+        return matches.get(0);
     }
 }
