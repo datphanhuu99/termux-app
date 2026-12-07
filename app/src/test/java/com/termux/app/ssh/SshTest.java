@@ -95,13 +95,6 @@ public class SshTest {
     }
 
     @Test
-    public void failedAmuxCanFallBackToTmux() {
-        String remote = SshCommandBuilder.remoteAttachCommand("main");
-        assertFalse(remote.contains("exec amux"));
-        assertFalse(remote.contains("elif command -v tmux"));
-    }
-
-    @Test
     public void reconnectCanBeCancelledAndDelayIsBounded() {
         String script = SshCommandBuilder.connectScript(host());
         assertTrue(script.contains("trap 'exit 130' INT"));
@@ -140,7 +133,7 @@ public class SshTest {
     }
 
     @Test
-    public void remoteFallsBackAfterAmuxFailureButNotSuccessfulDetach() throws Exception {
+    public void remoteFallsBackOnlyWhenAmuxIsMissing() throws Exception {
         java.nio.file.Path dir = java.nio.file.Files.createTempDirectory(
             new java.io.File(".").toPath(), ".ssh-test-").toAbsolutePath();
         java.nio.file.Path amux = dir.resolve("amux");
@@ -151,15 +144,18 @@ public class SshTest {
             java.nio.file.Files.write(amux, "#!/bin/sh\nexit 1\n".getBytes("UTF-8"));
             amux.toFile().setExecutable(true);
             String setup = "export SHELL=/bin/bash; export PATH="
-                + SshCommandBuilder.shellQuote(dir.toString()) + ":$PATH; ";
+                + SshCommandBuilder.shellQuote(dir.toString()) + "; ";
             // Isolate the attach logic from the test machine's login profile and PATH changes.
             String command = SshCommandBuilder.remoteAttachCommand("main").replace(" -lc ", " -c ");
             String failed = runBash(setup + command);
-            assertTrue(failed, failed.contains("tmux-attached"));
+            assertFalse(failed, failed.contains("tmux-attached"));
             java.nio.file.Files.write(amux, "#!/bin/sh\necho amux-detached\n".getBytes("UTF-8"));
             String detached = runBash(setup + command);
             assertTrue(detached, detached.contains("amux-detached"));
             assertFalse(detached, detached.contains("tmux-attached"));
+            java.nio.file.Files.delete(amux);
+            String missing = runBash(setup + command);
+            assertTrue(missing, missing.contains("tmux-attached"));
         } finally {
             java.nio.file.Files.deleteIfExists(amux);
             java.nio.file.Files.deleteIfExists(tmux);

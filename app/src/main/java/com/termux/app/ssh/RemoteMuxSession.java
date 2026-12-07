@@ -67,7 +67,11 @@ public final class RemoteMuxSession {
     }
 
     public static boolean validName(String name) {
-        if (name.trim().isEmpty() || name.indexOf(':') >= 0 || name.indexOf('.') >= 0) return false;
+        return name.indexOf('.') < 0 && validReportedName(name);
+    }
+
+    private static boolean validReportedName(String name) {
+        if (name.trim().isEmpty() || name.indexOf(':') >= 0) return false;
         for (int i = 0; i < name.length(); i++) {
             if (Character.isISOControl(name.charAt(i))) return false;
         }
@@ -80,14 +84,14 @@ public final class RemoteMuxSession {
             String[] fields = line.split("\\t", -1);
             RemoteMuxSession session;
             if (fields.length == 5 && (fields[0].equals("tmux") || fields[0].equals("amux"))
-                && fields[1].matches("\\$[0-9]+") && validName(fields[2])) {
+                && fields[1].matches("\\$[0-9]+") && validReportedName(fields[2])) {
                 String generation = fields[3].matches("[0-9]+:[0-9]+") ? fields[3] : "";
                 session = new RemoteMuxSession(fields[0], fields[1], fields[2], generation, latestActivity(fields[4]));
             } else if (fields.length == 2 && fields[0].equals("amux")) {
                 int separator = fields[1].indexOf(": ");
                 if (separator <= 0 || !fields[1].substring(separator + 2).matches("[0-9]+ windows?.*")) continue;
                 String name = fields[1].substring(0, separator);
-                if (!validName(name)) continue;
+                if (!validReportedName(name)) continue;
                 session = new RemoteMuxSession("amux", "=" + name, name, "", 0);
             } else {
                 continue;

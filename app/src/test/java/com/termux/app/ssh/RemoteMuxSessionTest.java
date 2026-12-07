@@ -7,6 +7,15 @@ import java.util.List;
 import static org.junit.Assert.*;
 
 public class RemoteMuxSessionTest {
+    @Test public void parsesDottedAmuxSessionNames() {
+        List<RemoteMuxSession> sessions = RemoteMuxSession.parse(
+            "amux\t$4\twork.prod\t99:12\t0\namux\tlegacy.prod: 2 windows");
+        assertEquals(2, sessions.size());
+        assertEquals("work.prod", sessions.get(0).name);
+        assertEquals("$4", sessions.get(0).target());
+        assertEquals("=legacy.prod", sessions.get(1).target());
+    }
+
     @Test public void parsesBothMuxesAndIgnoresUnframedOutput() {
         List<RemoteMuxSession> sessions = RemoteMuxSession.parse(
             "login banner\ntmux\t$4\twork space\t99:12\t12;123;45\n"
