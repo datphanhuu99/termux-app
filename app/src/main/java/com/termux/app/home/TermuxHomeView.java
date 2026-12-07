@@ -3,6 +3,8 @@ package com.termux.app.home;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.view.Gravity;
 import android.view.View;
@@ -20,12 +22,15 @@ import com.termux.app.TermuxActivity;
 import com.termux.app.TermuxService;
 import com.termux.app.files.FileBrowserActivity;
 import com.termux.app.remote.RemoteAndroidActivity;
+import com.termux.app.ssh.SshCommandBuilder;
 import com.termux.app.ssh.SshHost;
 import com.termux.app.ssh.SshHostStore;
 import com.termux.app.ssh.SshLauncher;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.terminal.TerminalSession;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 
@@ -46,12 +51,12 @@ public final class TermuxHomeView extends LinearLayout {
         scroll.setFillViewport(true);
         addView(scroll, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
         content = column();
-        content.setPadding(padding, padding, padding, gap);
+        content.setPadding(padding, gap, padding, gap);
         scroll.addView(content);
 
         FrameLayout footer = new FrameLayout(context);
         footer.setClipToPadding(false);
-        footer.setPadding(padding, gap, padding, padding);
+        footer.setPadding(padding, gap, padding, gap);
         addView(footer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         newConnection = button(R.string.action_home_new_connection, true);
         newConnection.setBackgroundResource(R.drawable.terminal_ui_primary);
@@ -65,32 +70,38 @@ public final class TermuxHomeView extends LinearLayout {
         TermuxService service = activity.getTermuxService();
         content.removeAllViews();
         newConnection.setOnClickListener(v -> activity.openSshHosts(true));
-        content.addView(heading(R.string.title_termux_home, 34, 0));
+        content.addView(heading(R.string.title_termux_home, 28, 0));
         if (service != null && !service.isTermuxSessionsEmpty()) {
-            action(R.string.action_home_resume_terminal, activity::resumeTerminal, true);
+            Button resume = button(R.string.action_home_resume_terminal, true);
+            resume.setBackgroundResource(R.drawable.terminal_ui_primary);
+            resume.setTextColor(color(R.color.terminal_ui_on_accent));
+            resume.setOnClickListener(v -> activity.resumeTerminal());
+            addItem(content, resume);
         }
         LinearLayout tools = new LinearLayout(getContext());
-        toolAction(tools, R.string.files_title, () -> FileBrowserActivity.open(activity, null));
-        toolAction(tools, R.string.remote_android_title, () -> activity.startActivity(
-            new Intent(activity, RemoteAndroidActivity.class)));
-        toolAction(tools, R.string.action_open_settings, activity::openSettings);
-        addItem(content, tools);
+        toolAction(tools, R.string.files_title, R.string.files_title, R.drawable.ic_file_browser_folder,
+            () -> FileBrowserActivity.open(activity, null));
+        toolAction(tools, R.string.action_home_remote, R.string.remote_android_title, R.drawable.ic_cast,
+            () -> activity.startActivity(new Intent(activity, RemoteAndroidActivity.class)));
+        toolAction(tools, R.string.action_open_settings, R.string.action_open_settings, R.drawable.ic_settings,
+            activity::openSettings);
+        content.addView(tools);
 
         List<SshHost> hosts = SshHostStore.load(activity);
         List<RecentSessions.Entry> recent = RecentSessions.load(activity);
-        section(R.string.title_ssh_hosts);
+        content.addView(heading(R.string.title_ssh_hosts, 20, dimen(R.dimen.terminal_ui_gap)));
         if (hosts.isEmpty()) empty(R.string.msg_home_no_hosts);
         for (SshHost host : hosts) {
-            LinearLayout card = hostCard(activity, service, host);
+            List<RecentSessions.Entry> history = new ArrayList<>();
             String hostKey = SshLauncher.hostKey(host);
             for (Iterator<RecentSessions.Entry> iterator = recent.iterator(); iterator.hasNext();) {
                 RecentSessions.Entry entry = iterator.next();
                 if (hostKey.equals(entry.hostKey)) {
-                    recentSession(card, activity, service, entry, host);
+                    history.add(entry);
                     iterator.remove();
                 }
             }
-            addItem(content, card);
+            addItem(content, hostCard(activity, service, host, history));
         }
         action(R.string.action_home_manage_hosts, () -> activity.openSshHosts(false), true);
         if (!hosts.isEmpty()) action(R.string.files_browse_host, () -> chooseHostFiles(activity, hosts), true);
@@ -114,65 +125,163 @@ public final class TermuxHomeView extends LinearLayout {
         section(R.string.title_home_recent_sessions);
         if (recent.isEmpty()) empty(R.string.msg_home_no_recent_other);
         for (RecentSessions.Entry entry : recent) {
-            recentSession(content, activity, service, entry, null);
+            recentSession(content, activity, service, entry);
         }
 
     }
 
-    private LinearLayout hostCard(TermuxActivity activity, TermuxService service, SshHost host) {
-        int padding = dimen(R.dimen.terminal_ui_padding);
+    private LinearLayout hostCard(TermuxActivity activity, TermuxService service, SshHost host,
+                                      List<RecentSessions.Entry> history) {
         int gap = dimen(R.dimen.terminal_ui_gap);
+        int touchTarget = dimen(R.dimen.terminal_ui_touch_target);
         LinearLayout card = column();
-        card.setPadding(padding, gap, padding, 0);
+        card.setPadding(gap, 0, gap, 0);
         card.setBackgroundResource(R.drawable.terminal_ui_card);
 
-        LinearLayout header = column();
-        header.setMinimumHeight(dimen(R.dimen.terminal_ui_touch_target));
-        header.setPadding(0, gap, 0, gap);
-        addItem(card, header);
+        List<TerminalSession> running = new ArrayList<>();
+        List<RecentSessions.Entry> ended = new ArrayList<>();
+        if (service != null) {
+            List<SshHost> profile = Collections.singletonList(host);
+            for (TermuxSession item : service.getTermuxSessions()) {
+                TerminalSession session = item.getTerminalSession();
+                if (session.isRunning() && SshLauncher.findSessionHost(item, profile) != null) {
+                    running.add(session);
+                }
+            }
+            for (RecentSessions.Entry entry : history) {
+                TerminalSession session = service.getTerminalSessionForHandle(entry.handle);
+                if (session == null || !session.isRunning()) {
+                    ended.add(entry);
+                } else if (!running.contains(session)) {
+                    running.add(session);
+                }
+            }
+        }
+
+        LinearLayout header = new LinearLayout(getContext());
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        card.addView(header, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+
         LinearLayout title = new LinearLayout(getContext());
         title.setGravity(Gravity.CENTER_VERTICAL);
-        header.addView(title);
+        title.setMinimumHeight(touchTarget);
+        header.addView(title, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
 
         String name = host.displayName();
         String initial = new String(Character.toChars(Character.toUpperCase(name.codePointAt(0))));
-        TextView avatar = text(initial, 20, R.color.terminal_ui_accent);
+        TextView avatar = text(initial, 16, R.color.terminal_ui_accent);
         avatar.setTypeface(null, Typeface.BOLD);
         avatar.setGravity(Gravity.CENTER);
         avatar.setBackgroundResource(R.drawable.terminal_ui_badge);
         avatar.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        int avatarSize = dimen(R.dimen.terminal_ui_touch_target);
+        int avatarSize = touchTarget - 2 * dimen(R.dimen.terminal_ui_pill_inset);
         LayoutParams avatarParams = new LayoutParams(avatarSize, avatarSize);
         avatarParams.setMarginEnd(gap);
         title.addView(avatar, avatarParams);
-        TextView nameView = text(name, 18, R.color.terminal_ui_text);
-        nameView.setTypeface(null, Typeface.BOLD);
-        title.addView(nameView, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
 
-        LinearLayout metadata = new LinearLayout(getContext());
-        metadata.setGravity(Gravity.CENTER_VERTICAL);
-        LayoutParams metadataParams = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
-        metadataParams.topMargin = gap;
-        header.addView(metadata, metadataParams);
+        LinearLayout labels = column();
+        title.addView(labels, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+        TextView nameView = text(name, 16, R.color.terminal_ui_text);
+        nameView.setTypeface(null, Typeface.BOLD);
+        singleLine(nameView);
+        labels.addView(nameView);
         String address = host.port == SshHost.DEFAULT_PORT
             ? getResources().getString(R.string.label_home_ssh_default_address, host.user, host.host, host.sessionName)
             : getResources().getString(R.string.label_home_ssh_address, host.user, host.host, host.port, host.sessionName);
-        TextView detail = text(address, 14, R.color.terminal_ui_secondary);
-        metadata.addView(detail, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+        TextView detail = text(address, 12, R.color.terminal_ui_secondary);
+        singleLine(detail);
+        labels.addView(detail);
 
-        boolean active = findRunningHost(service, host) != null;
-        TextView status = badge(active ? R.string.status_home_ssh_active
-            : service == null ? R.string.status_home_ssh_loading : R.string.status_home_ssh_idle, active);
-        status.setMaxWidth(2 * avatarSize);
-        LayoutParams statusParams = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-        statusParams.setMarginStart(gap);
-        metadata.addView(status, statusParams);
-        setCardAction(header, R.drawable.terminal_ui_card, service == null ? null : () -> activity.openSshHost(host));
+        if (!ended.isEmpty()) {
+            Button reconnect = compactButton(R.string.action_home_reconnect);
+            reconnect.setOnClickListener(v -> activity.runSshSession(
+                "ssh:" + host.displayName(), SshCommandBuilder.connectScript(host)));
+            header.addView(reconnect);
+        } else {
+            boolean active = !running.isEmpty();
+            TextView status = badge(active ? R.string.status_home_ssh_active
+                : service == null ? R.string.status_home_ssh_loading : R.string.status_home_ssh_idle, active);
+            LayoutParams params = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+            params.setMarginStart(gap);
+            header.addView(status, params);
+        }
+        if (!running.isEmpty()) {
+            setCardAction(title, R.drawable.terminal_ui_card, () -> activity.openSession(running.get(0)));
+        } else if (service != null && ended.isEmpty()) {
+            setCardAction(title, R.drawable.terminal_ui_card, () -> activity.openSshHost(host));
+        }
+
+        for (TerminalSession session : running) {
+            String label = sessionName(activity, session, service.getIndexOfSession(session) + 1);
+            hostSessionRow(card, label, R.string.status_home_running, () -> activity.openSession(session));
+        }
+        if (!ended.isEmpty()) addEndedSessions(card, activity, service, ended);
         return card;
     }
 
+    private void addEndedSessions(LinearLayout card, TermuxActivity activity, TermuxService service,
+                                  List<RecentSessions.Entry> ended) {
+        LinearLayout summary = new LinearLayout(getContext());
+        card.addView(summary, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+
+        Button toggle = compactButton(0);
+        toggle.setText(getResources().getQuantityString(R.plurals.home_ended_sessions, ended.size(), ended.size()));
+        toggle.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        summary.addView(toggle, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+
+        Button clear = compactButton(R.string.action_home_clear);
+        clear.setOnClickListener(v -> {
+            RecentSessions.clear(activity, ended);
+            render(activity);
+        });
+        summary.addView(clear);
+
+        LinearLayout details = column();
+        details.setVisibility(GONE);
+        card.addView(details);
+        for (RecentSessions.Entry entry : ended) {
+            TerminalSession session = service.getTerminalSessionForHandle(entry.handle);
+            hostSessionRow(details, entry.name, session == null ? 0 : R.string.status_home_transcript,
+                session == null ? null : () -> activity.openSession(session));
+        }
+        updateEndedToggle(toggle, false);
+        toggle.setOnClickListener(v -> {
+            boolean expanded = details.getVisibility() == GONE;
+            details.setVisibility(expanded ? VISIBLE : GONE);
+            updateEndedToggle(toggle, expanded);
+        });
+    }
+
+    private void updateEndedToggle(Button toggle, boolean expanded) {
+        Drawable arrow = ContextCompat.getDrawable(getContext(), R.drawable.ic_home_history_arrow).mutate();
+        arrow.setLevel(expanded ? 1 : 0);
+        toggle.setCompoundDrawablesRelativeWithIntrinsicBounds(arrow, null, null, null);
+        toggle.setCompoundDrawablePadding(dimen(R.dimen.terminal_ui_pill_inset));
+        ViewCompat.setStateDescription(toggle, getResources().getString(
+            expanded ? R.string.state_home_expanded : R.string.state_home_collapsed));
+    }
+
+    private void hostSessionRow(LinearLayout parent, String name, int status, Runnable action) {
+        LinearLayout row = new LinearLayout(getContext());
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        int gap = dimen(R.dimen.terminal_ui_gap);
+        row.setPadding(gap, 0, gap, 0);
+        if (action != null) row.setMinimumHeight(dimen(R.dimen.terminal_ui_touch_target));
+        TextView label = text(name, 14, R.color.terminal_ui_text);
+        singleLine(label);
+        row.addView(label, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
+        if (status != 0) {
+            TextView state = text(getResources().getString(status), 12, R.color.terminal_ui_secondary);
+            LayoutParams params = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+            params.setMarginStart(gap);
+            row.addView(state, params);
+        }
+        if (action != null) setCardAction(row, R.drawable.terminal_ui_inset_card, action);
+        parent.addView(row, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+    }
+
     private void recentSession(LinearLayout parent, TermuxActivity activity, TermuxService service,
-                               RecentSessions.Entry entry, SshHost host) {
+                               RecentSessions.Entry entry) {
         TerminalSession session = service == null ? null : service.getTerminalSessionForHandle(entry.handle);
         if (session != null) {
             boolean running = session.isRunning();
@@ -182,8 +291,6 @@ public final class TermuxHomeView extends LinearLayout {
                 running, () -> activity.openSession(session));
         } else if (service == null) {
             sessionCard(parent, entry.name, R.string.msg_home_loading_sessions, false, null);
-        } else if (host != null) {
-            sessionCard(parent, entry.name, R.string.status_home_reconnect, false, () -> activity.openSshHost(host));
         } else if (entry.hostKey.isEmpty()) {
             sessionCard(parent, entry.name, R.string.status_home_ended, false,
                 () -> activity.createLocalSession(entry.failsafe, entry.name));
@@ -240,7 +347,7 @@ public final class TermuxHomeView extends LinearLayout {
 
     private Button button(int title, boolean enabled) {
         Button button = new Button(getContext());
-        button.setText(title);
+        if (title != 0) button.setText(title);
         button.setAllCaps(false);
         button.setTextSize(15);
         button.setTextColor(color(enabled ? R.color.terminal_ui_text : R.color.terminal_ui_secondary));
@@ -262,15 +369,35 @@ public final class TermuxHomeView extends LinearLayout {
         addItem(content, button);
     }
 
-    private void toolAction(LinearLayout tools, int title, Runnable action) {
+    private Button compactButton(int title) {
         Button button = button(title, true);
         int gap = dimen(R.dimen.terminal_ui_gap);
-        button.setPadding(gap, gap, gap, gap);
-        button.setBackgroundResource(R.drawable.terminal_ui_pill);
+        button.setMinWidth(dimen(R.dimen.terminal_ui_touch_target));
+        button.setTextSize(13);
+        button.setPadding(gap, 0, gap, 0);
+        button.setBackgroundResource(R.drawable.terminal_ui_inset_card);
+        singleLine(button);
+        return button;
+    }
+
+    private void toolAction(LinearLayout tools, int title, int description, int icon, Runnable action) {
+        Button button = compactButton(title);
+        button.setBackgroundResource(R.drawable.terminal_ui_card);
+        if (title != description) button.setContentDescription(getResources().getString(description));
+        Drawable drawable = ContextCompat.getDrawable(getContext(), icon).mutate();
+        drawable.setTint(color(R.color.terminal_ui_secondary));
+        int size = 2 * dimen(R.dimen.terminal_ui_gap);
+        drawable.setBounds(0, 0, size, size);
+        button.setCompoundDrawables(null, drawable, null, null);
         button.setOnClickListener(v -> action.run());
-        LayoutParams params = new LayoutParams(0, LayoutParams.MATCH_PARENT, 1);
-        if (tools.getChildCount() > 0) params.setMarginStart(gap);
+        LayoutParams params = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1);
+        if (tools.getChildCount() > 0) params.setMarginStart(dimen(R.dimen.terminal_ui_gap));
         tools.addView(button, params);
+    }
+
+    private void singleLine(TextView view) {
+        view.setSingleLine(true);
+        view.setEllipsize(TextUtils.TruncateAt.END);
     }
 
     private void empty(int message) {

@@ -58,6 +58,11 @@ public final class RecentSessions {
         save(recentPreferences, entries);
     }
 
+    static synchronized void clear(Context context, List<Entry> ended) {
+        List<Entry> entries = entries(context);
+        if (entries.removeAll(ended)) save(recentPreferences, entries);
+    }
+
     public static synchronized void renameLocalSession(Context context, String handle, String name) {
         List<Entry> entries = entries(context);
         for (int i = 0; i < entries.size(); i++) {

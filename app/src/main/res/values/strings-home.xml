@@ -20,7 +20,15 @@
     <string name="status_home_running">Running</string>
     <string name="status_home_ended">Ended · Start a new shell</string>
     <string name="status_home_transcript">Ended · Open transcript</string>
-    <string name="status_home_reconnect">Ended · Reconnect</string>
+    <string name="action_home_remote">Remote</string>
+    <string name="action_home_reconnect">Reconnect</string>
+    <string name="action_home_clear">Clear</string>
+    <string name="state_home_collapsed">Collapsed</string>
+    <string name="state_home_expanded">Expanded</string>
+    <plurals name="home_ended_sessions">
+        <item quantity="one">%d ended session</item>
+        <item quantity="other">%d ended sessions</item>
+    </plurals>
     <string name="status_home_host_unavailable">Saved host unavailable</string>
     <string name="label_terminal_numbered_session">Session %1$d</string>
     <string name="error_home_ssh_start">Could not start the SSH session</string>
