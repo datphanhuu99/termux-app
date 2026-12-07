@@ -3,9 +3,10 @@
 Open **SSH hosts** from the terminal menu. Add a host with its username,
 address, port (default 22), optional private key path and session name
 (default `main`). Tap its row to open a foreground terminal and attach
-`amux new -A -s main`. If amux is missing, Termux tries tmux. If neither
-is installed, a login shell opens. Long-press a row to edit, install its
-public key or delete it. Hosts persist across app restarts.
+`amux new -A -s main`. If amux is missing or exits with a nonzero status,
+Termux tries tmux. If that fallback is needed and tmux is missing, a login
+shell opens. Long-press a row to edit, install its public key or delete it.
+Hosts persist across app restarts.
 
 **Generate SSH key** creates `~/.ssh/id_ed25519` without replacing an existing
 private key and asks for an optional passphrase. **Copy public key** copies
@@ -31,7 +32,7 @@ only as long as its server session does.
 2. Tap the host and confirm the remote session is `main`. Detach and tap the
    host again; confirm the same remote session is attached.
 3. Test a server with tmux only and confirm it attaches to tmux. With amux
-   installed, verify that an amux startup error exits the SSH command. A
+   installed, verify that an amux startup error also attaches to tmux. A
    server without either multiplexer opens a shell.
 4. Disable networking during a connection, wait for keepalive detection,
    then restore it. Confirm the same session reattaches. During retry, press
