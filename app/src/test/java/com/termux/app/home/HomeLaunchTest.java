@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.view.KeyEvent;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 
 import androidx.core.view.ViewCompat;
 
@@ -52,7 +53,7 @@ public class HomeLaunchTest {
     }
 
     @Test
-    public void terminalMenuSwitchesToUnreadSessionAndClearsItsBadge() {
+    public void terminalMenuSwitchesToUnreadSessionAndClearsItsActivity() {
         TermuxShellManager.init(RuntimeEnvironment.getApplication());
         TermuxService service = Robolectric.buildService(TermuxService.class).create().get();
         try (ActivityController<TermuxActivity> controller = Robolectric.buildActivity(
@@ -79,10 +80,7 @@ public class HomeLaunchTest {
             View sessionCard = rows.get(0);
             assertEquals(activity.getString(R.string.terminal_menu_session_activity),
                 ViewCompat.getStateDescription(sessionCard));
-            ArrayList<View> badges = new ArrayList<>();
-            sessionCard.findViewsWithText(badges, activity.getString(R.string.terminal_menu_session_with_activity,
-                activity.getString(status)), View.FIND_VIEWS_WITH_TEXT);
-            assertEquals(1, badges.size());
+            findHomeText(sessionCard, "● Second shell");
             assertTrue(sessionCard.performClick());
 
             assertSame(second, activity.getCurrentSession());
@@ -94,6 +92,30 @@ public class HomeLaunchTest {
             assertSame(first, activity.getCurrentSession());
         } finally {
             service.getTermuxSessions().clear();
+        }
+    }
+
+    @Test
+    public void keepScreenOnShowsStatusPillUntilDisabled() {
+        try (ActivityController<TermuxActivity> controller = Robolectric.buildActivity(
+            TermuxActivity.class, new Intent(Intent.ACTION_RUN)).create()) {
+            TermuxActivity activity = controller.get();
+            // Robolectric's input manager cannot register the casting listener in onStart.
+            activity.onResume();
+            View statusArea = activity.findViewById(R.id.terminal_status_scroll);
+            LinearLayout pills = statusArea.findViewById(R.id.terminal_status_pills);
+            assertEquals(View.GONE, statusArea.getVisibility());
+
+            activity.toggleKeepScreenOn();
+
+            assertEquals(View.VISIBLE, statusArea.getVisibility());
+            assertEquals(1, pills.getChildCount());
+            findHomeText(pills, activity.getString(R.string.action_toggle_keep_screen_on));
+
+            activity.toggleKeepScreenOn();
+
+            assertEquals(View.GONE, statusArea.getVisibility());
+            assertEquals(0, pills.getChildCount());
         }
     }
 
