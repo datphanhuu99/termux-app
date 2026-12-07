@@ -53,7 +53,7 @@ public final class SshLauncher {
             || script.contains("echo '[ssh] connection lost, reconnecting"));
     }
 
-    private static String sessionScript(TermuxSession session) {
+    public static String sessionScript(TermuxSession session) {
         if (session == null) return null;
         String[] args = session.getExecutionCommand().arguments;
         return BASH.equals(session.getExecutionCommand().executable) && args != null

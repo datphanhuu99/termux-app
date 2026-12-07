@@ -56,6 +56,18 @@
 
     <string name="action_toggle_soft_keyboard">Keyboard</string>
     <string name="action_config_menu_settings">Settings</string>
+    <string name="amux_tabs">amux tabs</string>
+    <string name="amux_tabs_short">amux</string>
+    <string name="amux_tabs_loading">Loading windows…</string>
+    <string name="amux_tabs_empty">No windows found</string>
+    <string name="amux_tabs_error">Could not load remote windows</string>
+    <string name="amux_tabs_no_host">Saved SSH host unavailable</string>
+    <string name="amux_tabs_select_error">Could not switch remote window</string>
+    <string name="amux_tabs_row">%1$d  %2$s</string>
+    <string name="amux_tabs_alert_row">%1$d  %2$s  •</string>
+    <string name="amux_tabs_active">Active window</string>
+    <string name="amux_tabs_alert">Activity or bell</string>
+    <string name="amux_tabs_active_alert">Active window, activity or bell</string>
     <string name="quick_sessions_device">On this device</string>
     <string name="quick_sessions_loading">Loading remote sessions…</string>
     <string name="quick_sessions_no_remote">No tmux or amux sessions</string>

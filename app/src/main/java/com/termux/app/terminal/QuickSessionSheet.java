@@ -143,6 +143,9 @@ public final class QuickSessionSheet {
                 -1, null, null);
             return true;
         });
+        if (activity.hasRemoteMuxTabs()) {
+            addAction(sheet, list, R.string.amux_tabs, activity::showRemoteMuxTabs);
+        }
         addAction(sheet, list, R.string.action_config_menu_settings, activity::openSettings);
         addAction(sheet, list, R.string.remote_android_title, () -> activity.startActivity(
             new android.content.Intent(activity, com.termux.app.remote.RemoteAndroidActivity.class)));

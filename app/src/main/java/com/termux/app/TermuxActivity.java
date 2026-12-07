@@ -43,6 +43,7 @@ import com.termux.app.ssh.SshCommandBuilder;
 import com.termux.app.ssh.SshHost;
 import com.termux.app.ssh.SshLauncher;
 import com.termux.app.terminal.QuickSessionSheet;
+import com.termux.app.terminal.RemoteMuxTabsSheet;
 import com.termux.app.terminal.TerminalSessionTabs;
 import com.termux.app.terminal.TermuxActivityRootView;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
@@ -220,6 +221,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private TermuxHomeView mHome;
     private QuickSessionSheet mQuickSessions;
+    private RemoteMuxTabsSheet mRemoteMuxTabs;
     private boolean mKeyboardTogglePending;
     private boolean mSessionEdgeCandidate;
     private boolean mSessionEdgeConsumed;
@@ -315,6 +317,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         mHome = findViewById(R.id.termux_home);
         mQuickSessions = new QuickSessionSheet(this);
+        mRemoteMuxTabs = new RemoteMuxTabsSheet(this);
         mSuggestionBar = new com.termux.app.suggest.SuggestionBar(this,
             findViewById(R.id.terminal_suggestions_scroll), findViewById(R.id.terminal_suggestions));
         findViewById(R.id.terminal_menu_button).setOnClickListener(v -> showQuickSessions());
@@ -430,6 +433,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mIsVisible = false;
         mKeyboardTogglePending = false;
         if (mQuickSessions != null) mQuickSessions.dismiss();
+        if (mRemoteMuxTabs != null) mRemoteMuxTabs.dismiss();
 
         if (mTermuxTerminalSessionActivityClient != null)
             mTermuxTerminalSessionActivityClient.onStop();
@@ -448,6 +452,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mExternalDisplayController = null;
         if (controller != null) controller.onDestroy();
         if (mQuickSessions != null) mQuickSessions.destroy();
+        if (mRemoteMuxTabs != null) mRemoteMuxTabs.destroy();
         if (mSuggestionBar != null) mSuggestionBar.destroy();
         attachments.closeProgress();
         super.onDestroy();
@@ -555,6 +560,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         CrashReporter.action("Show home");
         stopExternalDisplay();
         if (mQuickSessions != null) mQuickSessions.dismiss();
+        if (mRemoteMuxTabs != null) mRemoteMuxTabs.dismiss();
         mShowingHome = true;
         mKeyboardTogglePending = false;
         mTermuxTerminalViewClient.onStop();
@@ -692,6 +698,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mQuickSessions != null) mQuickSessions.show();
     }
 
+    private TermuxSession currentRunningTermuxSession() {
+        TerminalSession terminal = getCurrentSession();
+        return mTermuxService != null && terminal != null && terminal.isRunning()
+            ? mTermuxService.getTermuxSessionForTerminalSession(terminal) : null;
+    }
+
+    public boolean hasRemoteMuxTabs() {
+        return SshLauncher.isManagedSshSession(currentRunningTermuxSession());
+    }
+
+    public void showRemoteMuxTabs() {
+        if (mRemoteMuxTabs != null) mRemoteMuxTabs.show(currentRunningTermuxSession());
+    }
+
     public void toggleTerminalKeyboard() {
         if (!mIsVisible || mShowingHome || mAppLock.isLocked()
             || isFinishing() || mTermuxTerminalViewClient == null) return;
@@ -705,6 +725,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     public void refreshQuickSessions() {
+        if (mRemoteMuxTabs != null) mRemoteMuxTabs.onTerminalChanged();
+        View muxButton = findViewById(R.id.terminal_amux_tabs_button);
+        if (muxButton != null) muxButton.setVisibility(hasRemoteMuxTabs() ? View.VISIBLE : View.GONE);
         if (mQuickSessions != null) mQuickSessions.refresh();
     }
 

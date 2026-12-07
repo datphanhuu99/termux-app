@@ -44,6 +44,36 @@ public final class RemoteMuxClient {
         }
     }
 
+    /** Resolve the launch target of a managed SSH terminal once when the sheet opens. */
+    public static RemoteMuxSession attachedSession(Context context, SshHost host, String script)
+        throws IOException, InterruptedException {
+        if (SshCommandBuilder.connectScript(host).equals(script)) return null;
+        for (RemoteMuxSession session : list(context, host)) {
+            if (attachScript(host, session).equals(script)) return session;
+        }
+        throw new IOException("Could not resolve the attached multiplexer session");
+    }
+
+    public static List<RemoteMuxWindow> listWindows(Context context, SshHost host, RemoteMuxSession session)
+        throws IOException, InterruptedException {
+        String output = runWindowCommand(context, host, RemoteMuxWindow.listCommand(host.sessionName, session));
+        return RemoteMuxWindow.parse(output);
+    }
+
+    public static void selectWindow(Context context, SshHost host, RemoteMuxSession session, int index)
+        throws IOException, InterruptedException {
+        runWindowCommand(context, host, RemoteMuxWindow.selectCommand(host.sessionName, session, index));
+    }
+
+    private static String runWindowCommand(Context context, SshHost host, String command)
+        throws IOException, InterruptedException {
+        String output = run(context, host, command);
+        for (String line : output.split("\\r?\\n")) {
+            if (line.equals(RemoteMuxWindow.MISSING_SESSION)) throw new IOException("Remote session is unavailable");
+        }
+        return output;
+    }
+
     public static String attachScript(SshHost host, RemoteMuxSession session) {
         return attachPrefix(host) + "# " + session.generation() + "\n" + SshCommandBuilder.connectScript(host,
             SshCommandBuilder.loginCommand("exec " + session.attach()), false);
@@ -58,7 +88,7 @@ public final class RemoteMuxClient {
         throws IOException, InterruptedException {
         String script = "exec timeout -k 2 12 ssh -T -o BatchMode=yes "
             + SshCommandBuilder.sshOptions(host) + SshCommandBuilder.sharedConnectionOptions(host)
-            + " " + shellQuote(host.user + "@" + host.host) + " "
+            + " " + shellQuote(SshCommandBuilder.sshTarget(host)) + " "
             + shellQuote(SshCommandBuilder.loginCommand(command)) + " 2>/dev/null";
         ProcessBuilder builder = new ProcessBuilder(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/bash", "-c", script);
         builder.environment().clear();

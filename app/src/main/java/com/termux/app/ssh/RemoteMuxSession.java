@@ -48,6 +48,10 @@ public final class RemoteMuxSession {
         return !generation.isEmpty();
     }
 
+    String target() {
+        return target;
+    }
+
     String generation() {
         return generation;
     }
@@ -57,7 +61,7 @@ public final class RemoteMuxSession {
         return sessionGuard() + shellQuote(command + " ; display-message -p " + CHANGE_OK);
     }
 
-    private String sessionGuard() {
+    String sessionGuard() {
         String sameSession = "#{==:#{pid}:#{session_created}," + generation + "}";
         return mux + " if-shell -F -t " + shellQuote(target) + " " + shellQuote(sameSession) + " ";
     }

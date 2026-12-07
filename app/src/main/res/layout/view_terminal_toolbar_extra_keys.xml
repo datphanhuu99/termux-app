@@ -1,16 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
-<HorizontalScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/terminal_toolbar_extra_keys_scroll"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/extra_keys_surface"
-    android:fillViewport="true"
-    android:scrollbars="horizontal">
+    android:orientation="horizontal">
 
-    <com.termux.shared.termux.extrakeys.ExtraKeysView
-        android:id="@+id/terminal_toolbar_extra_keys"
-        style="?android:attr/buttonBarStyle"
+    <HorizontalScrollView
+        android:id="@+id/terminal_toolbar_extra_keys_scroll"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:fillViewport="true"
+        android:scrollbars="horizontal">
+
+        <com.termux.shared.termux.extrakeys.ExtraKeysView
+            android:id="@+id/terminal_toolbar_extra_keys"
+            style="?android:attr/buttonBarStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
+
+    <TextView
+        android:id="@+id/terminal_amux_tabs_button"
         android:layout_width="wrap_content"
         android:layout_height="match_parent"
-        android:orientation="horizontal" />
-</HorizontalScrollView>
+        android:background="?attr/selectableItemBackground"
+        android:contentDescription="@string/amux_tabs"
+        android:focusable="true"
+        android:gravity="center"
+        android:minWidth="48dp"
+        android:paddingHorizontal="6dp"
+        android:text="@string/amux_tabs_short"
+        android:textColor="@color/extra_keys_accent"
+        android:textSize="12sp"
+        android:visibility="gone" />
+</LinearLayout>
