@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.net.Uri;
 
 import com.termux.app.TermuxService;
+import com.termux.app.terminal.ScpTransfer;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_SERVICE;
@@ -78,11 +79,18 @@ public final class SshLauncher {
     }
 
     public static boolean runInNewSession(Context context, String sessionName, String script) {
-        return runInNewSession(context, sessionName, script, null);
+        return runInNewSession(context, sessionName, script, null, null, null, false);
     }
 
-    public static boolean runInNewSession(Context context, String sessionName, String script,
-                                          PendingIntent result) {
+    public static boolean runTransfer(Context context, String script, PendingIntent result,
+                                      String transferId, String detail, boolean upload) {
+        return runInNewSession(context, context.getString(com.termux.R.string.files_transfer),
+            script, result, transferId, detail, upload);
+    }
+
+    private static boolean runInNewSession(Context context, String sessionName, String script,
+                                           PendingIntent result, String transferId, String detail,
+                                           boolean upload) {
         Uri uri = new Uri.Builder().scheme(TERMUX_SERVICE.URI_SCHEME_SERVICE_EXECUTE)
             .path(BASH).build();
         Intent intent = new Intent(TERMUX_SERVICE.ACTION_SERVICE_EXECUTE, uri);
@@ -92,6 +100,11 @@ public final class SshLauncher {
         intent.putExtra(TERMUX_SERVICE.EXTRA_SHELL_NAME, sessionName);
         intent.putExtra(TERMUX_SERVICE.EXTRA_COMMAND_LABEL, sessionName);
         if (result != null) intent.putExtra(TERMUX_SERVICE.EXTRA_PENDING_INTENT, result);
+        if (transferId != null) {
+            intent.putExtra(ScpTransfer.EXTRA_ID, transferId);
+            intent.putExtra(ScpTransfer.EXTRA_DETAIL, detail);
+            intent.putExtra(ScpTransfer.EXTRA_UPLOAD, upload);
+        }
         intent.putExtra(TERMUX_SERVICE.EXTRA_SESSION_ACTION,
             String.valueOf(TERMUX_SERVICE.VALUE_EXTRA_SESSION_ACTION_SWITCH_TO_NEW_SESSION_AND_OPEN_ACTIVITY));
         return startSessionService(context, intent);

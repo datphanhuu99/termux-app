@@ -1,0 +1,18 @@
+<resources>
+    <string name="terminal_status_cast">Casting</string>
+    <string name="terminal_status_cast_failed">Cast unavailable</string>
+    <string name="terminal_status_cast_error_detail">The connection to the external display could not be started.</string>
+    <string name="terminal_status_screen_detail">Termux keeps this screen on while it is in the foreground.</string>
+    <string name="terminal_status_screen_cast_detail">Termux keeps this screen on while casting in the foreground.</string>
+    <string name="terminal_status_downloading">Downloading</string>
+    <string name="terminal_status_uploading">Uploading</string>
+    <string name="terminal_status_copying">Copying</string>
+    <string name="terminal_status_copy_failed">Copy failed</string>
+    <string name="terminal_status_upload_failed">Upload failed</string>
+    <string name="terminal_status_percentage">%1$s · %2$s</string>
+    <string name="terminal_status_scp_detail">%1$s\n\nProgress is shown for the current file in the file transfer session.</string>
+    <string name="terminal_status_download_pending_error">%1$s\n\nPress Enter in the file transfer session to finish.</string>
+    <string name="terminal_status_scp_failed">%1$s\n\nSee the terminal transfer session for the error.</string>
+    <string name="terminal_status_from_host">From %1$s to %2$s</string>
+    <string name="terminal_status_to_host">To %1$s · %2$s</string>
+</resources>

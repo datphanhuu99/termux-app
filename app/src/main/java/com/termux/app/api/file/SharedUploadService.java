@@ -31,6 +31,7 @@ import com.termux.app.ssh.RemoteFileBackend;
 import com.termux.app.ssh.SharedUploadPaths;
 import com.termux.app.ssh.SshHost;
 import com.termux.app.ssh.SshHostCodec;
+import com.termux.app.terminal.TerminalStatus;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -164,6 +165,8 @@ public final class SharedUploadService extends Service {
         if (completed == null) completed = new ArrayList<>();
         boolean staged = false;
         boolean remote = work.hasExtra(HOST);
+        int statusTitle = remote ? R.string.terminal_status_uploading : R.string.terminal_status_copying;
+        TerminalStatus.progress(job, statusTitle, -1, getString(R.string.share_upload_preparing));
         try {
             pruneCache(staging);
             ClipData sources = work.getClipData();
@@ -184,13 +187,18 @@ public final class SharedUploadService extends Service {
                 String label = getString(remote ? R.string.share_upload_progress : R.string.share_upload_saving,
                     i + 1, total, source.getName());
                 notifications.notify(FOREGROUND_ID, progress(label, -1));
+                TerminalStatus.progress(job, statusTitle, -1, label);
                 String path = remote
                     ? RemoteFileBackend.uploadSharedFile(this, hosts.get(0), source, destination,
-                        percent -> notifications.notify(FOREGROUND_ID, progress(label, percent)))
+                        percent -> {
+                            notifications.notify(FOREGROUND_ID, progress(label, percent));
+                            TerminalStatus.progress(job, statusTitle, percent, label);
+                        })
                     : saveOnDevice(source);
                 completed.add(path);
                 deleteTree(source.getParentFile());
             }
+            TerminalStatus.clear(job);
             result(job, remote ? getString(R.string.share_upload_done, hosts.get(0).displayName())
                 : getString(R.string.share_upload_saved), android.text.TextUtils.join("\n", completed), null, null);
         } catch (IOException | RuntimeException | InterruptedException e) {
@@ -198,6 +206,8 @@ public final class SharedUploadService extends Service {
             String error = e.getLocalizedMessage();
             if (error == null || error.isEmpty()) error = e.getClass().getSimpleName();
             if (!completed.isEmpty()) error += "\n\n" + android.text.TextUtils.join("\n", completed);
+            TerminalStatus.error(job, remote ? R.string.terminal_status_upload_failed
+                : R.string.terminal_status_copy_failed, error);
             String token = remote && staged && completed.size() < total ? createRetryToken(staging) : null;
             if (token != null) {
                 Intent retry = new Intent(this, RetryActivity.class).setData(work.getData()).setAction(token)

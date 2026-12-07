@@ -2,7 +2,6 @@ package com.termux.app.attachment;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.ProgressDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -25,6 +24,7 @@ import com.termux.app.ssh.SshAttachmentUpload;
 import com.termux.app.ssh.SshHost;
 import com.termux.app.ssh.SshHostCodec;
 import com.termux.app.ssh.SshLauncher;
+import com.termux.app.terminal.TerminalStatus;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
@@ -51,7 +51,7 @@ public final class TerminalAttachments {
     private String pendingSession;
     private SshHost pendingHost;
     private Uri pendingUri;
-    private ProgressDialog progress;
+    private boolean transferring;
 
     public TerminalAttachments(TermuxActivity activity) {
         this.activity = activity;
@@ -74,7 +74,7 @@ public final class TerminalAttachments {
     }
 
     public void pick() {
-        if (pendingSession != null || progress != null) return;
+        if (pendingSession != null || transferring) return;
         TermuxService service = activity.getTermuxService();
         TerminalSession session = activity.getCurrentSession();
         TermuxSession item = service == null || session == null ? null
@@ -122,43 +122,38 @@ public final class TerminalAttachments {
         }
         CrashReporter.action(host == null ? "Copy attachment" : "Upload SSH attachment");
         String directorySetting = host == null ? configuredDirectory() : null;
-        progress = new ProgressDialog(activity, R.style.TermuxTerminalLinkDialog);
-        progress.setMessage(activity.getString(R.string.attachment_copying));
-        progress.setIndeterminate(true);
-        progress.setCancelable(false);
-        progress.show();
+        long inputVersion = session.getInputVersion();
+        transferring = true;
+        String statusId = UUID.randomUUID().toString();
+        TerminalStatus.progress(statusId, R.string.terminal_status_copying, -1,
+            activity.getString(R.string.attachment_copying));
         new Thread(() -> {
             try {
                 File directory = host == null ? AttachmentFiles.directory(directorySetting, HOME)
                     : activity.getCacheDir();
-                String path = copyAndUpload(uri, directory, host);
+                String path = copyAndUpload(uri, directory, host, statusId);
                 String promptText = AttachmentFiles.promptText(path);
-                activity.runOnUiThread(() -> finish(session, path, promptText));
+                TerminalStatus.clear(statusId);
+                activity.runOnUiThread(() -> finish(session, inputVersion, path, promptText));
             } catch (IOException | InterruptedException | RuntimeException e) {
                 if (e instanceof InterruptedException) Thread.currentThread().interrupt();
                 Logger.logWarn("TerminalAttachments", "Attachment transfer failed: " + e.getClass().getSimpleName());
-                activity.runOnUiThread(() -> {
-                    closeProgress();
-                    if (activity.isDestroyed() || activity.isFinishing()) return;
-                    if (host == null) {
-                        toast(R.string.attachment_failed);
-                    } else {
-                        String detail = e.getMessage();
-                        if (detail == null || detail.trim().isEmpty()) {
-                            detail = activity.getString(R.string.attachment_failed);
-                        }
-                        new AlertDialog.Builder(activity, R.style.TermuxTerminalLinkDialog)
-                            .setTitle(activity.getString(R.string.attachment_upload_failed, host.displayName()))
-                            .setMessage(detail)
-                            .setPositiveButton(android.R.string.ok, null)
-                            .show();
-                    }
-                });
+                String detail = e.getMessage();
+                if (detail == null || detail.trim().isEmpty()) {
+                    detail = activity.getString(R.string.attachment_failed);
+                }
+                if (host != null) {
+                    detail = activity.getString(R.string.attachment_upload_failed, host.displayName())
+                        + "\n\n" + detail;
+                }
+                TerminalStatus.error(statusId, host == null ? R.string.terminal_status_copy_failed
+                    : R.string.terminal_status_upload_failed, detail);
+                activity.runOnUiThread(() -> transferring = false);
             }
         }, "TermuxAttachment").start();
     }
 
-    private String copyAndUpload(Uri uri, File directory, SshHost host)
+    private String copyAndUpload(Uri uri, File directory, SshHost host, String statusId)
         throws IOException, InterruptedException {
         String name = null;
         long size = -1;
@@ -194,16 +189,17 @@ public final class TerminalAttachments {
                     long now = SystemClock.elapsedRealtime();
                     if (size > 0 && now - lastUpdate >= 250) {
                         int percent = (int) Math.min(100, copied * 100.0 / size);
-                        updateProgress(activity.getString(R.string.attachment_copy_progress, percent));
+                        TerminalStatus.progress(statusId, R.string.terminal_status_copying, percent,
+                            activity.getString(R.string.attachment_copy_progress, percent));
                         lastUpdate = now;
                     }
                 }
             }
             if (host != null) {
-                updateProgress(activity.getString(R.string.attachment_uploading, host.displayName()));
+                String detail = activity.getString(R.string.attachment_uploading, host.displayName());
+                TerminalStatus.progress(statusId, R.string.terminal_status_uploading, -1, detail);
                 return SshAttachmentUpload.upload(activity.getApplicationContext(), host, target,
-                    percent -> updateProgress(activity.getString(R.string.attachment_upload_progress,
-                        host.displayName(), percent)));
+                    percent -> TerminalStatus.progress(statusId, R.string.terminal_status_uploading, percent, detail));
             }
             keep = true;
             return target.getAbsolutePath();
@@ -217,16 +213,12 @@ public final class TerminalAttachments {
         }
     }
 
-    private void updateProgress(String message) {
-        activity.runOnUiThread(() -> {
-            if (progress != null) progress.setMessage(message);
-        });
-    }
-
-    private void finish(TerminalSession session, String path, String promptText) {
-        closeProgress();
+    private void finish(TerminalSession session, long inputVersion, String path, String promptText) {
+        transferring = false;
         if (activity.isDestroyed() || activity.isFinishing()) return;
-        if (activity.getCurrentSession() == session && session.isRunning() && session.getEmulator() != null) {
+        // The terminal stays interactive while the status pill is visible.
+        if (activity.getCurrentSession() == session && session.isRunning() && session.getEmulator() != null
+            && session.getInputVersion() == inputVersion) {
             activity.getTerminalView().resetImeInputContext();
             session.getEmulator().paste(promptText);
         } else {
@@ -238,13 +230,6 @@ public final class TerminalAttachments {
             } catch (SecurityException e) {
                 toast(R.string.attachment_failed);
             }
-        }
-    }
-
-    public void closeProgress() {
-        if (progress != null) {
-            progress.dismiss();
-            progress = null;
         }
     }
 

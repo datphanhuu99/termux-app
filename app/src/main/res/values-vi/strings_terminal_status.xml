@@ -1,0 +1,18 @@
+<resources>
+    <string name="terminal_status_cast">Đang trình chiếu</string>
+    <string name="terminal_status_cast_failed">Không thể trình chiếu</string>
+    <string name="terminal_status_cast_error_detail">Không thể bắt đầu kết nối với màn hình ngoài.</string>
+    <string name="terminal_status_screen_detail">Termux giữ màn hình sáng khi ứng dụng ở phía trước.</string>
+    <string name="terminal_status_screen_cast_detail">Termux giữ màn hình sáng khi trình chiếu và ứng dụng ở phía trước.</string>
+    <string name="terminal_status_downloading">Đang tải xuống</string>
+    <string name="terminal_status_uploading">Đang tải lên</string>
+    <string name="terminal_status_copying">Đang sao chép</string>
+    <string name="terminal_status_copy_failed">Sao chép thất bại</string>
+    <string name="terminal_status_upload_failed">Tải lên thất bại</string>
+    <string name="terminal_status_percentage">%1$s · %2$s</string>
+    <string name="terminal_status_scp_detail">%1$s\n\nPhần trăm là tiến độ của tệp hiện tại trong phiên truyền tệp.</string>
+    <string name="terminal_status_download_pending_error">%1$s\n\nNhấn Enter trong phiên truyền tệp để kết thúc.</string>
+    <string name="terminal_status_scp_failed">%1$s\n\nXem lỗi trong phiên truyền tệp.</string>
+    <string name="terminal_status_from_host">Từ %1$s đến %2$s</string>
+    <string name="terminal_status_to_host">Đến %1$s · %2$s</string>
+</resources>

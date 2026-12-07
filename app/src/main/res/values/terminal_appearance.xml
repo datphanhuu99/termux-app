@@ -10,6 +10,10 @@
     <color name="terminal_ui_on_accent">#162640</color>
     <color name="terminal_ui_ripple">#30C8DDFF</color>
 
+    <color name="terminal_ui_error_container">#512C32</color>
+    <color name="terminal_ui_error_text">#FFB4AB</color>
+    <color name="terminal_ui_error_ripple">#30FFB4AB</color>
+
     <dimen name="terminal_ui_sheet_radius">32dp</dimen>
     <dimen name="terminal_ui_card_radius">20dp</dimen>
     <dimen name="terminal_ui_pill_inset">6dp</dimen>

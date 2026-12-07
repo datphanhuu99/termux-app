@@ -26,7 +26,6 @@ import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.RelativeLayout;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import com.termux.R;
@@ -45,6 +44,7 @@ import com.termux.app.ssh.SshLauncher;
 import com.termux.app.terminal.QuickSessionSheet;
 import com.termux.app.terminal.RemoteMuxTabsSheet;
 import com.termux.app.terminal.TerminalSessionTabs;
+import com.termux.app.terminal.TerminalStatusBar;
 import com.termux.app.terminal.TermuxActivityRootView;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.io.TermuxTerminalExtraKeys;
@@ -239,6 +239,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private Intent mPendingSshAction;
     private final TerminalAttachments attachments = new TerminalAttachments(this);
 
+    private TerminalStatusBar mTerminalStatusBar;
     private final AppLock mAppLock = new AppLock(this, this::stopExternalDisplay);
     private com.termux.app.suggest.SuggestionBar mSuggestionBar;
 
@@ -286,6 +287,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.files.DownloadTransfer.showCompletions(this);
 
         setContentView(R.layout.activity_termux);
+        mTerminalStatusBar = new TerminalStatusBar(this);
 
         // Load termux shared preferences
         // This will also fail if TermuxConstants.TERMUX_PACKAGE_NAME does not equal applicationId
@@ -421,6 +423,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Override
     protected void onPause() {
+        if (mTerminalStatusBar != null) mTerminalStatusBar.dismissDetails();
         mScreenPowerForeground = false;
         updateKeepScreenOn();
         super.onPause();
@@ -464,7 +467,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mQuickSessions != null) mQuickSessions.destroy();
         if (mRemoteMuxTabs != null) mRemoteMuxTabs.destroy();
         if (mSuggestionBar != null) mSuggestionBar.destroy();
-        attachments.closeProgress();
+        if (mTerminalStatusBar != null) mTerminalStatusBar.dismissDetails();
         super.onDestroy();
 
         Logger.logDebug(LOG_TAG, "onDestroy");
@@ -994,7 +997,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (controller == null) return;
         ImageButton castButton = findViewById(R.id.terminal_external_display_button);
         View bar = findViewById(R.id.external_display_bar);
-        TextView status = findViewById(R.id.external_display_status);
         CheckBox touchpad = findViewById(R.id.external_display_touchpad);
         touchpad.setOnCheckedChangeListener((view, checked) -> {
             controller.setTouchpadEnabled(checked);
@@ -1022,9 +1024,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 int tint = presenting ? R.color.extra_keys_accent : R.color.terminal_home_text;
                 ImageViewCompat.setImageTintList(castButton, ColorStateList.valueOf(ContextCompat.getColor(TermuxActivity.this, tint)));
                 bar.setVisibility(presenting ? View.VISIBLE : View.GONE);
-                if (presenting)
-                    status.setText(getString(R.string.msg_external_display_casting, displayName));
+                mTerminalStatusBar.setCasting(presenting
+                    ? getString(R.string.msg_external_display_casting, displayName) : null);
                 touchpad.setChecked(controller.isTouchpadEnabled());
+            }
+
+            @Override
+            public void onPresentationStartFailed() {
+                mTerminalStatusBar.showCastError(getString(R.string.terminal_status_cast_error_detail));
             }
 
             @Override
@@ -1043,7 +1050,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         ExternalDisplayController controller = mExternalDisplayController;
         if (controller == null || mAppLock.isLocked() || isFinishing() || isDestroyed()) return;
         if (!controller.hasExternalDisplay() && !controller.isPresenting()) {
-            showToast(getString(R.string.msg_no_external_display), true);
+            mTerminalStatusBar.showCastError(getString(R.string.msg_no_external_display));
         } else {
             controller.toggle();
         }
@@ -1254,8 +1261,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private void updateKeepScreenOn() {
         boolean casting = mExternalDisplayController != null && mExternalDisplayController.isPresenting();
-        if (mScreenPowerForeground && (mPreferences.shouldKeepScreenOn()
-            || (casting && mPreferences.shouldKeepScreenOnWhileCasting()))) {
+        boolean manual = mPreferences != null && mPreferences.shouldKeepScreenOn();
+        boolean keepScreenOn = mScreenPowerForeground && mPreferences != null && (manual
+            || (casting && mPreferences.shouldKeepScreenOnWhileCasting()));
+        mTerminalStatusBar.setKeepScreenOn(keepScreenOn, !manual);
+        if (keepScreenOn) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         } else {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

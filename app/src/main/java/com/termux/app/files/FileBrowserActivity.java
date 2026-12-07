@@ -985,10 +985,12 @@ public final class FileBrowserActivity extends AppCompatActivity {
             return;
         }
         if (clip.remote) { showError(getString(R.string.files_cross_host)); return; }
-        String script = RemoteFileBackend.uploadScript(((RemoteFileBackend) backend).host(), clip.paths, path);
+        SshHost host = ((RemoteFileBackend) backend).host();
+        String script = RemoteFileBackend.uploadScript(host, clip.paths, path);
         if (clip.move) script += "echo '[files] move between machines copies only; delete the source manually if needed'\n";
-        if (!SshLauncher.runInNewSession(this, getString(R.string.files_transfer),
-            script + "echo 'Press Enter to close.'; read -r _\n")) return;
+        if (!SshLauncher.runTransfer(this,
+            script + "echo 'Press Enter to close.'; read -r _\n", null, UUID.randomUUID().toString(),
+            getString(R.string.terminal_status_to_host, host.displayName(), path), true)) return;
         sClip = null;
         updatePasteBar();
     }

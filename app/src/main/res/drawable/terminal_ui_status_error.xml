@@ -1,0 +1,12 @@
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetTop="@dimen/terminal_ui_pill_inset"
+    android:insetBottom="@dimen/terminal_ui_pill_inset">
+    <ripple android:color="@color/terminal_ui_error_ripple">
+        <item>
+            <shape>
+                <solid android:color="@color/terminal_ui_error_container" />
+                <corners android:radius="@dimen/terminal_ui_pill_radius" />
+            </shape>
+        </item>
+    </ripple>
+</inset>

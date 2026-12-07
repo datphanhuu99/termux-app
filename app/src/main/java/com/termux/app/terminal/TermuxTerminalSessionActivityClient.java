@@ -120,6 +120,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     @Override
     public void onTextChanged(@NonNull TerminalSession changedSession) {
+        TermuxService service = mActivity.getTermuxService();
+        if (service != null) service.getScpTransfers().onTextChanged(changedSession);
         boolean visibleSession = mActivity.isVisible() && mActivity.getCurrentSession() == changedSession;
         if (visibleSession) {
             // The phone reads the scroll counter before the presentation clears it.
@@ -129,7 +131,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             if (mActivity.getSuggestionBar() != null) mActivity.getSuggestionBar().update();
         }
         if (!visibleSession || mActivity.isShowingHome()) {
-            TermuxService service = mActivity.getTermuxService();
             if (service != null && service.markSessionActivity(changedSession)) {
                 mActivity.scheduleSessionTabActivityRefresh();
                 mActivity.refreshQuickSessions();
@@ -159,6 +160,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             return;
         }
 
+        service.getScpTransfers().onFinished(finishedSession);
         int index = service.getIndexOfSession(finishedSession);
 
         // For plugin commands that expect the result back, we should immediately close the session

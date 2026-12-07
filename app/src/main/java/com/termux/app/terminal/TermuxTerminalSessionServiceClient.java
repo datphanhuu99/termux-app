@@ -23,11 +23,13 @@ public class TermuxTerminalSessionServiceClient extends TermuxTerminalSessionCli
 
     @Override
     public void onTextChanged(@NonNull TerminalSession session) {
+        mService.getScpTransfers().onTextChanged(session);
         mService.markSessionActivity(session);
     }
 
     @Override
     public void onSessionFinished(@NonNull TerminalSession session) {
+        mService.getScpTransfers().onFinished(session);
         TermuxSession termuxSession = mService.getTermuxSessionForTerminalSession(session);
         if (termuxSession != null && termuxSession.getExecutionCommand().isPluginExecutionCommandWithPendingResult()) {
             mService.removeTermuxSession(session, false);

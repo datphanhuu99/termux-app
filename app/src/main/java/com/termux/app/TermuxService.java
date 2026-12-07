@@ -20,6 +20,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.event.SystemEventReceiver;
+import com.termux.app.terminal.ScpTransfer;
 import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
 import com.termux.app.terminal.TermuxTerminalSessionServiceClient;
 import com.termux.shared.termux.plugins.TermuxPluginUtils;
@@ -422,7 +423,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         if (Runner.APP_SHELL.equalsRunner(executionCommand.runner))
             executeTermuxTaskCommand(executionCommand);
         else if (Runner.TERMINAL_SESSION.equalsRunner(executionCommand.runner))
-            executeTermuxSessionCommand(executionCommand);
+            executeTermuxSessionCommand(executionCommand, intent);
         else {
             String errmsg = getString(R.string.error_termux_service_unsupported_execution_command_runner, executionCommand.runner);
             executionCommand.setStateFailed(Errno.ERRNO_FAILED.getCode(), errmsg);
@@ -534,7 +535,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
 
     /** Execute a shell command in a foreground {@link TermuxSession}. */
-    private void executeTermuxSessionCommand(ExecutionCommand executionCommand) {
+    private void executeTermuxSessionCommand(ExecutionCommand executionCommand, Intent intent) {
         if (executionCommand == null) return;
 
         Logger.logDebug(LOG_TAG, "Executing foreground \"" + executionCommand.getCommandIdAndLabelLogString() + "\" TermuxSession command");
@@ -556,6 +557,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
         if (newTermuxSession == null)
             newTermuxSession = createTermuxSession(executionCommand);
+        scpTransfers.start(this, intent, newTermuxSession == null ? null : newTermuxSession.getTerminalSession());
         if (newTermuxSession == null) return;
 
         handleSessionAction(DataUtils.getIntFromString(executionCommand.sessionAction,
@@ -630,6 +632,12 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         return newTermuxSession;
     }
 
+    private final ScpTransfer scpTransfers = new ScpTransfer();
+
+    public ScpTransfer getScpTransfers() {
+        return scpTransfers;
+    }
+
     private final Set<TerminalSession> unreadSessions = Collections.newSetFromMap(new WeakHashMap<>());
 
     public boolean markSessionActivity(TerminalSession session) {
@@ -667,6 +675,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             if (executionCommand != null && executionCommand.isPluginExecutionCommand)
                 TermuxPluginUtils.processPluginExecutionCommandResult(this, LOG_TAG, executionCommand);
 
+            scpTransfers.onFinished(termuxSession.getTerminalSession(),
+                executionCommand == null || !Integer.valueOf(0).equals(executionCommand.resultData.exitCode));
             mShellManager.mTermuxSessions.remove(termuxSession);
             markSessionSeen(termuxSession.getTerminalSession());
 

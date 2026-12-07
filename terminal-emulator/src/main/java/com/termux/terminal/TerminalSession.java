@@ -49,6 +49,7 @@ public final class TerminalSession extends TerminalOutput {
     final ByteQueue mTerminalToProcessIOQueue = new ByteQueue(4096);
     /** Buffer to write translate code points into utf8 before writing to mTerminalToProcessIOQueue */
     private final byte[] mUtf8InputBuffer = new byte[5];
+    private long mInputVersion;
 
     /** Callback which gets notified when a session finishes or changes title. */
     TerminalSessionClient mClient;
@@ -176,7 +177,14 @@ public final class TerminalSession extends TerminalOutput {
     /** Write data to the shell process. */
     @Override
     public void write(byte[] data, int offset, int count) {
-        if (mShellPid > 0) mTerminalToProcessIOQueue.write(data, offset, count);
+        if (mShellPid > 0 && mTerminalToProcessIOQueue.write(data, offset, count) && count > 0) {
+            mInputVersion++;
+        }
+    }
+
+    /** Main-thread snapshot used to detect input sent since an asynchronous action started. */
+    public long getInputVersion() {
+        return mInputVersion;
     }
 
     /** Write the Unicode code point to the terminal encoded in UTF-8. */

@@ -21,6 +21,7 @@ import com.termux.R;
 import com.termux.app.ssh.RemoteFileBackend;
 import com.termux.app.ssh.SshHost;
 import com.termux.app.ssh.SshLauncher;
+import com.termux.app.terminal.TerminalStatus;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_SERVICE;
 
@@ -52,8 +53,9 @@ public final class DownloadTransfer extends BroadcastReceiver {
         PendingIntent callback = PendingIntent.getBroadcast(context, 0, intent, flags);
         String script = "printf '[files] %s\\n' " + shellQuote(folder.getAbsolutePath()) + "\n"
             + RemoteFileBackend.downloadScript(host, sources, staging.getAbsolutePath());
-        if (SshLauncher.runInNewSession(context, context.getString(R.string.files_transfer), script, callback))
-            return true;
+        String detail = context.getString(R.string.terminal_status_from_host,
+            host.displayName(), folder.getAbsolutePath());
+        if (SshLauncher.runTransfer(context, script, callback, staging.getAbsolutePath(), detail, false)) return true;
         callback.cancel();
         staging.delete();
         return false;
@@ -107,7 +109,15 @@ public final class DownloadTransfer extends BroadcastReceiver {
                 Logger.logStackTraceWithMessage("DownloadTransfer", "Could not scan download", e);
             }
         }
-        Completion completion = new Completion(folder.getAbsolutePath(), saved, failed);
+        String folderPath = folder.getAbsolutePath();
+        if (failed) {
+            TerminalStatus.error(staging.getAbsolutePath(), R.string.download_failed,
+                saved.isEmpty() ? folderPath : TextUtils.join("\n", saved),
+                R.string.download_open_folder, activity -> FileBrowserActivity.openLocalFolder(activity, folderPath));
+            return;
+        }
+        TerminalStatus.clear(staging.getAbsolutePath());
+        Completion completion = new Completion(folderPath, saved);
         new Handler(Looper.getMainLooper()).post(() -> {
             ArrayDeque<Completion> queue = COMPLETIONS.getValue();
             queue.addLast(completion);
@@ -154,7 +164,7 @@ public final class DownloadTransfer extends BroadcastReceiver {
             while (!queue.isEmpty()) {
                 Completion result = queue.removeFirst();
                 AlertDialog.Builder dialog = new AlertDialog.Builder(activity, R.style.TermuxTerminalLinkDialog)
-                    .setTitle(result.failed ? R.string.download_failed : R.string.download_saved)
+                    .setTitle(R.string.download_saved)
                     .setMessage(result.saved.isEmpty() ? result.folder : TextUtils.join("\n", result.saved))
                     .setPositiveButton(R.string.download_open_folder,
                         (d, w) -> FileBrowserActivity.openLocalFolder(activity, result.folder))
@@ -167,12 +177,10 @@ public final class DownloadTransfer extends BroadcastReceiver {
     private static final class Completion {
         final String folder;
         final List<String> saved;
-        final boolean failed;
 
-        Completion(String folder, List<String> saved, boolean failed) {
+        Completion(String folder, List<String> saved) {
             this.folder = folder;
             this.saved = saved;
-            this.failed = failed;
         }
     }
 }

@@ -25,6 +25,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
     public interface Listener {
         void onPresentationStateChanged(boolean presenting, @Nullable String displayName);
         void onExternalDisplayAvailabilityChanged(boolean available);
+        default void onPresentationStartFailed() {}
     }
 
     private static final int MIN_TEXT_SIZE_PX = 8;
@@ -266,6 +267,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
         } catch (WindowManager.InvalidDisplayException | WindowManager.BadTokenException e) {
             mState.stopPresenting();
             refreshDisplays(true);
+            if (mListener != null) mListener.onPresentationStartFailed();
         }
     }
 

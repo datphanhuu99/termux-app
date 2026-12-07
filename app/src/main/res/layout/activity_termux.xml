@@ -67,20 +67,9 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="@color/extra_keys_surface"
-                    android:gravity="center_vertical"
+                    android:gravity="center"
                     android:orientation="horizontal"
-                    android:paddingStart="8dp"
                     android:visibility="gone">
-
-                    <TextView
-                        android:id="@+id/external_display_status"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:accessibilityLiveRegion="polite"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:textColor="@color/terminal_home_text" />
 
                     <Button
                         android:id="@+id/external_display_text_smaller"
@@ -179,6 +168,22 @@
             android:visibility="gone" />
 
     </FrameLayout>
+
+    <HorizontalScrollView
+        android:id="@+id/terminal_status_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/terminal_ui_surface"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/terminal_status_pills"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/terminal_ui_gap" />
+    </HorizontalScrollView>
 
     <View
         android:id="@+id/activity_termux_bottom_space_view"
