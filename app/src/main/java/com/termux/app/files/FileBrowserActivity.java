@@ -344,7 +344,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
         int padding = dimen(R.dimen.terminal_ui_padding);
         search = new AppCompatEditText(this);
         search.setSingleLine();
-        search.setInputType(InputType.TYPE_CLASS_TEXT);
+        search.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         search.setImeOptions(EditorInfo.IME_ACTION_DONE);
         search.setTextSize(16);
         search.setTextColor(c(R.color.terminal_ui_text));
@@ -857,7 +857,16 @@ public final class FileBrowserActivity extends AppCompatActivity {
     }
 
     private void applySearch() {
-        visibleEntries = FileCommands.filterByName(entries, search.getText().toString());
+        String query = search.getText().toString();
+        visibleEntries = FileCommands.filterByName(entries, query);
+        if (!selected.isEmpty() && !query.isEmpty()) {
+            Set<String> hiddenSelections = new HashSet<>(selected);
+            for (FileCommands.Entry entry : visibleEntries) {
+                hiddenSelections.remove(entry.name);
+                if (hiddenSelections.isEmpty()) break;
+            }
+            selected.removeAll(hiddenSelections);
+        }
         refreshSelection();
     }
 
