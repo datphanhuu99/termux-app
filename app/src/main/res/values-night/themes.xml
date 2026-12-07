@@ -30,9 +30,10 @@
 
         <!-- Extra keys colors. -->
         <item name="extraKeysButtonTextColor">@color/white</item>
-        <item name="extraKeysButtonActiveTextColor">@color/extra_keys_accent</item>
-        <item name="extraKeysButtonBackgroundColor">@color/extra_keys_surface</item>
+        <item name="extraKeysButtonActiveTextColor">@color/terminal_ui_text</item>
+        <item name="extraKeysButtonBackgroundColor">@color/terminal_ui_card</item>
         <item name="extraKeysButtonActiveBackgroundColor">@color/extra_keys_pressed</item>
+        <item name="extraKeysButtonSelectedBackgroundColor">@color/terminal_ui_accent_container</item>
     </style>
 
 </resources>

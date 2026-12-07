@@ -7,6 +7,7 @@ import com.termux.shared.termux.extrakeys.ExtraKeyButton;
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
 import com.termux.shared.termux.extrakeys.ExtraKeysInfo;
 import com.termux.shared.termux.extrakeys.ExtraKeysView;
+import com.termux.shared.termux.extrakeys.SpecialButton;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 
 import org.junit.Test;
@@ -50,6 +51,25 @@ public class DefaultExtraKeysTest {
         Button menu = (Button) view.getChildAt(6);
         assertEquals("⚙", menu.getText().toString());
         assertEquals("Open configuration menu", menu.getContentDescription());
+    }
+
+    @Test
+    public void modifierBackgroundTracksOneShotState() throws Exception {
+        ExtraKeysView view = new ExtraKeysView(new ContextThemeWrapper(
+            RuntimeEnvironment.getApplication(), com.google.android.material.R.style.Theme_MaterialComponents), null);
+        view.reload(new ExtraKeysInfo("[['CTRL','ALT','SHIFT']]", "default",
+            ExtraKeysConstants.CONTROL_CHARS_ALIASES), 100);
+
+        SpecialButton[] modifiers = {SpecialButton.CTRL, SpecialButton.ALT, SpecialButton.SHIFT};
+        for (int i = 0; i < modifiers.length; i++) {
+            Button key = (Button) view.getChildAt(i);
+            assertFalse(key.isSelected());
+            key.performClick();
+            assertTrue(key.isSelected());
+            assertTrue(key.getBackground().isStateful());
+            assertEquals(Boolean.TRUE, view.readSpecialButton(modifiers[i], true));
+            assertFalse(key.isSelected());
+        }
     }
 
     @Test

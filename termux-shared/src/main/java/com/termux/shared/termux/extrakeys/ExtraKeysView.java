@@ -2,6 +2,9 @@ package com.termux.shared.termux.extrakeys;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -427,6 +430,7 @@ public final class ExtraKeysView extends GridLayout {
                 button.setSingleLine();
                 if (shouldDisplayAllCaps(buttonInfo)) button.setAllCaps(true);
                 button.setEllipsize(TextUtils.TruncateAt.END);
+                applyButtonBackground(button);
                 button.setPadding(0, 0, 0, 0);
 
                 button.setOnClickListener(view -> {
@@ -437,7 +441,7 @@ public final class ExtraKeysView extends GridLayout {
                 button.setOnTouchListener((view, event) -> {
                     switch (event.getAction()) {
                         case MotionEvent.ACTION_DOWN:
-                            view.setBackgroundColor(mButtonActiveBackgroundColor);
+                            view.setPressed(true);
                             // Start long press scheduled executors which will be stopped in next MotionEvent
                             startScheduledExecutors(view, buttonInfo, button);
                             return true;
@@ -447,24 +451,24 @@ public final class ExtraKeysView extends GridLayout {
                                 // Show popup on swipe up
                                 if (mPopupWindow == null && event.getY() < 0) {
                                     stopScheduledExecutors();
-                                    view.setBackgroundColor(mButtonBackgroundColor);
+                                    view.setPressed(false);
                                     showPopup(view, buttonInfo.getPopup());
                                 }
                                 if (mPopupWindow != null && event.getY() > 0) {
-                                    view.setBackgroundColor(mButtonActiveBackgroundColor);
+                                    view.setPressed(true);
                                     dismissPopup();
                                 }
                             }
                             return true;
 
                         case MotionEvent.ACTION_CANCEL:
-                            view.setBackgroundColor(mButtonBackgroundColor);
+                            view.setPressed(false);
                             stopScheduledExecutors();
                             if (mPopupWindow != null) dismissPopup();
                             return true;
 
                         case MotionEvent.ACTION_UP:
-                            view.setBackgroundColor(mButtonBackgroundColor);
+                            view.setPressed(false);
                             stopScheduledExecutors();
                             // If ACTION_UP up was not from a repetitive key or was with a key with a popup button
                             if (mLongPressCount == 0 || mPopupWindow != null) {
@@ -509,6 +513,29 @@ public final class ExtraKeysView extends GridLayout {
                 addView(button);
             }
         }
+    }
+
+    private void applyButtonBackground(MaterialButton button) {
+        float keyRadius = getResources().getDimension(R.dimen.extra_keys_button_radius);
+        float pillRadius = getResources().getDimension(R.dimen.terminal_ui_pill_radius);
+        int inset = getResources().getDimensionPixelSize(R.dimen.extra_keys_button_inset);
+        int selectedColor = ThemeUtils.getSystemAttrColor(getContext(),
+            R.attr.extraKeysButtonSelectedBackgroundColor, mButtonActiveBackgroundColor);
+
+        StateListDrawable background = new StateListDrawable();
+        background.addState(new int[]{android.R.attr.state_selected}, roundedKey(selectedColor, pillRadius));
+        background.addState(new int[]{android.R.attr.state_pressed}, roundedKey(mButtonActiveBackgroundColor, keyRadius));
+        background.addState(new int[0], roundedKey(mButtonBackgroundColor, keyRadius));
+        // Inset only the artwork so grid cells and touch targets keep their existing size.
+        button.setBackground(new InsetDrawable(background, inset));
+        button.setSupportBackgroundTintList(null);
+    }
+
+    private static GradientDrawable roundedKey(int color, float radius) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(radius);
+        return shape;
     }
 
     /** Keep short labels compact while giving longer labels room within the width limit. */
@@ -639,6 +666,7 @@ public final class ExtraKeysView extends GridLayout {
         }
         button.setText(extraButton.getDisplay());
         button.setAllCaps(shouldDisplayAllCaps(extraButton));
+        applyButtonBackground(button);
         button.setPadding(0, 0, 0, 0);
         button.setMinHeight(0);
         button.setMinWidth(0);
@@ -646,7 +674,7 @@ public final class ExtraKeysView extends GridLayout {
         button.setMinimumHeight(0);
         button.setWidth(width);
         button.setHeight(height);
-        button.setBackgroundColor(mButtonActiveBackgroundColor);
+        button.setPressed(true);
         mPopupWindow = new PopupWindow(this);
         mPopupWindow.setWidth(LayoutParams.WRAP_CONTENT);
         mPopupWindow.setHeight(LayoutParams.WRAP_CONTENT);

@@ -1,5 +1,7 @@
 package com.termux.app.extrakeys;
 
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
@@ -130,7 +132,10 @@ public class ShortcutBarTest {
         gestureButton.performClick();
         assertTrue(terminal.isNavigationGestureEnabled());
         assertTrue(gestureButton.isSelected());
-        assertEquals(ContextCompat.getColor(context, R.color.extra_keys_accent), gestureButton.getCurrentTextColor());
+        InsetDrawable background = (InsetDrawable) gestureButton.getBackground();
+        GradientDrawable activeShape = (GradientDrawable) background.getDrawable().getCurrent();
+        assertEquals(ContextCompat.getColor(context, R.color.terminal_ui_accent_container),
+            activeShape.getColor().getDefaultColor());
         assertEquals(context.getString(R.string.action_disable_navigation_gestures), gestureButton.getContentDescription());
 
         keys.reload(shortcuts, 48);
@@ -139,6 +144,10 @@ public class ShortcutBarTest {
         client.setNavigationGestureEnabled(false);
         assertFalse(gestureButton.isSelected());
         assertFalse(terminal.isNavigationGestureEnabled());
+        background = (InsetDrawable) gestureButton.getBackground();
+        GradientDrawable idleShape = (GradientDrawable) background.getDrawable().getCurrent();
+        assertEquals(ContextCompat.getColor(context, R.color.terminal_ui_card), idleShape.getColor().getDefaultColor());
+        assertTrue(activeShape.getCornerRadius() > idleShape.getCornerRadius());
     }
 
     private ExtraKeysInfo layout(String json) throws Exception {

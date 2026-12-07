@@ -1,11 +1,9 @@
 package com.termux.app.terminal.io;
 
-import android.content.res.ColorStateList;
 import android.text.TextUtils;
 import android.view.View;
 
 import androidx.annotation.NonNull;
-import androidx.core.content.ContextCompat;
 
 import com.google.android.material.button.MaterialButton;
 import com.termux.R;
@@ -103,22 +101,20 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
         if (buttonInfo.isMacro()) return;
 
         if (ExtraKeysLayout.ATTACH_KEY.equals(buttonInfo.getKey())) {
-            setActionIcon(buttonInfo, button, R.drawable.ic_terminal_attachment, button.getTextColors());
+            setActionIcon(buttonInfo, button, R.drawable.ic_terminal_attachment);
             button.setContentDescription(mActivity.getString(R.string.attachment_pick));
         } else if (ExtraKeysLayout.GESTURE_KEY.equals(buttonInfo.getKey())) {
-            ColorStateList tint = ContextCompat.getColorStateList(mActivity, R.color.terminal_navigation_gesture_tint);
-            button.setTextColor(tint);
-            setActionIcon(buttonInfo, button, R.drawable.ic_terminal_navigation_gestures, tint);
+            setActionIcon(buttonInfo, button, R.drawable.ic_terminal_navigation_gestures);
             button.setTag(GESTURE_BUTTON_TAG);
             updateNavigationGestureButton(button, mActivity.getTerminalView().isNavigationGestureEnabled());
         }
     }
 
-    private void setActionIcon(ExtraKeyButton buttonInfo, MaterialButton button, int icon, ColorStateList tint) {
+    private void setActionIcon(ExtraKeyButton buttonInfo, MaterialButton button, int icon) {
         if (buttonInfo.hasCustomDisplay()) return;
         button.setText("");
         button.setIconResource(icon);
-        button.setIconTint(tint);
+        button.setIconTint(button.getTextColors());
         button.setIconPadding(0);
         button.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
     }
