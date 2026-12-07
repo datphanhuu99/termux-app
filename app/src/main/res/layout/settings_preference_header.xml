@@ -1,0 +1,10 @@
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/title"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingStart="@dimen/terminal_ui_padding"
+    android:paddingEnd="@dimen/terminal_ui_padding"
+    android:paddingTop="@dimen/terminal_ui_padding"
+    android:paddingBottom="@dimen/terminal_ui_gap"
+    android:textAppearance="@style/TextAppearance.Material3.TitleSmall"
+    android:textColor="@color/terminal_ui_accent" />

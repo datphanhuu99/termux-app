@@ -27,6 +27,20 @@
         <item name="colorSurface">@color/extra_keys_surface</item>
     </style>
 
+    <style name="Theme.TermuxApp.Settings" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/terminal_ui_accent</item>
+        <item name="colorPrimaryDark">@color/terminal_ui_surface</item>
+        <item name="colorOnPrimary">@color/terminal_ui_on_accent</item>
+        <item name="colorSecondary">@color/terminal_ui_accent</item>
+        <item name="colorAccent">@color/terminal_ui_accent</item>
+        <item name="colorSurface">@color/terminal_ui_surface</item>
+        <item name="colorOnSurface">@color/terminal_ui_text</item>
+        <item name="colorOnSurfaceVariant">@color/terminal_ui_secondary</item>
+        <item name="android:windowBackground">@color/terminal_ui_surface</item>
+        <item name="android:statusBarColor">@color/terminal_ui_surface</item>
+        <item name="android:navigationBarColor">@color/terminal_ui_surface</item>
+    </style>
+
     <!-- TermuxActivity DayNight NoActionBar theme. -->
     <style name="Theme.TermuxActivity.DayNight.NoActionBar" parent="Theme.TermuxApp.DayNight.NoActionBar">
         <!-- Primary brand color. -->

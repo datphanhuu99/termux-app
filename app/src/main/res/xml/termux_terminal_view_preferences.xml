@@ -30,6 +30,7 @@
         <SwitchPreferenceCompat
             app:defaultValue="true"
             app:key="keep_screen_on_while_casting"
+            app:summary="@string/settings_casting_summary"
             app:title="@string/keep_screen_on_while_casting" />
 
     </PreferenceCategory>

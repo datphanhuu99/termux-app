@@ -1,53 +1,149 @@
 <PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <Preference
-        app:key="termux"
-        app:title="@string/termux_preferences_title"
-        app:summary="@string/termux_preferences_summary"
-        app:fragment="com.termux.app.fragments.settings.TermuxPreferencesFragment"/>
+    <PreferenceCategory
+        app:key="connection"
+        app:layout="@layout/settings_preference_header"
+        app:title="@string/settings_connection">
 
-    <Preference
-        app:key="download_folder"
-        app:title="@string/download_folder"
-        app:persistent="false"/>
+        <Preference
+            app:key="remote_android"
+            app:layout="@layout/settings_preference_row"
+            app:icon="@drawable/ic_terminal_session"
+            app:title="@string/remote_android_title"
+            app:summary="@string/settings_remote_summary"
+            app:persistent="false"/>
 
-    <Preference
-        app:key="termux_api"
-        app:title="@string/termux_api_preferences_title"
-        app:summary="@string/termux_api_preferences_summary"
-        app:isPreferenceVisible="false"
-        app:fragment="com.termux.app.fragments.settings.TermuxAPIPreferencesFragment"/>
+        <Preference
+            app:key="termux_api"
+            app:layout="@layout/settings_preference_row"
+            app:icon="@drawable/ic_settings"
+            app:title="@string/termux_api_preferences_title"
+            app:summary="@string/termux_api_preferences_summary"
+            app:isPreferenceVisible="false"
+            app:fragment="com.termux.app.fragments.settings.TermuxAPIPreferencesFragment"/>
 
-    <Preference
-        app:key="termux_float"
-        app:title="@string/termux_float_preferences_title"
-        app:summary="@string/termux_float_preferences_summary"
-        app:isPreferenceVisible="false"
-        app:fragment="com.termux.app.fragments.settings.TermuxFloatPreferencesFragment"/>
+        <Preference
+            app:key="termux_tasker"
+            app:layout="@layout/settings_preference_row"
+            app:icon="@drawable/ic_settings"
+            app:title="@string/termux_tasker_preferences_title"
+            app:summary="@string/termux_tasker_preferences_summary"
+            app:isPreferenceVisible="false"
+            app:fragment="com.termux.app.fragments.settings.TermuxTaskerPreferencesFragment"/>
+    </PreferenceCategory>
 
-    <Preference
-        app:key="termux_tasker"
-        app:title="@string/termux_tasker_preferences_title"
-        app:summary="@string/termux_tasker_preferences_summary"
-        app:isPreferenceVisible="false"
-        app:fragment="com.termux.app.fragments.settings.TermuxTaskerPreferencesFragment"/>
+    <PreferenceCategory
+        app:key="keyboard"
+        app:layout="@layout/settings_preference_header"
+        app:title="@string/termux_keyboard_header">
 
-    <Preference
-        app:key="termux_widget"
-        app:title="@string/termux_widget_preferences_title"
-        app:summary="@string/termux_widget_preferences_summary"
-        app:isPreferenceVisible="false"
-        app:fragment="com.termux.app.fragments.settings.TermuxWidgetPreferencesFragment"/>
+        <Preference
+            app:key="terminal_keyboard"
+            app:layout="@layout/settings_preference_row"
+            app:icon="@drawable/ic_terminal_keyboard"
+            app:title="@string/termux_terminal_io_preferences_title"
+            app:summary="@string/settings_keyboard_summary"
+            app:persistent="false"
+            app:fragment="com.termux.app.fragments.settings.termux.TerminalIOPreferencesFragment"/>
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="external_display"
+        app:layout="@layout/settings_preference_header"
+        app:title="@string/settings_external_display">
+
+        <Preference
+            app:key="casting"
+            app:layout="@layout/settings_preference_row"
+            app:icon="@drawable/ic_cast"
+            app:title="@string/settings_casting"
+            app:summary="@string/settings_casting_summary"
+            app:persistent="false"
+            app:fragment="com.termux.app.fragments.settings.termux.ExternalDisplayPreferencesFragment"/>
+
+        <Preference
+            app:key="termux_float"
+            app:layout="@layout/settings_preference_row"
+            app:icon="@drawable/ic_cast"
+            app:title="@string/termux_float_preferences_title"
+            app:summary="@string/termux_float_preferences_summary"
+            app:isPreferenceVisible="false"
+            app:fragment="com.termux.app.fragments.settings.TermuxFloatPreferencesFragment"/>
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="downloads"
+        app:layout="@layout/settings_preference_header"
+        app:title="@string/settings_downloads">
+
+        <Preference
+            app:key="download_folder"
+            app:layout="@layout/settings_preference_row"
+            app:icon="@drawable/ic_settings_download"
+            app:title="@string/download_folder"
+            app:persistent="false"/>
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="security"
+        app:layout="@layout/settings_preference_header"
+        app:title="@string/settings_security">
+
+        <Preference
+            app:key="app_permissions"
+            app:layout="@layout/settings_preference_row"
+            app:icon="@drawable/ic_settings_security"
+            app:title="@string/settings_app_permissions"
+            app:summary="@string/settings_permissions_summary"
+            app:persistent="false"/>
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="appearance"
+        app:layout="@layout/settings_preference_header"
+        app:title="@string/settings_appearance">
+
+        <Preference
+            app:key="terminal_appearance"
+            app:layout="@layout/settings_preference_row"
+            app:icon="@drawable/ic_terminal_screen_on"
+            app:title="@string/termux_terminal_view_preferences_title"
+            app:summary="@string/settings_terminal_view_summary"
+            app:persistent="false"
+            app:fragment="com.termux.app.fragments.settings.termux.TerminalViewPreferencesFragment"/>
+
+        <Preference
+            app:key="termux"
+            app:layout="@layout/settings_preference_row"
+            app:icon="@drawable/ic_settings"
+            app:title="@string/termux_preferences_title"
+            app:summary="@string/settings_termux_summary"
+            app:fragment="com.termux.app.fragments.settings.TermuxPreferencesFragment"/>
+
+        <Preference
+            app:key="termux_widget"
+            app:layout="@layout/settings_preference_row"
+            app:icon="@drawable/ic_settings"
+            app:title="@string/termux_widget_preferences_title"
+            app:summary="@string/termux_widget_preferences_summary"
+            app:isPreferenceVisible="false"
+            app:fragment="com.termux.app.fragments.settings.TermuxWidgetPreferencesFragment"/>
+    </PreferenceCategory>
 
     <Preference
         app:key="about"
+        app:layout="@layout/settings_preference_row"
+        app:icon="@drawable/ic_settings_info"
         app:title="@string/about_preference_title"
+        app:summary="@string/settings_about_summary"
         app:persistent="false"/>
-    <!-- app:layout="@layout/preference_markdown_text" -->
 
     <Preference
         app:key="donate"
+        app:layout="@layout/settings_preference_row"
+        app:icon="@drawable/ic_settings_info"
         app:title="@string/donate_preference_title"
+        app:summary="@string/settings_donate_summary"
         app:persistent="false"
         app:isPreferenceVisible="false"/>
 

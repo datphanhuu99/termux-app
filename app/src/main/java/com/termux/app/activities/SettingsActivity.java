@@ -3,17 +3,30 @@ package com.termux.app.activities;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Canvas;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
+import androidx.preference.PreferenceCategory;
+import androidx.preference.PreferenceGroupAdapter;
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.R;
 import com.termux.app.files.DownloadFolder;
 import com.termux.app.files.FileBrowserActivity;
+import com.termux.app.remote.RemoteAndroidActivity;
+import com.termux.shared.activity.ActivityUtils;
 import com.termux.shared.activities.ReportActivity;
 import com.termux.shared.file.FileUtils;
 import com.termux.shared.models.ReportInfo;
@@ -58,7 +71,22 @@ public class SettingsActivity extends AppCompatActivity {
 
     public static class RootPreferencesFragment extends PreferenceFragmentCompat {
         private static final int REQUEST_DOWNLOAD_FOLDER = 640;
+        private final Handler mainHandler = new Handler(Looper.getMainLooper());
         private Preference downloadFolder;
+
+        @Override
+        public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
+            super.onViewCreated(view, savedInstanceState);
+            setDivider(null);
+            RecyclerView list = getListView();
+            int padding = getResources().getDimensionPixelSize(R.dimen.terminal_ui_padding);
+            int gap = getResources().getDimensionPixelSize(R.dimen.terminal_ui_gap);
+            int radius = getResources().getDimensionPixelSize(R.dimen.terminal_ui_card_radius);
+            list.setPadding(padding, gap, padding, padding);
+            list.setItemAnimator(null);
+            list.addItemDecoration(new SettingsCards(
+                requireContext().getDrawable(R.drawable.terminal_ui_card), gap, radius));
+        }
 
         @Override
         public void onResume() {
@@ -70,13 +98,15 @@ public class SettingsActivity extends AppCompatActivity {
             if (downloadFolder == null) return;
             String path = DownloadFolder.configured(requireContext()).getAbsolutePath();
             downloadFolder.setSummary(DownloadFolder.askEveryTime(requireContext())
-                ? getString(R.string.download_ask_every_time) + "\n" + path : path);
+                ? getString(R.string.settings_download_ask_summary, getString(R.string.download_ask_every_time), path) : path);
         }
 
         private void showDownloadFolderSettings() {
             Context context = requireContext();
             boolean[] ask = {DownloadFolder.askEveryTime(context)};
-            new AlertDialog.Builder(context).setTitle(R.string.download_folder)
+            String path = DownloadFolder.configured(context).getAbsolutePath();
+            new AlertDialog.Builder(context).setTitle(getString(R.string.settings_download_dialog_title,
+                    getString(R.string.download_folder), path))
                 .setMultiChoiceItems(new String[]{getString(R.string.download_ask_every_time)}, ask,
                     (dialog, which, enabled) -> {
                         DownloadFolder.setAskEveryTime(context, enabled);
@@ -119,6 +149,20 @@ public class SettingsActivity extends AppCompatActivity {
                 });
             }
 
+            Preference remoteAndroid = findPreference("remote_android");
+            if (remoteAndroid != null) {
+                remoteAndroid.setIntent(new Intent(context, RemoteAndroidActivity.class));
+            }
+            Preference appPermissions = findPreference("app_permissions");
+            if (appPermissions != null) {
+                appPermissions.setOnPreferenceClickListener(preference -> {
+                    ActivityUtils.startActivity(context, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", context.getPackageName(), null)));
+                    return true;
+                });
+            }
+            configureAboutPreference(context);
+
             new Thread() {
                 @Override
                 public void run() {
@@ -126,7 +170,6 @@ public class SettingsActivity extends AppCompatActivity {
                     configureTermuxFloatPreference(context);
                     configureTermuxTaskerPreference(context);
                     configureTermuxWidgetPreference(context);
-                    configureAboutPreference(context);
                     configureDonatePreference(context);
                 }
             }.start();
@@ -137,7 +180,7 @@ public class SettingsActivity extends AppCompatActivity {
             if (termuxAPIPreference != null) {
                 TermuxAPIAppSharedPreferences preferences = TermuxAPIAppSharedPreferences.build(context, false);
                 // If failed to get app preferences, then likely app is not installed, so do not show its preference
-                termuxAPIPreference.setVisible(preferences != null);
+                mainHandler.post(() -> termuxAPIPreference.setVisible(preferences != null));
             }
         }
 
@@ -146,7 +189,7 @@ public class SettingsActivity extends AppCompatActivity {
             if (termuxFloatPreference != null) {
                 TermuxFloatAppSharedPreferences preferences = TermuxFloatAppSharedPreferences.build(context, false);
                 // If failed to get app preferences, then likely app is not installed, so do not show its preference
-                termuxFloatPreference.setVisible(preferences != null);
+                mainHandler.post(() -> termuxFloatPreference.setVisible(preferences != null));
             }
         }
 
@@ -155,7 +198,7 @@ public class SettingsActivity extends AppCompatActivity {
             if (termuxTaskerPreference != null) {
                 TermuxTaskerAppSharedPreferences preferences = TermuxTaskerAppSharedPreferences.build(context, false);
                 // If failed to get app preferences, then likely app is not installed, so do not show its preference
-                termuxTaskerPreference.setVisible(preferences != null);
+                mainHandler.post(() -> termuxTaskerPreference.setVisible(preferences != null));
             }
         }
 
@@ -164,7 +207,7 @@ public class SettingsActivity extends AppCompatActivity {
             if (termuxWidgetPreference != null) {
                 TermuxWidgetAppSharedPreferences preferences = TermuxWidgetAppSharedPreferences.build(context, false);
                 // If failed to get app preferences, then likely app is not installed, so do not show its preference
-                termuxWidgetPreference.setVisible(preferences != null);
+                mainHandler.post(() -> termuxWidgetPreference.setVisible(preferences != null));
             }
         }
 
@@ -204,25 +247,69 @@ public class SettingsActivity extends AppCompatActivity {
             Preference donatePreference = findPreference("donate");
             if (donatePreference != null) {
                 String signingCertificateSHA256Digest = PackageUtils.getSigningCertificateSHA256DigestForPackage(context);
-                if (signingCertificateSHA256Digest != null) {
-                    // If APK is a Google Playstore release, then do not show the donation link
-                    // since Termux isn't exempted from the playstore policy donation links restriction
-                    // Check Fund solicitations: https://pay.google.com/intl/en_in/about/policy/
-                    String apkRelease = TermuxUtils.getAPKRelease(signingCertificateSHA256Digest);
-                    if (apkRelease == null || apkRelease.equals(TermuxConstants.APK_RELEASE_GOOGLE_PLAYSTORE_SIGNING_CERTIFICATE_SHA256_DIGEST)) {
-                        donatePreference.setVisible(false);
-                        return;
-                    } else {
-                        donatePreference.setVisible(true);
-                    }
-                }
+                String apkRelease = signingCertificateSHA256Digest == null ? null
+                    : TermuxUtils.getAPKRelease(signingCertificateSHA256Digest);
+                // Play Store builds are subject to its fund solicitation policy.
+                if (apkRelease == null || apkRelease.equals(
+                    TermuxConstants.APK_RELEASE_GOOGLE_PLAYSTORE_SIGNING_CERTIFICATE_SHA256_DIGEST)) return;
 
-                donatePreference.setOnPreferenceClickListener(preference -> {
-                    ShareUtils.openUrl(context, TermuxConstants.TERMUX_DONATE_URL);
-                    return true;
+                mainHandler.post(() -> {
+                    donatePreference.setOnPreferenceClickListener(preference -> {
+                        ShareUtils.openUrl(context, TermuxConstants.TERMUX_DONATE_URL);
+                        return true;
+                    });
+                    donatePreference.setVisible(true);
                 });
             }
         }
     }
 
+    private static final class SettingsCards extends RecyclerView.ItemDecoration {
+        private final Drawable card;
+        private final int gap;
+        private final int radius;
+
+        SettingsCards(Drawable card, int gap, int radius) {
+            this.card = card;
+            this.gap = gap;
+            this.radius = radius;
+        }
+
+        private boolean startsCard(PreferenceGroupAdapter adapter, int position) {
+            Preference preference = adapter.getItem(position);
+            return preference instanceof PreferenceCategory
+                || (preference != null && "about".equals(preference.getKey()));
+        }
+
+        @Override
+        public void getItemOffsets(@NonNull Rect outRect, @NonNull View view,
+                                   @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+            if (!(parent.getAdapter() instanceof PreferenceGroupAdapter)) return;
+            int position = parent.getChildAdapterPosition(view);
+            PreferenceGroupAdapter adapter = (PreferenceGroupAdapter) parent.getAdapter();
+            if (position > 0 && startsCard(adapter, position)) outRect.top = gap;
+        }
+
+        @Override
+        public void onDraw(@NonNull Canvas canvas, @NonNull RecyclerView parent,
+                           @NonNull RecyclerView.State state) {
+            if (!(parent.getAdapter() instanceof PreferenceGroupAdapter)) return;
+            PreferenceGroupAdapter adapter = (PreferenceGroupAdapter) parent.getAdapter();
+            for (int i = 0; i < parent.getChildCount(); i++) {
+                View row = parent.getChildAt(i);
+                int position = parent.getChildAdapterPosition(row);
+                if (position == RecyclerView.NO_POSITION) continue;
+                boolean first = position == 0 || startsCard(adapter, position);
+                boolean last = position == adapter.getItemCount() - 1 || startsCard(adapter, position + 1);
+
+                // Extend square edges into adjacent rows and clip the drawable to this row.
+                canvas.save();
+                canvas.clipRect(row.getLeft(), row.getTop(), row.getRight(), row.getBottom());
+                card.setBounds(row.getLeft(), row.getTop() - (first ? 0 : radius),
+                    row.getRight(), row.getBottom() + (last ? 0 : radius));
+                card.draw(canvas);
+                canvas.restore();
+            }
+        }
+    }
 }
