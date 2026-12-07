@@ -95,6 +95,13 @@ public class SshTest {
     }
 
     @Test
+    public void failedAmuxCanFallBackToTmux() {
+        String remote = SshCommandBuilder.remoteAttachCommand("main");
+        assertFalse(remote.contains("exec amux"));
+        assertFalse(remote.contains("elif command -v tmux"));
+    }
+
+    @Test
     public void reconnectCanBeCancelledAndDelayIsBounded() {
         String script = SshCommandBuilder.connectScript(host());
         assertTrue(script.contains("trap 'exit 130' INT"));
@@ -133,7 +140,7 @@ public class SshTest {
     }
 
     @Test
-    public void remoteFallsBackOnlyWhenAmuxIsMissing() throws Exception {
+    public void remoteFallsBackAfterAmuxFailureButNotSuccessfulDetach() throws Exception {
         java.nio.file.Path dir = java.nio.file.Files.createTempDirectory(
             new java.io.File(".").toPath(), ".ssh-test-").toAbsolutePath();
         java.nio.file.Path amux = dir.resolve("amux");
@@ -148,7 +155,7 @@ public class SshTest {
             // Isolate the attach logic from the test machine's login profile and PATH changes.
             String command = SshCommandBuilder.remoteAttachCommand("main").replace(" -lc ", " -c ");
             String failed = runBash(setup + command);
-            assertFalse(failed, failed.contains("tmux-attached"));
+            assertTrue(failed, failed.contains("tmux-attached"));
             java.nio.file.Files.write(amux, "#!/bin/sh\necho amux-detached\n".getBytes("UTF-8"));
             String detached = runBash(setup + command);
             assertTrue(detached, detached.contains("amux-detached"));

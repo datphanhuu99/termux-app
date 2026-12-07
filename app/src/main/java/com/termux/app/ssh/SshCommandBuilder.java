@@ -17,9 +17,8 @@ public final class SshCommandBuilder {
 
     /** Remote command: attach/create session with amux, fall back to tmux, then a login shell. */
     public static String remoteAttachCommand(String sessionName) {
-        // The window commands use the same fallback rule to target this connection.
-        String inner = "if command -v amux >/dev/null 2>&1; then exec amux new -A -s " + sessionName + "; "
-            + "elif command -v tmux >/dev/null 2>&1; then exec tmux new -A -s " + sessionName + "; "
+        String inner = "if command -v amux >/dev/null 2>&1; then amux new -A -s " + sessionName + " && exit 0; fi; "
+            + "if command -v tmux >/dev/null 2>&1; then exec tmux new -A -s " + sessionName + "; "
             + "else echo 'amux/tmux not found, opening plain shell'; exec \"${SHELL:-sh}\" -l; fi";
         // Run via a login shell so PATH from the user's profile (e.g. ~/.local/bin) is available.
         return loginCommand(inner);
