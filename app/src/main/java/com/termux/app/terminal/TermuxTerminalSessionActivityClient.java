@@ -131,6 +131,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         if (!visibleSession || mActivity.isShowingHome()) {
             TermuxService service = mActivity.getTermuxService();
             if (service != null && service.markSessionActivity(changedSession)) {
+                mActivity.scheduleSessionTabActivityRefresh();
                 mActivity.refreshQuickSessions();
             }
         }

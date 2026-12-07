@@ -430,4 +430,5 @@
     <string name="keep_screen_on_while_casting">Keep screen on while casting</string>
     <string name="action_blank_screen">Blank screen</string>
     <string name="msg_blank_screen_exit">Hold two fingers for one second or press Back to exit.</string>
+    <string name="terminal_session_new_output">New output</string>
 </resources>

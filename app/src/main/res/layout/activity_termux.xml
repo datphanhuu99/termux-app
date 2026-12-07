@@ -30,8 +30,8 @@
 
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:background="@color/extra_keys_surface"
+                    android:layout_height="@dimen/terminal_ui_touch_target"
+                    android:background="@color/terminal_ui_surface"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 

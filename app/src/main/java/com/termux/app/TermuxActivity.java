@@ -227,6 +227,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mSessionEdgeConsumed;
     private float mSessionEdgeX;
     private float mSessionEdgeY;
+    private static final long SESSION_TAB_ACTIVITY_DELAY_MS = 120;
+    private boolean mSessionTabActivityRefreshPending;
+    private final Runnable mRefreshSessionTabActivity = () -> {
+        mSessionTabActivityRefreshPending = false;
+        refreshSessionTabActivity();
+    };
+
     private boolean mShowingHome;
     private boolean mPreparingSession;
     private Intent mPendingSshAction;
@@ -407,6 +414,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         if (mShowingHome) renderHome();
         else if (mTermuxService != null) mTermuxService.markSessionSeen(getCurrentSession());
+        refreshSessionTabActivity();
 
         mIsOnResumeAfterOnCreate = false;
     }
@@ -448,6 +456,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Override
     public void onDestroy() {
+        View tabs = findViewById(R.id.terminal_tabs_scroll);
+        if (tabs != null) tabs.removeCallbacks(mRefreshSessionTabActivity);
         ExternalDisplayController controller = mExternalDisplayController;
         mExternalDisplayController = null;
         if (controller != null) controller.onDestroy();
@@ -678,6 +688,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         TerminalSessionTabs tabs = findViewById(R.id.terminal_tabs_scroll);
         if (!tabs.selectSession(session)) updateSessionTabs();
         mTermuxService.markSessionSeen(session);
+        tabs.clearSessionActivity(session);
         mTermuxTerminalSessionActivityClient.setCurrentStoredSession();
         TermuxSession item = mTermuxService.getTermuxSessionForTerminalSession(session);
         if (item != null) {
@@ -816,11 +827,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return dp * getResources().getDisplayMetrics().density;
     }
 
+    public void scheduleSessionTabActivityRefresh() {
+        if (mSessionTabActivityRefreshPending) return;
+        TerminalSessionTabs tabs = findViewById(R.id.terminal_tabs_scroll);
+        mSessionTabActivityRefreshPending = tabs.postDelayed(
+            mRefreshSessionTabActivity, SESSION_TAB_ACTIVITY_DELAY_MS);
+    }
+
+    private void refreshSessionTabActivity() {
+        if (mTermuxService == null) return;
+        TerminalSessionTabs tabs = findViewById(R.id.terminal_tabs_scroll);
+        tabs.refreshSessionActivity(mTermuxService::hasSessionActivity);
+    }
+
     private void updateSessionTabs() {
         if (mTermuxService == null) return;
         TerminalSessionTabs tabs = findViewById(R.id.terminal_tabs_scroll);
         tabs.render(mTermuxService.getTermuxSessions(), getCurrentSession(), this::openSession,
             this::showSessionActions);
+        refreshSessionTabActivity();
     }
 
     @Override

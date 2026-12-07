@@ -1,0 +1,6 @@
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="oval">
+    <size android:width="@dimen/terminal_ui_status_dot_size"
+        android:height="@dimen/terminal_ui_status_dot_size" />
+    <solid android:color="@color/terminal_ui_accent" />
+</shape>

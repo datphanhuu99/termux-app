@@ -1,5 +1,6 @@
 package com.termux.app.terminal;
 
+import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -22,6 +23,7 @@ import java.util.Collections;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -92,6 +94,36 @@ public class TerminalSessionTabsTest {
 
         LinearLayout strip = (LinearLayout) bar.getChildAt(0);
         assertEquals(strip.getChildAt(1).getRight(), bar.getScrollX() + bar.getWidth());
+    }
+
+    @Test
+    public void updatesUnreadDotWithoutRelayout() throws Exception {
+        TerminalSession current = new TerminalSession("", "", null, null, null, null);
+        TerminalSession unread = new TerminalSession("", "", null, null, null, null);
+        TerminalSessionTabs bar = new TerminalSessionTabs(RuntimeEnvironment.getApplication(), null);
+        bar.render(Arrays.asList(wrap(current), wrap(unread)), current, ignored -> {}, (ignored, index) -> false);
+        int width = View.MeasureSpec.makeMeasureSpec(320, View.MeasureSpec.EXACTLY);
+        int height = View.MeasureSpec.makeMeasureSpec(48, View.MeasureSpec.EXACTLY);
+        bar.measure(width, height);
+        bar.layout(0, 0, 320, 48);
+
+        LinearLayout strip = (LinearLayout) bar.getChildAt(0);
+        TextView currentTab = (TextView) strip.getChildAt(0);
+        TextView unreadTab = (TextView) strip.getChildAt(1);
+        Drawable dot = unreadTab.getCompoundDrawablesRelative()[2];
+        assertNotNull(dot);
+        assertEquals(0, dot.getAlpha());
+
+        bar.refreshSessionActivity(session -> session == unread);
+        assertEquals(0, currentTab.getCompoundDrawablesRelative()[2].getAlpha());
+        assertEquals(255, dot.getAlpha());
+        assertFalse(unreadTab.isLayoutRequested());
+        assertFalse(bar.isLayoutRequested());
+
+        bar.clearSessionActivity(unread);
+        assertEquals(0, dot.getAlpha());
+        assertFalse(unreadTab.isLayoutRequested());
+        assertFalse(bar.isLayoutRequested());
     }
 
     private static TermuxSession wrap(TerminalSession session) throws Exception {
