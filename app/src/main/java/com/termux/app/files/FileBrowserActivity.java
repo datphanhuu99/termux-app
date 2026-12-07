@@ -25,6 +25,7 @@ import android.webkit.MimeTypeMap;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -108,6 +109,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private TextView status, pasteLabel;
     private Button pasteButton, floatingAction;
     private EditText search;
+    private ListView list;
     private HorizontalScrollView crumbScroll, selectionScroll;
     private boolean directoryReady;
     private Adapter adapter;
@@ -380,7 +382,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
         status.setPadding(dp(12), dp(4), dp(12), dp(4));
         root.addView(status);
 
-        ListView list = new ListView(this);
+        list = new ListView(this);
         list.setDivider(new ColorDrawable(Color.TRANSPARENT));
         list.setDividerHeight(gap);
         list.setDrawSelectorOnTop(true);
@@ -396,7 +398,10 @@ public final class FileBrowserActivity extends AppCompatActivity {
             toggle(adapter.getItem(pos));
             return true;
         });
-        root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        FrameLayout listContainer = new FrameLayout(this);
+        listContainer.addView(list, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(listContainer, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
@@ -415,11 +420,14 @@ public final class FileBrowserActivity extends AppCompatActivity {
         floatingAction.setVisibility(View.GONE);
         floatingAction.setElevation(dimen(R.dimen.terminal_ui_floating_elevation));
         floatingAction.setCompoundDrawablePadding(gap);
-        LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        actionParams.gravity = Gravity.END;
-        actionParams.setMargins(padding, gap, padding, gap);
-        root.addView(floatingAction, actionParams);
+        FrameLayout.LayoutParams actionParams = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM | Gravity.END);
+        actionParams.setMarginEnd(padding);
+        actionParams.bottomMargin = gap;
+        listContainer.addView(floatingAction, actionParams);
+        floatingAction.addOnLayoutChangeListener((v, left, actionTop, right, bottom, oldLeft, oldTop, oldRight,
+            oldBottom) -> updateListPadding());
 
         LinearLayout selectionBar = bar();
         if (backend.isRemote()) {
@@ -453,7 +461,11 @@ public final class FileBrowserActivity extends AppCompatActivity {
                     } else acceptDownloadFolder(new File(path));
                 }, false);
             stylePrimary(chooseFolderButton);
-            root.addView(chooseFolderButton, actionParams);
+            LinearLayout.LayoutParams chooseParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            chooseParams.gravity = Gravity.END;
+            chooseParams.setMargins(padding, gap, padding, gap);
+            root.addView(chooseFolderButton, chooseParams);
         }
 
         browserContent = root;
@@ -507,6 +519,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private void updateFloatingAction() {
         boolean visible = directoryReady && !pickingRemoteFolder && selected.isEmpty();
         floatingAction.setVisibility(visible ? View.VISIBLE : View.GONE);
+        updateListPadding();
         boolean upload = canUpload();
         pasteButton.setVisibility(visible && upload ? View.GONE : View.VISIBLE);
         if (!visible) return;
@@ -521,6 +534,15 @@ public final class FileBrowserActivity extends AppCompatActivity {
         }
         TextViewCompat.setCompoundDrawableTintList(floatingAction,
             ColorStateList.valueOf(floatingAction.getCurrentTextColor()));
+    }
+
+    private void updateListPadding() {
+        int gap = dimen(R.dimen.terminal_ui_gap);
+        int bottom = floatingAction.getVisibility() == View.VISIBLE
+            ? floatingAction.getHeight() + 2 * gap : gap;
+        if (list.getPaddingBottom() != bottom) {
+            list.setPaddingRelative(list.getPaddingStart(), list.getPaddingTop(), list.getPaddingEnd(), bottom);
+        }
     }
 
     private void renderBreadcrumb() {
@@ -603,7 +625,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
             icon.setImageResource(fileIcon(entry));
             name.setText(entry.name);
             String date = android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", entry.mtime * 1000L).toString();
-            metadata.setText(entry.dir ? date : FileCommands.humanSize(entry.size) + " · " + date);
+            metadata.setText(FileCommands.humanSize(entry.size) + " · " + date);
         }
     }
 
