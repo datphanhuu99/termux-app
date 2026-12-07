@@ -247,11 +247,9 @@ public class SettingsActivity extends AppCompatActivity {
             Preference donatePreference = findPreference("donate");
             if (donatePreference != null) {
                 String signingCertificateSHA256Digest = PackageUtils.getSigningCertificateSHA256DigestForPackage(context);
-                String apkRelease = signingCertificateSHA256Digest == null ? null
-                    : TermuxUtils.getAPKRelease(signingCertificateSHA256Digest);
+                String apkRelease = TermuxUtils.getAPKRelease(signingCertificateSHA256Digest);
                 // Play Store builds are subject to its fund solicitation policy.
-                if (apkRelease == null || apkRelease.equals(
-                    TermuxConstants.APK_RELEASE_GOOGLE_PLAYSTORE_SIGNING_CERTIFICATE_SHA256_DIGEST)) return;
+                if (apkRelease == null || TermuxConstants.APK_RELEASE_GOOGLE_PLAYSTORE.equals(apkRelease)) return;
 
                 mainHandler.post(() -> {
                     donatePreference.setOnPreferenceClickListener(preference -> {
