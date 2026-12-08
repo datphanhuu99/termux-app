@@ -14,10 +14,21 @@ import com.termux.R;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.view.TerminalView;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
+import com.termux.app.files.FileBackend;
+import com.termux.app.files.FileClipboard;
+import com.termux.app.files.FileCommands;
+import com.termux.app.ssh.RemoteFileBackend;
+import com.termux.app.ssh.SshHost;
 
 /** View-only desktop hosted in the external display presentation. */
-public final class DesktopShellView extends LinearLayout {
+public final class DesktopShellView extends FrameLayout {
     private DesktopHost host;
+    private DesktopFileHost fileHost;
+    private final Map<String, DesktopFilePane> panes = new HashMap<>();
+    private LinearLayout menu;
     private final TerminalView terminal;
     private final TermuxAppSharedPreferences preferences;
     private final ScrollView sidebar;
@@ -26,29 +37,32 @@ public final class DesktopShellView extends LinearLayout {
     private final View divider;
     private boolean split;
 
-    public DesktopShellView(Context context, TerminalView terminal, DesktopHost host) {
+    public DesktopShellView(Context context, TerminalView terminal, DesktopHost host, DesktopFileHost fileHost) {
         super(context);
         this.host = host;
+        this.fileHost = fileHost;
         this.terminal = terminal;
         preferences = TermuxAppSharedPreferences.build(context);
         split = preferences != null && preferences.isCastDesktopSplit();
-        setOrientation(HORIZONTAL);
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.HORIZONTAL);
+        addView(content, new FrameLayout.LayoutParams(-1, -1));
         setBackgroundColor(ContextCompat.getColor(context, R.color.terminal_ui_surface));
         sidebar = new ScrollView(context);
         rows = new LinearLayout(context);
-        rows.setOrientation(VERTICAL);
+        rows.setOrientation(LinearLayout.VERTICAL);
         sidebar.addView(rows);
-        addView(sidebar, new LayoutParams(dp(200), LayoutParams.MATCH_PARENT));
+        content.addView(sidebar, new LinearLayout.LayoutParams(dp(200), LayoutParams.MATCH_PARENT));
         LinearLayout main = new LinearLayout(context);
-        main.setOrientation(HORIZONTAL);
-        addView(main, new LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
+        main.setOrientation(LinearLayout.HORIZONTAL);
+        content.addView(main, new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
         left = new FrameLayout(context);
         right = new FrameLayout(context);
-        main.addView(left, new LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
+        main.addView(left, new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
         divider = new View(context);
         divider.setBackgroundColor(ContextCompat.getColor(context, R.color.terminal_ui_secondary));
-        main.addView(divider, new LayoutParams(dp(1), LayoutParams.MATCH_PARENT));
-        main.addView(right, new LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
+        main.addView(divider, new LinearLayout.LayoutParams(dp(1), LayoutParams.MATCH_PARENT));
+        main.addView(right, new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
         showTerminal();
         applySplit();
         refresh();
@@ -76,9 +90,9 @@ public final class DesktopShellView extends LinearLayout {
             row(sessions.get(i), i == selected, () -> { showTerminal(); if (host != null) host.selectSession(index); });
         }
         heading(R.string.desktop_files);
-        placeholderRow(getContext().getString(R.string.desktop_this_device));
+        row(getContext().getString(R.string.desktop_this_device), false, () -> openFiles(new FileBackend(getContext())));
         heading(R.string.desktop_ssh_hosts);
-        for (String name : host.getSshHostNames()) placeholderRow(name);
+        for (SshHost ssh : host.getSshHosts()) row(ssh.displayName(), false, () -> openFiles(new RemoteFileBackend(getContext(), ssh)));
         placeholderRow(getContext().getString(R.string.desktop_settings));
         row(getContext().getString(R.string.desktop_split_view), split, () -> {
             split = !split;
@@ -109,6 +123,57 @@ public final class DesktopShellView extends LinearLayout {
         view.setOnClickListener(v -> action.run());
         rows.addView(view);
     }
+    private void openFiles(FileBackend backend) {
+        DesktopFilePane view = panes.get(backend.key());
+        if (view == null) { view = new DesktopFilePane(getContext(), backend, fileHost); panes.put(backend.key(), view); }
+        if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
+        FrameLayout target = split ? right : left;
+        target.removeAllViews(); target.addView(view, new FrameLayout.LayoutParams(-1, -1));
+    }
+    public void showMenu(float x, float y, List<String> labels, List<Runnable> actions) {
+        if (menu != null) removeView(menu);
+        menu = new LinearLayout(getContext()); menu.setOrientation(LinearLayout.VERTICAL);
+        menu.setBackgroundColor(ContextCompat.getColor(getContext(), R.color.terminal_ui_surface));
+        for (int i = 0; i < labels.size(); i++) {
+            final Runnable action = actions.get(i);
+            TextView item = label(labels.get(i), false);
+            item.setOnClickListener(v -> { closeMenu(); action.run(); }); menu.addView(item);
+        }
+        addView(menu, new FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+        menu.measure(MeasureSpec.makeMeasureSpec(getWidth(), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(getHeight(), MeasureSpec.AT_MOST));
+        menu.setX(Math.max(0, Math.min(x, getWidth() - menu.getMeasuredWidth())));
+        menu.setY(Math.max(0, Math.min(y, getHeight() - menu.getMeasuredHeight())));
+    }
+    private void closeMenu() { if (menu != null) { removeView(menu); menu = null; } }
+    private DesktopFilePane paneAt(float x, float y) {
+        int pane = new DesktopLayout(sidebar.getWidth(), getWidth(), getHeight(), split).paneAt(x, y);
+        FrameLayout frame = pane == DesktopLayout.PANE_LEFT ? left : pane == DesktopLayout.PANE_RIGHT ? right : null;
+        return frame != null && frame.getChildCount() > 0 && frame.getChildAt(0) instanceof DesktopFilePane ? (DesktopFilePane) frame.getChildAt(0) : null;
+    }
+    private void menuItem(List<String> labels, List<Runnable> actions, int id, Runnable action) { labels.add(getContext().getString(id)); actions.add(action); }
+    public boolean rightClickAt(float x, float y) {
+        closeMenu(); DesktopFilePane pane = paneAt(x, y); if (pane == null) return false;
+        int[] origin = new int[2]; getLocationInWindow(origin);
+        FileCommands.Entry entry = pane.selectAt(x + origin[0], y + origin[1]);
+        List<String> labels = new ArrayList<>(); List<Runnable> actions = new ArrayList<>();
+        if (entry != null) {
+            if (entry.dir) menuItem(labels, actions, R.string.desktop_file_open, pane::openSelected);
+            menuItem(labels, actions, R.string.files_copy, () -> pane.copySelection(false));
+            menuItem(labels, actions, R.string.desktop_file_cut, () -> pane.copySelection(true));
+        }
+        menuItem(labels, actions, R.string.files_paste, pane::paste);
+        if (entry != null) {
+            menuItem(labels, actions, R.string.files_rename, pane::rename);
+            menuItem(labels, actions, R.string.files_delete, pane::deleteSelection);
+        }
+        menuItem(labels, actions, R.string.files_new_folder, pane::newFolder);
+        if (entry == null) menuItem(labels, actions, R.string.files_refresh, pane::refresh);
+        else if (pane.backend instanceof RemoteFileBackend) {
+            menuItem(labels, actions, R.string.files_download, () -> { if (fileHost != null) fileHost.openDownload(((RemoteFileBackend) pane.backend).host(), pane.selectedPaths()); });
+            menuItem(labels, actions, R.string.desktop_file_upload, () -> { FileClipboard.Clip clip = FileClipboard.get(); if (clip != null && !clip.remote) pane.paste(); else if (fileHost != null) fileHost.toast(getContext().getString(R.string.files_upload_hint)); });
+        }
+        showMenu(x, y, labels, actions); return true;
+    }
     private void placeholderRow(String name) {
         row(name, false, () -> {
             FrameLayout pane = split ? right : left;
@@ -121,7 +186,13 @@ public final class DesktopShellView extends LinearLayout {
             if (host != null) host.onDesktopItemPlaceholder(name);
         });
     }
+    public boolean hasMenu() { return menu != null; }
     public boolean clickAt(float x, float y) {
+        if (menu != null) {
+            int[] origin = new int[2]; getLocationInWindow(origin);
+            if (clickChild(menu, x + origin[0], y + origin[1])) return true;
+            closeMenu(); return true;
+        }
         DesktopLayout layout = new DesktopLayout(sidebar.getWidth(), getWidth(), getHeight(), split);
         if (layout.paneAt(x, y) == DesktopLayout.NONE) return false;
         int[] origin = new int[2];
@@ -139,9 +210,10 @@ public final class DesktopShellView extends LinearLayout {
         }
         return view.isClickable() && view.performClick();
     }
-    public void scrollSidebar(float x, float y, int rowsDown) {
+    public void scrollAt(float x, float y, int rowsDown) {
         if (new DesktopLayout(sidebar.getWidth(), getWidth(), getHeight(), split).paneAt(x, y) == DesktopLayout.SIDEBAR)
             sidebar.smoothScrollBy(0, rowsDown * dp(24));
+        else { DesktopFilePane pane = paneAt(x, y); if (pane != null) pane.scrollByRows(rowsDown); }
     }
-    public void releaseHost() { host = null; }
+    public void releaseHost() { host = null; fileHost = null; panes.clear(); }
 }

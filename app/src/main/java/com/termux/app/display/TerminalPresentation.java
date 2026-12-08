@@ -26,6 +26,7 @@ public final class TerminalPresentation extends Presentation {
     private final Runnable mOnGridSizeChanged;
     private final boolean mDesktopMode;
     private DesktopHost mDesktopHost;
+    private DesktopFileHost mFileHost;
     private DesktopShellView mShell;
     private FrameLayout mRoot;
     private TerminalView mTerminalView;
@@ -35,14 +36,15 @@ public final class TerminalPresentation extends Presentation {
 
     public TerminalPresentation(Context outerContext, Display display, TerminalSession session,
                                 Typeface typeface, int textSize, Runnable onGridSizeChanged) {
-        this(outerContext, display, session, typeface, textSize, onGridSizeChanged, false, null);
+        this(outerContext, display, session, typeface, textSize, onGridSizeChanged, false, null, null);
     }
 
     public TerminalPresentation(Context outerContext, Display display, TerminalSession session,
-                                Typeface typeface, int textSize, Runnable onGridSizeChanged, boolean desktopMode, DesktopHost host) {
+                                Typeface typeface, int textSize, Runnable onGridSizeChanged, boolean desktopMode, DesktopHost host, DesktopFileHost fileHost) {
         super(outerContext, display);
         mDesktopMode = desktopMode;
         mDesktopHost = host;
+        mFileHost = fileHost;
         mInitialSession = session;
         mInitialTypeface = typeface;
         mInitialTextSize = textSize;
@@ -76,7 +78,7 @@ public final class TerminalPresentation extends Presentation {
         });
 
         if (mDesktopMode) {
-            mShell = new DesktopShellView(getContext(), mTerminalView, mDesktopHost);
+            mShell = new DesktopShellView(getContext(), mTerminalView, mDesktopHost, mFileHost);
             root.addView(mShell, new FrameLayout.LayoutParams(-1, -1));
         } else {
             root.addView(mTerminalView, new FrameLayout.LayoutParams(
@@ -109,6 +111,7 @@ public final class TerminalPresentation extends Presentation {
     void clickPointer() {
         if ((!mTouchpadEnabled && !mMousePointerActive) || !mPointerOverlay.showPointer()) return;
         if (mDesktopMode) {
+            if (mShell.hasMenu()) { mShell.clickAt(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY()); return; }
             float[] point = terminalPoint();
             if (point != null) mTerminalView.clickAtPointer(point[0], point[1]);
             else mShell.clickAt(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY());
@@ -118,7 +121,8 @@ public final class TerminalPresentation extends Presentation {
     boolean rightClickPointer() {
         if (mDesktopMode) {
             float[] point = terminalPoint();
-            return mMousePointerActive && point != null && mTerminalView.rightClickAtPointer(point[0], point[1]);
+            if (point != null) return mMousePointerActive && mTerminalView.rightClickAtPointer(point[0], point[1]);
+            return mShell.rightClickAt(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY());
         }
         return mMousePointerActive && mTerminalView.rightClickAtPointer(
             mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY());
@@ -162,7 +166,7 @@ public final class TerminalPresentation extends Presentation {
         if (mDesktopMode) {
             float[] point = terminalPoint();
             if (point != null) mTerminalView.scrollAtPointer(point[0], point[1], rowsDown, downTime);
-            else mShell.scrollSidebar(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY(), rowsDown);
+            else mShell.scrollAt(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY(), rowsDown);
         } else mTerminalView.scrollAtPointer(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY(),
             rowsDown, downTime);
     }
@@ -185,6 +189,7 @@ public final class TerminalPresentation extends Presentation {
         setTouchpadEnabled(false);
         if (mShell != null) mShell.releaseHost();
         mDesktopHost = null;
+        mFileHost = null;
         super.onStop();
     }
 

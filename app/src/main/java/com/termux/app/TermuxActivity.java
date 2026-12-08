@@ -103,7 +103,7 @@ import java.util.List;
  * </ul>
  * about memory leaks.
  */
-public final class TermuxActivity extends AppCompatActivity implements ServiceConnection, DesktopHost {
+public final class TermuxActivity extends AppCompatActivity implements ServiceConnection, DesktopHost, com.termux.app.display.DesktopFileHost {
 
     /**
      * The connection to the {@link TermuxService}. Requested in {@link #onCreate(Bundle)} with a call to
@@ -924,6 +924,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             });
 
         mExternalDisplayController.setDesktopHost(this);
+        mExternalDisplayController.setDesktopFileHost(this);
         if (mTermuxTerminalSessionActivityClient != null)
             mTermuxTerminalSessionActivityClient.onCreate();
     }
@@ -1425,11 +1426,30 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (index >= 0 && index < sessions.size()) mTermuxTerminalSessionActivityClient.setCurrentSession(sessions.get(index).getTerminalSession());
     }
 
-    @Override public List<String> getSshHostNames() {
-        List<String> names = new ArrayList<>();
-        for (SshHost host : SshHostStore.load(this)) names.add(host.displayName());
-        return names;
+    @Override public List<SshHost> getSshHosts() { return SshHostStore.load(this); }
+
+    @Override public void askText(int title, String initial, java.util.function.Consumer<String> ok) {
+        EditText input = new EditText(this);
+        input.setSingleLine(true); input.setText(initial); input.setSelection(input.length());
+        AlertDialog dialog = new AlertDialog.Builder(this, R.style.TermuxTerminalLinkDialog)
+            .setTitle(title).setView(input).setPositiveButton(android.R.string.ok, null)
+            .setNegativeButton(android.R.string.cancel, null).create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String value = input.getText().toString().trim();
+            if (!com.termux.app.files.FileCommands.validName(value)) { input.setError(getString(R.string.files_invalid_name)); return; }
+            dialog.dismiss(); ok.accept(value);
+        });
     }
+    @Override public void openDownload(SshHost host, List<String> paths) {
+        startActivity(com.termux.app.files.FileBrowserActivity.downloadIntent(this, host, paths));
+    }
+    @Override public boolean runUpload(SshHost host, List<String> paths, String dir) {
+        return SshLauncher.runTransfer(this, com.termux.app.ssh.RemoteFileBackend.uploadScript(host, paths, dir)
+            + "echo 'Press Enter to close.'; read -r _\n", null, java.util.UUID.randomUUID().toString(),
+            getString(R.string.terminal_status_to_host, host.displayName(), dir), true);
+    }
+    @Override public void toast(String msg) { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show(); }
 
     @Override public void onDesktopItemPlaceholder(String what) {
         Toast.makeText(this, getString(R.string.desktop_coming_soon, what), Toast.LENGTH_SHORT).show();

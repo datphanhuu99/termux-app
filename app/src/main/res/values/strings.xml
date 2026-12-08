@@ -436,6 +436,10 @@
     <string name="cast_desktop">Desktop</string>
     <string name="cast_terminal">Terminal only</string>
     <string name="cast_terminal_button">Terminal</string>
+    <string name="desktop_file_open">Open</string>
+    <string name="desktop_file_cut">Cut</string>
+    <string name="desktop_file_upload">Upload here…</string>
+    <string name="files_upload_hint">Copy local files first.</string>
     <string name="desktop_terminal">Terminal</string>
     <string name="desktop_files">Files</string>
     <string name="desktop_this_device">This device</string>

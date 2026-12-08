@@ -81,19 +81,6 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private static final String EXTRA_CLIP_ID = "download_clip_id";
     private static final String STATE_PATH = "path";
 
-    /** Copy/move clipboard shared across browser instances (local <-> remote). */
-    private static final class Clip {
-        final String id = UUID.randomUUID().toString();
-        final String backendKey; final boolean remote; final SshHost host;
-        final List<String> paths; final boolean move;
-        Clip(FileBackend b, List<String> paths, boolean move) {
-            this.backendKey = b.key(); this.remote = b.isRemote();
-            this.host = b instanceof RemoteFileBackend ? ((RemoteFileBackend) b).host() : null;
-            this.paths = paths; this.move = move;
-        }
-    }
-    private static Clip sClip;
-
     private FileBackend backend;
     private String path = "";
     private List<FileCommands.Entry> entries = Collections.emptyList();
@@ -269,7 +256,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
                     if (!pickingFolder) finish();
                     return;
                 }
-                if (sClip != null && sClip.id.equals(getIntent().getStringExtra(EXTRA_CLIP_ID))) sClip = null;
+                if (FileClipboard.get() != null && FileClipboard.get().id.equals(getIntent().getStringExtra(EXTRA_CLIP_ID))) FileClipboard.clear();
             }
             finish();
         } catch (IOException | SecurityException e) {
@@ -449,7 +436,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
         pasteButton = button(getString(R.string.files_paste), v -> paste(), false);
         pasteButton.setEnabled(false);
         pasteBar.addView(pasteButton);
-        pasteBar.addView(button(getString(android.R.string.cancel), v -> { sClip = null; updatePasteBar(); }, false));
+        pasteBar.addView(button(getString(android.R.string.cancel), v -> { FileClipboard.clear(); updatePasteBar(); }, false));
         root.addView(pasteBar);
         if (pickingFolder) {
             chooseFolderButton = button(getString(R.string.download_use_folder),
@@ -513,7 +500,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
     }
 
     private boolean canUpload() {
-        return !pickingFolder && backend.isRemote() && sClip != null && !sClip.remote;
+        return !pickingFolder && backend.isRemote() && FileClipboard.get() != null && !FileClipboard.get().remote;
     }
 
     private void updateFloatingAction() {
@@ -956,7 +943,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
     }
 
     private void setClip(boolean move) {
-        sClip = new Clip(backend, selectedPaths(), move);
+        FileClipboard.set(new FileClipboard.Clip(backend, selectedPaths(), move));
         selected.clear();
         refreshSelection();
         updatePasteBar();
@@ -965,33 +952,34 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private void updatePasteBar() {
         if (pasteBar == null) return;
         updateFloatingAction();
-        pasteBar.setVisibility(pickingFolder || sClip == null ? View.GONE : View.VISIBLE);
-        if (sClip != null) pasteLabel.setText(getString(sClip.move ? R.string.files_clip_move : R.string.files_clip_copy,
-            sClip.paths.size()));
+        pasteBar.setVisibility(pickingFolder || FileClipboard.get() == null ? View.GONE : View.VISIBLE);
+        if (FileClipboard.get() != null) pasteLabel.setText(getString(FileClipboard.get().move ? R.string.files_clip_move : R.string.files_clip_copy,
+            FileClipboard.get().paths.size()));
     }
 
     private void paste() {
-        Clip clip = sClip;
+        FileClipboard.Clip clip = FileClipboard.get();
         if (clip == null || !directoryReady) return;
-        if (clip.backendKey.equals(backend.key())) {
+        PastePlan.Kind kind = PastePlan.decide(clip.backendKey, clip.remote, backend.key(), backend.isRemote());
+        if (kind == PastePlan.Kind.SAME_MACHINE) {
             String script = clip.move ? FileCommands.move(clip.paths, path) : FileCommands.copy(clip.paths, path);
-            exec(script, r -> { if (r.ok()) { sClip = null; updatePasteBar(); } load(path); });
+            exec(script, r -> { if (r.ok()) { FileClipboard.clear(); updatePasteBar(); } load(path); });
             return;
         }
         // Between machines: scp in a terminal session so progress is visible.
-        if (clip.remote && !backend.isRemote()) {
+        if (kind == PastePlan.Kind.DOWNLOAD) {
             if (clip.move) Toast.makeText(this, R.string.download_move_copies, Toast.LENGTH_LONG).show();
             startActivity(downloadIntent(this, clip.host, clip.paths).putExtra(EXTRA_CLIP_ID, clip.id));
             return;
         }
-        if (clip.remote) { showError(getString(R.string.files_cross_host)); return; }
+        if (kind == PastePlan.Kind.CROSS_HOST) { showError(getString(R.string.files_cross_host)); return; }
         SshHost host = ((RemoteFileBackend) backend).host();
         String script = RemoteFileBackend.uploadScript(host, clip.paths, path);
         if (clip.move) script += "echo '[files] move between machines copies only; delete the source manually if needed'\n";
         if (!SshLauncher.runTransfer(this,
             script + "echo 'Press Enter to close.'; read -r _\n", null, UUID.randomUUID().toString(),
             getString(R.string.terminal_status_to_host, host.displayName(), path), true)) return;
-        sClip = null;
+        FileClipboard.clear();
         updatePasteBar();
     }
 

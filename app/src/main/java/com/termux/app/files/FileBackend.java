@@ -19,7 +19,7 @@ public class FileBackend {
     public static final class Result {
         public final int exit;
         public final String out;
-        Result(int exit, String out) { this.exit = exit; this.out = out; }
+        public Result(int exit, String out) { this.exit = exit; this.out = out; }
         public boolean ok() { return exit == 0; }
     }
 

@@ -43,6 +43,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
         MIN_TEXT_SIZE_PX, MAX_TEXT_SIZE_PX, TEXT_SIZE_STEP_PX, 14);
 
     private DesktopHost mDesktopHost;
+    private DesktopFileHost mDesktopFileHost;
     private Listener mListener;
     private TerminalPresentation mPresentation;
     private AlertDialog mDisplayPicker;
@@ -69,6 +70,8 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
     }
 
     public void setDesktopHost(DesktopHost host) { mDesktopHost = host; }
+
+    public void setDesktopFileHost(DesktopFileHost host) { mDesktopFileHost = host; }
 
     public boolean isDesktopMode() {
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(mActivity);
@@ -119,6 +122,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
         mListener = null;
         mSession = null;
         mDesktopHost = null;
+        mDesktopFileHost = null;
     }
 
     public boolean hasExternalDisplay() {
@@ -281,7 +285,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
             int defaultTextSize = Math.round(14 * metrics.scaledDensity);
             mState.setTextSize(defaultTextSize);
             TerminalPresentation presentation = new TerminalPresentation(mActivity, display, mSession,
-                mTypeface, mState.getTextSize(), mOnGridSizeChanged, isDesktopMode(), mDesktopHost);
+                mTypeface, mState.getTextSize(), mOnGridSizeChanged, isDesktopMode(), mDesktopHost, mDesktopFileHost);
             presentation.setOnDismissListener(dialog -> onPresentationDismissed(presentation));
             presentation.show();
             mPresentation = presentation;
