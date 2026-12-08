@@ -28,7 +28,7 @@ public final class DesktopShellView extends FrameLayout {
     private DesktopHost host;
     private DesktopFileHost fileHost;
     private final Map<String, DesktopFilePane> panes = new HashMap<>();
-    private LinearLayout menu;
+    private ScrollView menu;
     private final TerminalView terminal;
     private final TermuxAppSharedPreferences preferences;
     private final ScrollView sidebar;
@@ -132,12 +132,15 @@ public final class DesktopShellView extends FrameLayout {
     }
     public void showMenu(float x, float y, List<String> labels, List<Runnable> actions) {
         if (menu != null) removeView(menu);
-        menu = new LinearLayout(getContext()); menu.setOrientation(LinearLayout.VERTICAL);
+        menu = new ScrollView(getContext());
+        LinearLayout items = new LinearLayout(getContext());
+        items.setOrientation(LinearLayout.VERTICAL);
+        menu.addView(items);
         menu.setBackgroundColor(ContextCompat.getColor(getContext(), R.color.terminal_ui_surface));
         for (int i = 0; i < labels.size(); i++) {
             final Runnable action = actions.get(i);
             TextView item = label(labels.get(i), false);
-            item.setOnClickListener(v -> { closeMenu(); action.run(); }); menu.addView(item);
+            item.setOnClickListener(v -> { closeMenu(); action.run(); }); items.addView(item);
         }
         addView(menu, new FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
         menu.measure(MeasureSpec.makeMeasureSpec(getWidth(), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(getHeight(), MeasureSpec.AT_MOST));
@@ -210,6 +213,13 @@ public final class DesktopShellView extends FrameLayout {
         }
         return view.isClickable() && view.performClick();
     }
+    boolean scrollMenuAt(float x, float y, int rowsDown) {
+        if (menu == null || x < menu.getX() || x >= menu.getX() + menu.getWidth()
+                || y < menu.getY() || y >= menu.getY() + menu.getHeight()) return false;
+        menu.smoothScrollBy(0, rowsDown * dp(24));
+        return true;
+    }
+
     public void scrollAt(float x, float y, int rowsDown) {
         if (new DesktopLayout(sidebar.getWidth(), getWidth(), getHeight(), split).paneAt(x, y) == DesktopLayout.SIDEBAR)
             sidebar.smoothScrollBy(0, rowsDown * dp(24));

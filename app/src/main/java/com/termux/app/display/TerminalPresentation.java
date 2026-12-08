@@ -165,8 +165,10 @@ public final class TerminalPresentation extends Presentation {
         if ((!mTouchpadEnabled && !mMousePointerActive) || !mPointerOverlay.showPointer()) return;
         if (mDesktopMode) {
             float[] point = terminalPoint();
+            float x = mPointerOverlay.mPointer.getX(), y = mPointerOverlay.mPointer.getY();
+            if (mShell.scrollMenuAt(x, y, rowsDown)) return;
             if (point != null) mTerminalView.scrollAtPointer(point[0], point[1], rowsDown, downTime);
-            else mShell.scrollAt(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY(), rowsDown);
+            else mShell.scrollAt(x, y, rowsDown);
         } else mTerminalView.scrollAtPointer(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY(),
             rowsDown, downTime);
     }
