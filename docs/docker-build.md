@@ -74,3 +74,27 @@ docker compose down --volumes
 ```
 
 Lệnh này giữ lại APK trong `output/`.
+
+## Unit test
+
+```bash
+docker/run-tests.sh                      # = docker compose run --rm builder test
+docker/run-tests.sh --tests '*Desktop*'  # chạy một phần
+```
+
+In tổng `TOTAL tests=… failures=…` và lỗi gom nhóm; báo cáo HTML ở `output/test-report/index.html`.
+Luôn chạy với `--rerun-tasks` nên không bị "SUCCESS" giả do Gradle coi là up-to-date.
+Jar `android-all-instrumented` của Robolectric được tải sẵn vào image (mirror Aliyun, kiểm tra sha1)
+vì Maven Central hay trả 429; cần SDK mới thì thêm vào vòng tải trong `Dockerfile`.
+
+## Cài lên điện thoại
+
+```bash
+docker/install.sh                        # máy adb đầu tiên
+ANDROID_SERIAL=10.42.0.248:5555 docker/install.sh
+```
+
+## Quy ước nơi để APK
+
+APK chỉ nằm ở `output/<variant>/`; không chép ra `/tmp` hay thư mục home, không build Gradle trên host.
+Xem thêm `AGENTS.md`.
