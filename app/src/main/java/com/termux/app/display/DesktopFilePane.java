@@ -125,6 +125,22 @@ public final class DesktopFilePane extends LinearLayout {
         }
         return null;
     }
+    public void selectNext() { moveSelection(1); }
+    public void selectPrev() { moveSelection(-1); }
+    private void moveSelection(int direction) {
+        int count = rows.getChildCount();
+        if (count == 0) return;
+        int index = -1;
+        for (int i = 0; i < count; i++) if (rows.getChildAt(i).getTag() == selected) index = i;
+        index = index < 0 ? (direction > 0 ? 0 : count - 1) : Math.max(0, Math.min(count - 1, index + direction));
+        View row = rows.getChildAt(index);
+        select(row, (FileCommands.Entry) row.getTag());
+        if (row.getTop() < scroll.getScrollY()) scroll.smoothScrollTo(0, row.getTop());
+        else if (row.getBottom() > scroll.getScrollY() + scroll.getHeight())
+            scroll.smoothScrollTo(0, row.getBottom() - scroll.getHeight());
+    }
+    public void openSelection() { openSelected(); }
+    public void upDir() { load(FileCommands.parent(path)); }
     void openSelected() { if (selected != null && selected.dir) load(FileCommands.child(path, selected.name)); }
     void scrollAt(float windowX, float windowY, int count) {
         int distance = count * Math.round(24 * getResources().getDisplayMetrics().density);

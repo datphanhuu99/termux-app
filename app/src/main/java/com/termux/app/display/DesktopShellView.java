@@ -2,6 +2,8 @@ package com.termux.app.display;
 
 import android.content.Context;
 import android.view.Gravity;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -36,6 +38,7 @@ public final class DesktopShellView extends FrameLayout {
     private final FrameLayout left, right;
     private final View divider;
     private boolean split;
+    private int focusedPane = DesktopLayout.PANE_LEFT;
 
     public DesktopShellView(Context context, TerminalView terminal, DesktopHost host, DesktopFileHost fileHost) {
         super(context);
@@ -64,6 +67,7 @@ public final class DesktopShellView extends FrameLayout {
         main.addView(divider, new LinearLayout.LayoutParams(dp(1), LayoutParams.MATCH_PARENT));
         main.addView(right, new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1));
         showTerminal();
+        focusPane(DesktopLayout.PANE_LEFT);
         applySplit();
         refresh();
     }
@@ -78,6 +82,7 @@ public final class DesktopShellView extends FrameLayout {
         right.setVisibility(split ? VISIBLE : GONE);
         divider.setVisibility(split ? VISIBLE : GONE);
         if (split) showTerminal();
+        else if (focusedPane == DesktopLayout.PANE_RIGHT) focusPane(DesktopLayout.PANE_LEFT);
     }
     public void refresh() {
         rows.removeAllViews();
@@ -129,6 +134,7 @@ public final class DesktopShellView extends FrameLayout {
         if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
         FrameLayout target = split ? right : left;
         target.removeAllViews(); target.addView(view, new FrameLayout.LayoutParams(-1, -1));
+        focusPane(split ? DesktopLayout.PANE_RIGHT : DesktopLayout.PANE_LEFT);
     }
     public void showMenu(float x, float y, List<String> labels, List<Runnable> actions) {
         if (menu != null) removeView(menu);
@@ -155,6 +161,7 @@ public final class DesktopShellView extends FrameLayout {
     }
     private void menuItem(List<String> labels, List<Runnable> actions, int id, Runnable action) { labels.add(getContext().getString(id)); actions.add(action); }
     public boolean rightClickAt(float x, float y) {
+        focusAt(x, y);
         closeMenu(); DesktopFilePane pane = paneAt(x, y); if (pane == null) return false;
         int[] origin = new int[2]; getLocationInWindow(origin);
         FileCommands.Entry entry = pane.selectAt(x + origin[0], y + origin[1]);
@@ -198,6 +205,7 @@ public final class DesktopShellView extends FrameLayout {
         }
         DesktopLayout layout = new DesktopLayout(sidebar.getWidth(), getWidth(), getHeight(), split);
         if (layout.paneAt(x, y) == DesktopLayout.NONE) return false;
+        focusAt(x, y);
         int[] origin = new int[2];
         getLocationInWindow(origin);
         return clickChild(this, x + origin[0], y + origin[1]);
@@ -231,6 +239,55 @@ public final class DesktopShellView extends FrameLayout {
                 pane.scrollAt(x + origin[0], y + origin[1], rowsDown);
             }
         }
+    }
+    public int getFocusedPane() { return focusedPane; }
+    public boolean isTerminalFocused() { return terminal.getParent() == focusedFrame(); }
+    public DesktopFilePane getFocusedFilePane() {
+        FrameLayout frame = focusedFrame();
+        return frame.getChildCount() > 0 && frame.getChildAt(0) instanceof DesktopFilePane
+            ? (DesktopFilePane) frame.getChildAt(0) : null;
+    }
+    private FrameLayout focusedFrame() { return focusedPane == DesktopLayout.PANE_RIGHT ? right : left; }
+    public void focusPane(int pane) {
+        if (pane != DesktopLayout.PANE_LEFT && pane != DesktopLayout.PANE_RIGHT) return;
+        if (pane == DesktopLayout.PANE_RIGHT && !split) return;
+        focusedPane = pane;
+        left.setForeground(pane == DesktopLayout.PANE_LEFT ? focusBorder() : null);
+        right.setForeground(pane == DesktopLayout.PANE_RIGHT ? focusBorder() : null);
+    }
+    private GradientDrawable focusBorder() {
+        GradientDrawable border = new GradientDrawable();
+        border.setColor(Color.TRANSPARENT);
+        border.setStroke(dp(2), ContextCompat.getColor(getContext(), R.color.terminal_ui_accent));
+        return border;
+    }
+    public void focusAt(float x, float y) {
+        focusPane(new DesktopLayout(sidebar.getWidth(), getWidth(), getHeight(), split).paneAt(x, y));
+    }
+    public boolean onDesktopKey(int keyCode, boolean ctrl, boolean alt, boolean shift) {
+        DesktopKeys.Action action = DesktopKeys.map(keyCode, ctrl, alt, shift, isTerminalFocused());
+        DesktopFilePane pane = getFocusedFilePane();
+        switch (action) {
+            case FOCUS_PANE_1: focusPane(DesktopLayout.PANE_LEFT); break;
+            case FOCUS_PANE_2: focusPane(DesktopLayout.PANE_RIGHT); break;
+            case NEXT_SESSION: case PREV_SESSION:
+                if (host != null) {
+                    int count = host.getSessionTitles().size();
+                    if (count > 0) host.selectSession((host.getCurrentSessionIndex() + (action == DesktopKeys.Action.NEXT_SESSION ? 1 : count - 1)) % count);
+                }
+                break;
+            case COPY: if (pane != null) pane.copySelection(false); break;
+            case CUT: if (pane != null) pane.copySelection(true); break;
+            case PASTE: if (pane != null) pane.paste(); break;
+            case DELETE: if (pane != null) pane.deleteSelection(); break;
+            case RENAME: if (pane != null) pane.rename(); break;
+            case OPEN: if (pane != null) pane.openSelection(); break;
+            case UP_DIR: if (pane != null) pane.upDir(); break;
+            case SELECT_NEXT: if (pane != null) pane.selectNext(); break;
+            case SELECT_PREV: if (pane != null) pane.selectPrev(); break;
+            default: return false;
+        }
+        return true;
     }
     public void releaseHost() { host = null; fileHost = null; panes.clear(); }
 }

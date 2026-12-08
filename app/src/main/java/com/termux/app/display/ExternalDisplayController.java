@@ -11,6 +11,9 @@ import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.view.Display;
 import android.view.MotionEvent;
+import android.view.KeyEvent;
+import java.util.HashSet;
+import java.util.Set;
 import android.view.View;
 import android.view.WindowManager;
 
@@ -51,6 +54,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
     private Typeface mTypeface = Typeface.MONOSPACE;
     private String mPresentationDisplayName;
     private boolean mDisplayListenerRegistered;
+    private final Set<Integer> mConsumedKeys = new HashSet<>();
 
     public ExternalDisplayController(Activity activity, Typeface typeface, Runnable onGridSizeChanged) {
         mActivity = activity;
@@ -141,6 +145,21 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
         return mTouchpadGesture;
     }
 
+    public boolean dispatchDesktopKey(KeyEvent event) {
+        if (mPresentation == null || !mPresentation.isShowing() || !isDesktopMode()) {
+            mConsumedKeys.clear(); return false;
+        }
+        int code = event.getKeyCode();
+        if (event.getAction() == KeyEvent.ACTION_UP && mConsumedKeys.remove(code)) return true;
+        if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_HOME || code == KeyEvent.KEYCODE_VOLUME_UP
+                || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE) return false;
+        boolean consumed = event.getAction() == KeyEvent.ACTION_DOWN && mPresentation.onDesktopKey(code,
+            event.isCtrlPressed(), event.isAltPressed(), event.isShiftPressed());
+        if (!mPresentation.isTerminalFocused()) consumed = true;
+        if (consumed && event.getAction() == KeyEvent.ACTION_DOWN) mConsumedKeys.add(code);
+        return consumed;
+    }
+
     public boolean dispatchMouseEvent(MotionEvent event, View terminalSurface) {
         return mPresentation != null && mPresentation.isShowing()
             && mMouseInput.dispatch(event, terminalSurface, mPresentation, mTouchpadGesture);
@@ -209,6 +228,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
     }
 
     public void stopPresenting() {
+        mConsumedKeys.clear();
         cancelMouseInput();
         mTouchpadGesture.cancel();
         TerminalPresentation presentation = mPresentation;

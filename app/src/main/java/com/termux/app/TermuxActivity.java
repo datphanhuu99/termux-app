@@ -16,6 +16,7 @@ import android.view.ContextMenu;
 import android.view.ContextMenu.ContextMenuInfo;
 import android.view.Gravity;
 import android.view.InputDevice;
+import android.view.KeyEvent;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.MotionEvent;
@@ -751,6 +752,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     public boolean showSessionActions(TerminalSession session, int index) {
         return mTermuxTerminalSessionActivityClient.showSessionActions(session, index);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (mAppLock != null && !mAppLock.isLocked() && mExternalDisplayController != null
+                && mExternalDisplayController.dispatchDesktopKey(event)) return true;
+        return super.dispatchKeyEvent(event);
     }
 
     @Override

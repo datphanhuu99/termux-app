@@ -5,6 +5,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -84,7 +85,7 @@ public final class TerminalPresentation extends Presentation {
             root.addView(mTerminalView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
-        mPointerOverlay = new PointerOverlay(getContext());
+        mPointerOverlay = new PointerOverlay(getContext(), mDesktopMode);
         root.addView(mPointerOverlay, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
@@ -105,6 +106,7 @@ public final class TerminalPresentation extends Presentation {
     void movePointer(float dx, float dy, long elapsedMs, boolean selecting) {
         if (!mTouchpadEnabled) return;
         mPointerOverlay.move(dx, dy, elapsedMs);
+        updatePointerShape();
         if (selecting) extendPointerSelection();
     }
 
@@ -113,6 +115,7 @@ public final class TerminalPresentation extends Presentation {
         if (mDesktopMode) {
             if (mShell.hasMenu()) { mShell.clickAt(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY()); return; }
             float[] point = terminalPoint();
+            if (point != null) mShell.focusAt(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY());
             if (point != null) mTerminalView.clickAtPointer(point[0], point[1]);
             else mShell.clickAt(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY());
         } else mTerminalView.clickAtPointer(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY());
@@ -121,6 +124,7 @@ public final class TerminalPresentation extends Presentation {
     boolean rightClickPointer() {
         if (mDesktopMode) {
             float[] point = terminalPoint();
+            if (point != null) mShell.focusAt(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY());
             if (point != null) return mMousePointerActive && mTerminalView.rightClickAtPointer(point[0], point[1]);
             return mShell.rightClickAt(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY());
         }
@@ -131,6 +135,7 @@ public final class TerminalPresentation extends Presentation {
     boolean positionMousePointer(float horizontalFraction, float verticalFraction) {
         if (!mPointerOverlay.moveTo(horizontalFraction, verticalFraction)) return false;
         mMousePointerActive = true;
+        updatePointerShape();
         return true;
     }
 
@@ -183,6 +188,14 @@ public final class TerminalPresentation extends Presentation {
         return x >= 0 && y >= 0 && x < mTerminalView.getWidth() && y < mTerminalView.getHeight() ? new float[]{x, y} : null;
     }
 
+    private void updatePointerShape() {
+        if (mDesktopMode) mPointerOverlay.setIbeam(terminalPoint() != null);
+    }
+    boolean isTerminalFocused() { return mShell == null || mShell.isTerminalFocused(); }
+    boolean onDesktopKey(int code, boolean ctrl, boolean alt, boolean shift) {
+        return mShell != null && mShell.onDesktopKey(code, ctrl, alt, shift);
+    }
+
     public void refreshDesktop() { if (mShell != null) mShell.refresh(); }
 
     @Override
@@ -233,9 +246,12 @@ public final class TerminalPresentation extends Presentation {
         private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Runnable mHide = this::hide;
         private final float mDensity;
+        private final boolean mDesktop;
+        private boolean mIbeam;
 
-        PointerOverlay(Context context) {
+        PointerOverlay(Context context, boolean desktop) {
             super(context);
+            mDesktop = desktop;
             mDensity = getResources().getDisplayMetrics().density;
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
@@ -274,11 +290,34 @@ public final class TerminalPresentation extends Presentation {
             invalidate();
         }
 
+        void setIbeam(boolean ibeam) { mIbeam = ibeam; invalidate(); }
+
         @Override
         protected void onDraw(Canvas canvas) {
             if (!mPointer.isVisible(SystemClock.uptimeMillis())) return;
             float x = mPointer.getX();
             float y = mPointer.getY();
+            if (mDesktop) {
+                Path path = new Path();
+                if (mIbeam) {
+                    path.moveTo(x - 4 * mDensity, y - 8 * mDensity);
+                    path.lineTo(x + 4 * mDensity, y - 8 * mDensity);
+                    path.moveTo(x, y - 8 * mDensity); path.lineTo(x, y + 8 * mDensity);
+                    path.moveTo(x - 4 * mDensity, y + 8 * mDensity); path.lineTo(x + 4 * mDensity, y + 8 * mDensity);
+                    mPaint.setStyle(Paint.Style.STROKE);
+                } else {
+                    path.moveTo(x, y); path.lineTo(x, y + 17 * mDensity);
+                    path.lineTo(x + 4 * mDensity, y + 13 * mDensity);
+                    path.lineTo(x + 7 * mDensity, y + 19 * mDensity);
+                    path.lineTo(x + 10 * mDensity, y + 17 * mDensity);
+                    path.lineTo(x + 7 * mDensity, y + 11 * mDensity);
+                    path.lineTo(x + 13 * mDensity, y + 11 * mDensity); path.close();
+                    mPaint.setStyle(Paint.Style.FILL_AND_STROKE);
+                }
+                mPaint.setColor(Color.BLACK); mPaint.setStrokeWidth(3 * mDensity); canvas.drawPath(path, mPaint);
+                mPaint.setColor(Color.WHITE); mPaint.setStrokeWidth(mIbeam ? mDensity : 0); canvas.drawPath(path, mPaint);
+                mPaint.setStyle(Paint.Style.FILL); return;
+            }
             mPaint.setColor(Color.BLACK);
             canvas.drawCircle(x, y, 8 * mDensity, mPaint);
             mPaint.setColor(Color.WHITE);
