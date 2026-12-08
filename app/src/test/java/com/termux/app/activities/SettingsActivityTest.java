@@ -4,11 +4,14 @@ import android.app.Application;
 import android.content.Context;
 import android.os.Looper;
 
+import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 
 import com.termux.R;
+import com.termux.app.fragments.settings.termux.ExternalDisplayPreferencesFragment;
 import com.termux.shared.android.PackageUtils;
 import com.termux.shared.termux.TermuxConstants;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -25,11 +28,36 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 28, application = Application.class, shadows = SettingsActivityTest.SigningDigestShadow.class)
 public class SettingsActivityTest {
+
+    @Test
+    public void castingModeIsVisibleAndPersists() {
+        try (ActivityController<SettingsActivity> controller = Robolectric.buildActivity(SettingsActivity.class)) {
+            SettingsActivity activity = controller.setup().get();
+            ExternalDisplayPreferencesFragment fragment = new ExternalDisplayPreferencesFragment();
+            activity.getSupportFragmentManager().beginTransaction()
+                .replace(R.id.settings, fragment).commitNow();
+
+            ListPreference mode = fragment.findPreference("cast_mode");
+            assertNotNull(mode);
+            assertTrue(mode.isVisible());
+            assertEquals("desktop", mode.getValue());
+            mode.setValue("terminal");
+            assertEquals("terminal", TermuxAppSharedPreferences.build(activity).getCastMode());
+
+            ExternalDisplayPreferencesFragment reopened = new ExternalDisplayPreferencesFragment();
+            activity.getSupportFragmentManager().beginTransaction()
+                .replace(R.id.settings, reopened).commitNow();
+            ListPreference savedMode = reopened.findPreference("cast_mode");
+            assertNotNull(savedMode);
+            assertEquals("terminal", savedMode.getValue());
+        }
+    }
 
     @Test
     public void playStoreBuildHidesDonate() throws InterruptedException {

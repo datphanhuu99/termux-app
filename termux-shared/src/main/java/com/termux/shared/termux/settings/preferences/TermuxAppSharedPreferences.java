@@ -148,11 +148,15 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
 
     public String getCastMode() {
         String value = SharedPreferenceUtils.getString(mSharedPreferences, TERMUX_APP.KEY_CAST_MODE, TERMUX_APP.DEFAULT_VALUE_CAST_MODE, true);
-        return "terminal".equals(value) ? "terminal" : "desktop";
+        return parseCastMode(value);
     }
 
     public void setCastMode(String value) {
-        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_CAST_MODE, "terminal".equals(value) ? "terminal" : "desktop", false);
+        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_CAST_MODE, parseCastMode(value), false);
+    }
+
+    public static String parseCastMode(String value) {
+        return "terminal".equals(value) ? value : TERMUX_APP.DEFAULT_VALUE_CAST_MODE;
     }
 
     public boolean isCastDesktopSplit() {

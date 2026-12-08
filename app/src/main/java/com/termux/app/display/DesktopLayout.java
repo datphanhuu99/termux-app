@@ -21,5 +21,4 @@ public final class DesktopLayout {
         if (pane == PANE_RIGHT && split) return new float[]{middle, 0, width, height};
         return new float[]{0, 0, 0, 0};
     }
-    public static String parseCastMode(String value) { return "terminal".equals(value) ? "terminal" : "desktop"; }
 }

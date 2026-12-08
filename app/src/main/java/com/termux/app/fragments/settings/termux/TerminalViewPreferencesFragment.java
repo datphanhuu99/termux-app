@@ -11,6 +11,7 @@ import androidx.preference.PreferenceManager;
 import com.termux.R;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
+import static com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_CAST_MODE;
 import static com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_KEEP_SCREEN_ON;
 import static com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_KEEP_SCREEN_ON_WHILE_CASTING;
 import static com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_AUTO_COPY;
@@ -52,6 +53,16 @@ class TerminalViewPreferencesDataStore extends PreferenceDataStore {
     }
 
 
+
+    @Override
+    public void putString(String key, String value) {
+        if (mPreferences != null && KEY_CAST_MODE.equals(key)) mPreferences.setCastMode(value);
+    }
+
+    @Override
+    public String getString(String key, String defValue) {
+        return mPreferences != null && KEY_CAST_MODE.equals(key) ? mPreferences.getCastMode() : defValue;
+    }
 
     @Override
     public void putBoolean(String key, boolean value) {
