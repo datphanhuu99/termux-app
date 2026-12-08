@@ -62,14 +62,20 @@
 
                 </LinearLayout>
 
-                <LinearLayout
+                <HorizontalScrollView
                     android:id="@+id/external_display_bar"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="@color/extra_keys_surface"
-                    android:gravity="center"
-                    android:orientation="horizontal"
+                    android:fillViewport="true"
+                    android:scrollbars="none"
                     android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
                     <Button
                         android:id="@+id/external_display_text_smaller"
@@ -100,7 +106,8 @@
                         android:minHeight="48dp"
                         android:saveEnabled="false"
                         android:text="@string/action_external_display_touchpad"
-                        android:textColor="@color/terminal_home_text" />
+                        android:textColor="@color/terminal_home_text" android:maxLines="1"
+                        android:singleLine="true" />
 
                     <androidx.appcompat.widget.AppCompatImageButton
                         android:id="@+id/external_display_blank"
@@ -118,7 +125,8 @@
                         android:layout_height="wrap_content"
                         android:minHeight="48dp"
                         android:textColor="@color/terminal_home_text"
-                        android:text="@string/cast_desktop" />
+                        android:text="@string/cast_desktop" android:maxLines="1"
+                        android:singleLine="true" />
 
                     <Button
                         android:id="@+id/external_display_stop"
@@ -127,8 +135,10 @@
                         android:layout_height="wrap_content"
                         android:minHeight="48dp"
                         android:textColor="@color/terminal_home_text"
-                        android:text="@string/action_stop_external_display" />
+                        android:text="@string/action_stop_external_display" android:maxLines="1"
+                        android:singleLine="true" />
                 </LinearLayout>
+                </HorizontalScrollView>
 
                 <com.termux.view.TerminalView
                     android:id="@+id/terminal_view"
