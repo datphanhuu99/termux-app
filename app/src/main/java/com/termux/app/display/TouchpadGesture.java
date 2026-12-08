@@ -102,7 +102,11 @@ final class TouchpadGesture implements View.OnTouchListener {
 
     private void startSelection() {
         if (mState == State.PENDING) {
-            mState = mController.startTouchpadSelection() ? State.SELECTING : State.BLOCKED;
+            if (mController.startTouchpadSelection()) mState = State.SELECTING;
+            else {
+                mState = State.BLOCKED;
+                mController.openTouchpadContextMenu();
+            }
         }
     }
 

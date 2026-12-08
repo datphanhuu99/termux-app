@@ -213,7 +213,14 @@ public final class DesktopShellView extends FrameLayout {
     public void scrollAt(float x, float y, int rowsDown) {
         if (new DesktopLayout(sidebar.getWidth(), getWidth(), getHeight(), split).paneAt(x, y) == DesktopLayout.SIDEBAR)
             sidebar.smoothScrollBy(0, rowsDown * dp(24));
-        else { DesktopFilePane pane = paneAt(x, y); if (pane != null) pane.scrollByRows(rowsDown); }
+        else {
+            DesktopFilePane pane = paneAt(x, y);
+            if (pane != null) {
+                int[] origin = new int[2];
+                getLocationInWindow(origin);
+                pane.scrollAt(x + origin[0], y + origin[1], rowsDown);
+            }
+        }
     }
     public void releaseHost() { host = null; fileHost = null; panes.clear(); }
 }

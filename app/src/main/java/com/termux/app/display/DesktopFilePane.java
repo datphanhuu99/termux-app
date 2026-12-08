@@ -4,6 +4,7 @@ import android.content.Context;
 import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -26,6 +27,7 @@ public final class DesktopFilePane extends LinearLayout {
     private final DesktopFileHost host;
     private final LinearLayout crumbs, rows, confirm;
     private final ScrollView scroll;
+    private final HorizontalScrollView breadcrumb;
     private final TextView status;
     private final DoubleClick clicks = new DoubleClick();
     private String path = "";
@@ -37,7 +39,10 @@ public final class DesktopFilePane extends LinearLayout {
         setBackgroundColor(ContextCompat.getColor(context, R.color.terminal_ui_surface));
         LinearLayout bar = new LinearLayout(context); addView(bar);
         bar.addView(button(getString(R.string.files_up), () -> load(FileCommands.parent(path))));
-        crumbs = new LinearLayout(context); bar.addView(crumbs, new LayoutParams(0, -2, 1));
+        breadcrumb = new HorizontalScrollView(context);
+        bar.addView(breadcrumb, new LayoutParams(0, -2, 1));
+        crumbs = new LinearLayout(context);
+        breadcrumb.addView(crumbs);
         bar.addView(button(getString(R.string.files_refresh), this::refresh));
         bar.addView(label(backend.label()));
         LinearLayout header = new LinearLayout(context); addView(header);
@@ -90,6 +95,8 @@ public final class DesktopFilePane extends LinearLayout {
             current += "/" + segment; final String target = current;
             crumbs.addView(button(segment + "/", () -> load(target)));
         }
+        breadcrumb.post(() -> breadcrumb.fullScroll(View.FOCUS_RIGHT));
+        scroll.scrollTo(0, 0);
         rows.removeAllViews();
         SimpleDateFormat date = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT);
         for (FileCommands.Entry entry : entries) {
@@ -97,12 +104,13 @@ public final class DesktopFilePane extends LinearLayout {
             addColumns(row, (entry.dir ? "▸ " : "  ") + entry.name,
                 entry.dir ? "" : FileCommands.humanSize(entry.size), date.format(new Date(entry.mtime * 1000)));
             row.setTag(entry);
-            row.setOnClickListener(v -> { select(row, entry); if (clicks.onClick(entry.name, SystemClock.uptimeMillis()) && entry.dir) load(FileCommands.child(path, entry.name)); });
+            row.setOnClickListener(v -> { select(row, entry); if (clicks.onClick(entry, SystemClock.uptimeMillis()) && entry.dir) load(FileCommands.child(path, entry.name)); });
             rows.addView(row);
         }
         status.setText(getResources().getQuantityString(R.plurals.files_count, entries.size(), entries.size()));
     }
     private void select(View row, FileCommands.Entry entry) {
+        if (selected != entry) confirm.setVisibility(GONE);
         selected = entry;
         for (int i = 0; i < rows.getChildCount(); i++) rows.getChildAt(i).setBackgroundResource(0);
         row.setBackgroundResource(R.drawable.terminal_ui_selected);
@@ -118,7 +126,17 @@ public final class DesktopFilePane extends LinearLayout {
         return null;
     }
     void openSelected() { if (selected != null && selected.dir) load(FileCommands.child(path, selected.name)); }
-    void scrollByRows(int count) { scroll.smoothScrollBy(0, count * Math.round(24 * getResources().getDisplayMetrics().density)); }
+    void scrollAt(float windowX, float windowY, int count) {
+        int distance = count * Math.round(24 * getResources().getDisplayMetrics().density);
+        int[] origin = new int[2];
+        breadcrumb.getLocationInWindow(origin);
+        if (windowX >= origin[0] && windowX < origin[0] + breadcrumb.getWidth()
+                && windowY >= origin[1] && windowY < origin[1] + breadcrumb.getHeight()) {
+            breadcrumb.smoothScrollBy(distance, 0);
+        } else {
+            scroll.smoothScrollBy(0, distance);
+        }
+    }
     public List<String> selectedPaths() { return selected == null ? Collections.emptyList() : Collections.singletonList(FileCommands.child(path, selected.name)); }
     public String currentPath() { return path; }
     public void copySelection(boolean move) { if (selected != null) FileClipboard.set(new FileClipboard.Clip(backend, new ArrayList<>(selectedPaths()), move)); }

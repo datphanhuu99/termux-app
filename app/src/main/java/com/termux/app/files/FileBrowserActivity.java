@@ -963,7 +963,11 @@ public final class FileBrowserActivity extends AppCompatActivity {
         PastePlan.Kind kind = PastePlan.decide(clip.backendKey, clip.remote, backend.key(), backend.isRemote());
         if (kind == PastePlan.Kind.SAME_MACHINE) {
             String script = clip.move ? FileCommands.move(clip.paths, path) : FileCommands.copy(clip.paths, path);
-            exec(script, r -> { if (r.ok()) { FileClipboard.clear(); updatePasteBar(); } load(path); });
+            exec(script, r -> {
+                if (r.ok() && FileClipboard.get() == clip) FileClipboard.clear();
+                updatePasteBar();
+                load(path);
+            });
             return;
         }
         // Between machines: scp in a terminal session so progress is visible.

@@ -1446,7 +1446,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
     @Override public boolean runUpload(SshHost host, List<String> paths, String dir) {
         return SshLauncher.runTransfer(this, com.termux.app.ssh.RemoteFileBackend.uploadScript(host, paths, dir)
-            + "echo 'Press Enter to close.'; read -r _\n", null, java.util.UUID.randomUUID().toString(),
+            + "printf '%s\\n' " + SshCommandBuilder.shellQuote(getString(R.string.desktop_file_transfer_close))
+            + "; read -r _\n", null, java.util.UUID.randomUUID().toString(),
             getString(R.string.terminal_status_to_host, host.displayName(), dir), true);
     }
     @Override public void toast(String msg) { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show(); }

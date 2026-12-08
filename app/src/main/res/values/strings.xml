@@ -449,4 +449,5 @@
     <string name="desktop_coming_soon">Coming soon: %1$s</string>
     <string-array name="cast_mode_entries"><item>@string/cast_desktop</item><item>@string/cast_terminal</item></string-array>
     <string-array name="cast_mode_values"><item>desktop</item><item>terminal</item></string-array>
+    <string name="desktop_file_transfer_close">Press Enter to close.</string>
 </resources>

@@ -171,6 +171,10 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
         if (mPresentation != null) mPresentation.clickPointer();
     }
 
+    void openTouchpadContextMenu() {
+        if (mPresentation != null && isTouchpadEnabled()) mPresentation.rightClickPointer();
+    }
+
     boolean startTouchpadSelection() {
         return mPresentation != null && mPresentation.startPointerSelection();
     }
