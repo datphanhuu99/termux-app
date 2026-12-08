@@ -33,6 +33,13 @@
             app:summary="@string/settings_casting_summary"
             app:title="@string/keep_screen_on_while_casting" />
 
+        <ListPreference
+            app:key="cast_mode"
+            app:defaultValue="desktop"
+            app:title="@string/cast_mode_title"
+            app:entries="@array/cast_mode_entries"
+            app:entryValues="@array/cast_mode_values" />
+
     </PreferenceCategory>
 
 </PreferenceScreen>

@@ -24,6 +24,10 @@ public final class TerminalPresentation extends Presentation {
     private final Typeface mInitialTypeface;
     private final int mInitialTextSize;
     private final Runnable mOnGridSizeChanged;
+    private final boolean mDesktopMode;
+    private DesktopHost mDesktopHost;
+    private DesktopShellView mShell;
+    private FrameLayout mRoot;
     private TerminalView mTerminalView;
     private PointerOverlay mPointerOverlay;
     private boolean mTouchpadEnabled;
@@ -31,7 +35,14 @@ public final class TerminalPresentation extends Presentation {
 
     public TerminalPresentation(Context outerContext, Display display, TerminalSession session,
                                 Typeface typeface, int textSize, Runnable onGridSizeChanged) {
+        this(outerContext, display, session, typeface, textSize, onGridSizeChanged, false, null);
+    }
+
+    public TerminalPresentation(Context outerContext, Display display, TerminalSession session,
+                                Typeface typeface, int textSize, Runnable onGridSizeChanged, boolean desktopMode, DesktopHost host) {
         super(outerContext, display);
+        mDesktopMode = desktopMode;
+        mDesktopHost = host;
         mInitialSession = session;
         mInitialTypeface = typeface;
         mInitialTextSize = textSize;
@@ -46,6 +57,7 @@ public final class TerminalPresentation extends Presentation {
 
         FrameLayout root = new FrameLayout(getContext());
         root.setBackgroundColor(Color.BLACK);
+        mRoot = root;
 
         mTerminalView = new TerminalView(getContext(), null);
         mTerminalView.setTerminalViewClient(new PresentationTerminalViewClient());
@@ -63,8 +75,13 @@ public final class TerminalPresentation extends Presentation {
             }
         });
 
-        root.addView(mTerminalView, new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (mDesktopMode) {
+            mShell = new DesktopShellView(getContext(), mTerminalView, mDesktopHost);
+            root.addView(mShell, new FrameLayout.LayoutParams(-1, -1));
+        } else {
+            root.addView(mTerminalView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
         mPointerOverlay = new PointerOverlay(getContext());
         root.addView(mPointerOverlay, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -91,10 +108,18 @@ public final class TerminalPresentation extends Presentation {
 
     void clickPointer() {
         if ((!mTouchpadEnabled && !mMousePointerActive) || !mPointerOverlay.showPointer()) return;
-        mTerminalView.clickAtPointer(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY());
+        if (mDesktopMode) {
+            float[] point = terminalPoint();
+            if (point != null) mTerminalView.clickAtPointer(point[0], point[1]);
+            else mShell.clickAt(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY());
+        } else mTerminalView.clickAtPointer(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY());
     }
 
     boolean rightClickPointer() {
+        if (mDesktopMode) {
+            float[] point = terminalPoint();
+            return mMousePointerActive && point != null && mTerminalView.rightClickAtPointer(point[0], point[1]);
+        }
         return mMousePointerActive && mTerminalView.rightClickAtPointer(
             mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY());
     }
@@ -106,7 +131,10 @@ public final class TerminalPresentation extends Presentation {
     }
 
     void extendPointerSelection() {
-        mTerminalView.extendPointerSelection(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY());
+        if (mDesktopMode) {
+            float[] point = terminalPoint();
+            if (point != null) mTerminalView.extendPointerSelection(point[0], point[1]);
+        } else mTerminalView.extendPointerSelection(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY());
     }
 
     void clearMousePointer() {
@@ -118,6 +146,10 @@ public final class TerminalPresentation extends Presentation {
 
     boolean startPointerSelection() {
         if ((!mTouchpadEnabled && !mMousePointerActive) || !mPointerOverlay.showPointer()) return false;
+        if (mDesktopMode) {
+            float[] point = terminalPoint();
+            return point != null && mTerminalView.startPointerSelection(point[0], point[1]);
+        }
         return mTerminalView.startPointerSelection(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY());
     }
 
@@ -127,14 +159,32 @@ public final class TerminalPresentation extends Presentation {
 
     void scrollAtPointer(int rowsDown, long downTime) {
         if ((!mTouchpadEnabled && !mMousePointerActive) || !mPointerOverlay.showPointer()) return;
-        mTerminalView.scrollAtPointer(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY(),
+        if (mDesktopMode) {
+            float[] point = terminalPoint();
+            if (point != null) mTerminalView.scrollAtPointer(point[0], point[1], rowsDown, downTime);
+            else mShell.scrollSidebar(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY(), rowsDown);
+        } else mTerminalView.scrollAtPointer(mPointerOverlay.mPointer.getX(), mPointerOverlay.mPointer.getY(),
             rowsDown, downTime);
     }
+
+    private float[] terminalPoint() {
+        if (mTerminalView.getParent() == null || !mTerminalView.isShown()) return null;
+        int[] root = new int[2], terminal = new int[2];
+        mRoot.getLocationInWindow(root);
+        mTerminalView.getLocationInWindow(terminal);
+        float x = mPointerOverlay.mPointer.getX() + root[0] - terminal[0];
+        float y = mPointerOverlay.mPointer.getY() + root[1] - terminal[1];
+        return x >= 0 && y >= 0 && x < mTerminalView.getWidth() && y < mTerminalView.getHeight() ? new float[]{x, y} : null;
+    }
+
+    public void refreshDesktop() { if (mShell != null) mShell.refresh(); }
 
     @Override
     protected void onStop() {
         clearMousePointer();
         setTouchpadEnabled(false);
+        if (mShell != null) mShell.releaseHost();
+        mDesktopHost = null;
         super.onStop();
     }
 

@@ -432,4 +432,17 @@
     <string name="action_blank_screen">Blank screen</string>
     <string name="msg_blank_screen_exit">Hold two fingers for one second or press Back to exit.</string>
     <string name="terminal_session_new_output">New output</string>
+    <string name="cast_mode_title">When casting</string>
+    <string name="cast_desktop">Desktop</string>
+    <string name="cast_terminal">Terminal only</string>
+    <string name="cast_terminal_button">Terminal</string>
+    <string name="desktop_terminal">Terminal</string>
+    <string name="desktop_files">Files</string>
+    <string name="desktop_this_device">This device</string>
+    <string name="desktop_ssh_hosts">SSH hosts</string>
+    <string name="desktop_settings">Settings</string>
+    <string name="desktop_split_view">Split view</string>
+    <string name="desktop_coming_soon">Coming soon: %1$s</string>
+    <string-array name="cast_mode_entries"><item>@string/cast_desktop</item><item>@string/cast_terminal</item></string-array>
+    <string-array name="cast_mode_values"><item>desktop</item><item>terminal</item></string-array>
 </resources>

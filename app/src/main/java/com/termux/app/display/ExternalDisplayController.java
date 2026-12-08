@@ -17,6 +17,7 @@ import android.view.WindowManager;
 import androidx.annotation.Nullable;
 
 import com.termux.terminal.TerminalSession;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /** Coordinates presentation displays and the terminal Presentation hosted on one of them. */
 public final class ExternalDisplayController implements DisplayManager.DisplayListener,
@@ -41,6 +42,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
     private final ExternalDisplayState mState = new ExternalDisplayState(
         MIN_TEXT_SIZE_PX, MAX_TEXT_SIZE_PX, TEXT_SIZE_STEP_PX, 14);
 
+    private DesktopHost mDesktopHost;
     private Listener mListener;
     private TerminalPresentation mPresentation;
     private AlertDialog mDisplayPicker;
@@ -65,6 +67,26 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
             listener.onPresentationStateChanged(mState.isPresenting(), mPresentationDisplayName);
         }
     }
+
+    public void setDesktopHost(DesktopHost host) { mDesktopHost = host; }
+
+    public boolean isDesktopMode() {
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(mActivity);
+        return prefs == null || "desktop".equals(prefs.getCastMode());
+    }
+
+    public void setDesktopMode(boolean desktop) {
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(mActivity);
+        if (prefs != null) prefs.setCastMode(desktop ? "desktop" : "terminal");
+        if (isPresenting()) {
+            int id = mState.getPresentingDisplayId();
+            stopPresenting();
+            Display display = mDisplayManager.getDisplay(id);
+            if (display != null && display.isValid()) showOnDisplay(display);
+        }
+    }
+
+    public void onSessionsChanged() { if (mPresentation != null) mPresentation.refreshDesktop(); }
 
     public void onStart() {
         if (!mDisplayListenerRegistered) {
@@ -96,6 +118,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
         stopPresenting();
         mListener = null;
         mSession = null;
+        mDesktopHost = null;
     }
 
     public boolean hasExternalDisplay() {
@@ -199,7 +222,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
             mTouchpadGesture.cancel();
         }
         mSession = session;
-        if (mPresentation != null) mPresentation.attachSession(session);
+        if (mPresentation != null) { mPresentation.attachSession(session); mPresentation.refreshDesktop(); }
     }
 
     public void onScreenUpdated() {
@@ -258,7 +281,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
             int defaultTextSize = Math.round(14 * metrics.scaledDensity);
             mState.setTextSize(defaultTextSize);
             TerminalPresentation presentation = new TerminalPresentation(mActivity, display, mSession,
-                mTypeface, mState.getTextSize(), mOnGridSizeChanged);
+                mTypeface, mState.getTextSize(), mOnGridSizeChanged, isDesktopMode(), mDesktopHost);
             presentation.setOnDismissListener(dialog -> onPresentationDismissed(presentation));
             presentation.show();
             mPresentation = presentation;

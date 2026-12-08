@@ -22,6 +22,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.ImageButton;
@@ -36,6 +37,8 @@ import com.termux.app.attachment.TerminalAttachments;
 import com.termux.app.lock.AppLock;
 import com.termux.app.display.BlankScreen;
 import com.termux.app.display.ExternalDisplayController;
+import com.termux.app.display.DesktopHost;
+import com.termux.app.ssh.SshHostStore;
 import com.termux.app.home.RecentSessions;
 import com.termux.app.home.TermuxHomeView;
 import com.termux.app.ssh.SshCommandBuilder;
@@ -86,6 +89,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.widget.ImageViewCompat;
 import androidx.viewpager.widget.ViewPager;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -99,7 +103,7 @@ import java.util.List;
  * </ul>
  * about memory leaks.
  */
-public final class TermuxActivity extends AppCompatActivity implements ServiceConnection {
+public final class TermuxActivity extends AppCompatActivity implements ServiceConnection, DesktopHost {
 
     /**
      * The connection to the {@link TermuxService}. Requested in {@link #onCreate(Bundle)} with a call to
@@ -919,6 +923,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     mTerminalView.onScreenUpdated();
             });
 
+        mExternalDisplayController.setDesktopHost(this);
         if (mTermuxTerminalSessionActivityClient != null)
             mTermuxTerminalSessionActivityClient.onCreate();
     }
@@ -998,6 +1003,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         ImageButton castButton = findViewById(R.id.terminal_external_display_button);
         View bar = findViewById(R.id.external_display_bar);
         CheckBox touchpad = findViewById(R.id.external_display_touchpad);
+        Button mode = findViewById(R.id.external_display_mode);
+        mode.setOnClickListener(v -> controller.setDesktopMode(!controller.isDesktopMode()));
         touchpad.setOnCheckedChangeListener((view, checked) -> {
             controller.setTouchpadEnabled(checked);
             if (checked) mTerminalView.stopTextSelectionMode();
@@ -1027,6 +1034,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mTerminalStatusBar.setCasting(presenting
                     ? getString(R.string.msg_external_display_casting, displayName) : null);
                 touchpad.setChecked(controller.isTouchpadEnabled());
+                mode.setText(controller.isDesktopMode() ? R.string.cast_terminal_button : R.string.cast_desktop);
             }
 
             @Override
@@ -1398,7 +1406,37 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
 
 
+    @Override public List<String> getSessionTitles() {
+        List<String> titles = new ArrayList<>();
+        if (mTermuxService != null) {
+            List<TermuxSession> sessions = mTermuxService.getTermuxSessions();
+            for (int i = 0; i < sessions.size(); i++) titles.add(TermuxHomeView.sessionName(this, sessions.get(i).getTerminalSession(), i + 1));
+        }
+        return titles;
+    }
+
+    @Override public int getCurrentSessionIndex() {
+        return mTermuxService == null ? -1 : mTermuxService.getIndexOfSession(getCurrentSession());
+    }
+
+    @Override public void selectSession(int index) {
+        if (mTermuxService == null) return;
+        List<TermuxSession> sessions = mTermuxService.getTermuxSessions();
+        if (index >= 0 && index < sessions.size()) mTermuxTerminalSessionActivityClient.setCurrentSession(sessions.get(index).getTerminalSession());
+    }
+
+    @Override public List<String> getSshHostNames() {
+        List<String> names = new ArrayList<>();
+        for (SshHost host : SshHostStore.load(this)) names.add(host.displayName());
+        return names;
+    }
+
+    @Override public void onDesktopItemPlaceholder(String what) {
+        Toast.makeText(this, getString(R.string.desktop_coming_soon, what), Toast.LENGTH_SHORT).show();
+    }
+
     public void termuxSessionListNotifyUpdated() {
+        if (mExternalDisplayController != null) mExternalDisplayController.onSessionsChanged();
         updateSessionTabs();
         refreshQuickSessions();
         if (mShowingHome && mIsVisible) renderHome();

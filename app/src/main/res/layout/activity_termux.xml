@@ -112,6 +112,15 @@
                         app:tint="@color/terminal_home_text" />
 
                     <Button
+                        android:id="@+id/external_display_mode"
+                        style="?android:attr/buttonBarButtonStyle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:minHeight="48dp"
+                        android:textColor="@color/terminal_home_text"
+                        android:text="@string/cast_desktop" />
+
+                    <Button
                         android:id="@+id/external_display_stop"
                         style="?android:attr/buttonBarButtonStyle"
                         android:layout_width="wrap_content"

@@ -146,6 +146,23 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_KEEP_SCREEN_ON, value, false);
     }
 
+    public String getCastMode() {
+        String value = SharedPreferenceUtils.getString(mSharedPreferences, TERMUX_APP.KEY_CAST_MODE, TERMUX_APP.DEFAULT_VALUE_CAST_MODE, true);
+        return "terminal".equals(value) ? "terminal" : "desktop";
+    }
+
+    public void setCastMode(String value) {
+        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_CAST_MODE, "terminal".equals(value) ? "terminal" : "desktop", false);
+    }
+
+    public boolean isCastDesktopSplit() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_CAST_DESKTOP_SPLIT, TERMUX_APP.DEFAULT_VALUE_CAST_DESKTOP_SPLIT);
+    }
+
+    public void setCastDesktopSplit(boolean value) {
+        SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_CAST_DESKTOP_SPLIT, value, false);
+    }
+
     public boolean shouldKeepScreenOnWhileCasting() {
         return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_KEEP_SCREEN_ON_WHILE_CASTING,
             TERMUX_APP.DEFAULT_VALUE_KEEP_SCREEN_ON_WHILE_CASTING);

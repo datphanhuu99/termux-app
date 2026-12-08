@@ -324,6 +324,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             mActivity.onTerminalSessionSelected(session);
         }
 
+        if (controller != null) controller.onSessionsChanged();
         updateBackgroundColor();
     }
 
