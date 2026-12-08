@@ -145,17 +145,26 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
         return mTouchpadGesture;
     }
 
+    private boolean isDesktopPresenting() {
+        return mPresentation != null && mPresentation.isShowing() && isDesktopMode();
+    }
+
+    public boolean isDesktopTerminalInputBlocked() {
+        return isDesktopPresenting() && !mPresentation.isTerminalFocused();
+    }
+
     public boolean dispatchDesktopKey(KeyEvent event) {
-        if (mPresentation == null || !mPresentation.isShowing() || !isDesktopMode()) {
+        if (!isDesktopPresenting()) {
             mConsumedKeys.clear(); return false;
         }
         int code = event.getKeyCode();
         if (event.getAction() == KeyEvent.ACTION_UP && mConsumedKeys.remove(code)) return true;
         if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_HOME || code == KeyEvent.KEYCODE_VOLUME_UP
                 || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE) return false;
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) mConsumedKeys.remove(code);
         boolean consumed = event.getAction() == KeyEvent.ACTION_DOWN && mPresentation.onDesktopKey(code,
             event.isCtrlPressed(), event.isAltPressed(), event.isShiftPressed());
-        if (!mPresentation.isTerminalFocused()) consumed = true;
+        consumed |= isDesktopTerminalInputBlocked() || mConsumedKeys.contains(code);
         if (consumed && event.getAction() == KeyEvent.ACTION_DOWN) mConsumedKeys.add(code);
         return consumed;
     }

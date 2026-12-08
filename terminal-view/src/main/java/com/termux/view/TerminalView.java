@@ -494,6 +494,11 @@ public final class TerminalView extends View {
     }
 
     private void sendTextToTerminal(CharSequence text) {
+        if (!mClient.shouldAcceptImeText()) {
+            // Discard the commit and let the editing connection reset its context.
+            mImeTextWasModified = true;
+            return;
+        }
         stopTextSelectionMode();
         final int textLengthInChars = text.length();
         for (int i = 0; i < textLengthInChars; i++) {

@@ -92,7 +92,11 @@ public final class DesktopShellView extends FrameLayout {
         int selected = host.getCurrentSessionIndex();
         for (int i = 0; i < sessions.size(); i++) {
             final int index = i;
-            row(sessions.get(i), i == selected, () -> { showTerminal(); if (host != null) host.selectSession(index); });
+            row(sessions.get(i), i == selected, () -> {
+                showTerminal();
+                focusPane(DesktopLayout.PANE_LEFT);
+                if (host != null) host.selectSession(index);
+            });
         }
         heading(R.string.desktop_files);
         row(getContext().getString(R.string.desktop_this_device), false, () -> openFiles(new FileBackend(getContext())));
@@ -201,7 +205,9 @@ public final class DesktopShellView extends FrameLayout {
         if (menu != null) {
             int[] origin = new int[2]; getLocationInWindow(origin);
             if (clickChild(menu, x + origin[0], y + origin[1])) return true;
-            closeMenu(); return true;
+            closeMenu();
+            focusAt(x, y);
+            return true;
         }
         DesktopLayout layout = new DesktopLayout(sidebar.getWidth(), getWidth(), getHeight(), split);
         if (layout.paneAt(x, y) == DesktopLayout.NONE) return false;

@@ -51,6 +51,10 @@ public interface TerminalViewClient {
 
     boolean shouldEnforceCharBasedInput();
 
+    default boolean shouldAcceptImeText() {
+        return true;
+    }
+
     default boolean shouldEnableImeTextEditing() {
         return false;
     }

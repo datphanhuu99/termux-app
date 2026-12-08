@@ -67,6 +67,15 @@ public class DesktopShellKeyTest {
         assertEquals(DesktopLayout.PANE_LEFT, shell.getFocusedPane());
         assertTrue(shell.onDesktopKey(61, true, false, false));
         assertEquals(1, session[0]);
+        int width = View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY);
+        int height = View.MeasureSpec.makeMeasureSpec(600, View.MeasureSpec.EXACTLY);
+        shell.measure(width, height);
+        shell.layout(0, 0, 1000, 600);
+        shell.showMenu(0, 0, Collections.singletonList("Menu"), Collections.singletonList(() -> {}));
+        shell.measure(width, height);
+        shell.layout(0, 0, 1000, 600);
+        assertTrue(shell.clickAt(950, 550));
+        assertEquals(DesktopLayout.PANE_RIGHT, shell.getFocusedPane());
         TermuxAppSharedPreferences.build(activity).setCastDesktopSplit(false);
     }
 }

@@ -32,6 +32,7 @@ import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.activities.ReportActivity;
 import com.termux.shared.models.ReportInfo;
 import com.termux.app.models.UserAction;
+import com.termux.app.display.ExternalDisplayController;
 import com.termux.app.terminal.io.KeyboardShortcut;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 import com.termux.shared.data.DataUtils;
@@ -324,6 +325,12 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     @Override
     public boolean shouldEnforceCharBasedInput() {
         return mActivity.getProperties().isEnforcingCharBasedInput();
+    }
+
+    @Override
+    public boolean shouldAcceptImeText() {
+        ExternalDisplayController controller = mActivity.getExternalDisplayController();
+        return controller == null || !controller.isDesktopTerminalInputBlocked();
     }
 
     @Override

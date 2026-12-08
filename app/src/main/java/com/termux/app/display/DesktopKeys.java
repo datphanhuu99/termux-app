@@ -3,28 +3,30 @@ package com.termux.app.display;
 /** Android KeyEvent key codes, kept numeric so this mapping is platform independent. */
 public final class DesktopKeys {
     private DesktopKeys() {}
-    // KeyEvent: 1=8, 2=9, up=19, down=20, C=31, V=50, X=52,
-    // tab=61, enter=66, backspace=67, forward delete=112, F2=132.
+    // Values from android.view.KeyEvent.
+    private static final int KEYCODE_1 = 8, KEYCODE_2 = 9, KEYCODE_DPAD_UP = 19, KEYCODE_DPAD_DOWN = 20,
+        KEYCODE_C = 31, KEYCODE_V = 50, KEYCODE_X = 52, KEYCODE_TAB = 61, KEYCODE_ENTER = 66,
+        KEYCODE_DEL = 67, KEYCODE_FORWARD_DEL = 112, KEYCODE_F2 = 132;
     public enum Action { NONE, COPY, CUT, PASTE, DELETE, RENAME, OPEN, UP_DIR,
         NEXT_SESSION, PREV_SESSION, FOCUS_PANE_1, FOCUS_PANE_2, SELECT_NEXT, SELECT_PREV }
     public static Action map(int keyCode, boolean ctrl, boolean alt, boolean shift, boolean terminalFocused) {
-        if (ctrl && !alt && keyCode == 61) return shift ? Action.PREV_SESSION : Action.NEXT_SESSION;
-        if (alt && !ctrl && keyCode == 8) return Action.FOCUS_PANE_1;
-        if (alt && !ctrl && keyCode == 9) return Action.FOCUS_PANE_2;
+        if (ctrl && !alt && keyCode == KEYCODE_TAB) return shift ? Action.PREV_SESSION : Action.NEXT_SESSION;
+        if (alt && !ctrl && keyCode == KEYCODE_1) return Action.FOCUS_PANE_1;
+        if (alt && !ctrl && keyCode == KEYCODE_2) return Action.FOCUS_PANE_2;
         if (terminalFocused) return Action.NONE;
         if (ctrl && !alt) {
-            if (keyCode == 31) return Action.COPY;
-            if (keyCode == 52) return Action.CUT;
-            if (keyCode == 50) return Action.PASTE;
+            if (keyCode == KEYCODE_C) return Action.COPY;
+            if (keyCode == KEYCODE_X) return Action.CUT;
+            if (keyCode == KEYCODE_V) return Action.PASTE;
         }
         if (ctrl || alt) return Action.NONE;
         switch (keyCode) {
-            case 112: return Action.DELETE;
-            case 132: return Action.RENAME;
-            case 66: return Action.OPEN;
-            case 67: return Action.UP_DIR;
-            case 20: return Action.SELECT_NEXT;
-            case 19: return Action.SELECT_PREV;
+            case KEYCODE_FORWARD_DEL: return Action.DELETE;
+            case KEYCODE_F2: return Action.RENAME;
+            case KEYCODE_ENTER: return Action.OPEN;
+            case KEYCODE_DEL: return Action.UP_DIR;
+            case KEYCODE_DPAD_DOWN: return Action.SELECT_NEXT;
+            case KEYCODE_DPAD_UP: return Action.SELECT_PREV;
             default: return Action.NONE;
         }
     }
