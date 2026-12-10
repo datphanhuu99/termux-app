@@ -83,6 +83,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
 
     private FileBackend backend;
     private String path = "";
+    private boolean localStoragePending;
     private List<FileCommands.Entry> entries = Collections.emptyList();
     private List<FileCommands.Entry> visibleEntries = Collections.emptyList();
     private final Set<String> selected = new HashSet<>();
@@ -172,7 +173,8 @@ public final class FileBrowserActivity extends AppCompatActivity {
             });
         } else if (!folderFlow || pickingFolder) {
             buildUi();
-            load(path);
+            if (state == null && initial == null && transferHost == null && !folderFlow) openSharedStorage(true);
+            else load(path);
         } else if (!permissionPending) {
             resolveDownloadFolder(true);
         }
@@ -232,6 +234,32 @@ public final class FileBrowserActivity extends AppCompatActivity {
         }
     }
 
+    /** Local browsing starts in shared storage (T-124); without permission ask once, else stay in Termux home. */
+    private void openSharedStorage(boolean requestPermission) {
+        if (DownloadFolder.hasStoragePermission(this)) {
+            load(Environment.getExternalStorageDirectory().getAbsolutePath());
+            return;
+        }
+        if (requestPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            localStoragePending = true;
+            if (PermissionUtils.isLegacyExternalStoragePossible(this) || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                if (PermissionUtils.requestLegacyStorageExternalPermission(this,
+                    PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION)) return;
+            } else if (PermissionUtils.requestManageStorageExternalPermission(this,
+                PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) == null) return;
+            localStoragePending = false;
+        }
+        Toast.makeText(this, R.string.files_storage_permission_needed, Toast.LENGTH_LONG).show();
+        load(path.isEmpty() ? TermuxConstants.TERMUX_HOME_DIR_PATH : path);
+    }
+
+    private boolean consumeLocalStorageResult(int requestCode) {
+        if (requestCode != PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION || !localStoragePending) return false;
+        localStoragePending = false;
+        openSharedStorage(false);
+        return true;
+    }
+
     private void acceptDownloadFolder(File folder) {
         try {
             if (!DownloadFolder.ensureWritable(folder)) throw new IOException(folder.getAbsolutePath());
@@ -267,6 +295,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (consumeLocalStorageResult(requestCode)) return;
         if (requestCode == PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION && permissionPending) {
             permissionPending = false;
             resolveDownloadFolder(false);
@@ -276,6 +305,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (consumeLocalStorageResult(requestCode)) return;
         if (requestCode == PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION && permissionPending) {
             permissionPending = false;
             resolveDownloadFolder(false);
@@ -823,12 +853,19 @@ public final class FileBrowserActivity extends AppCompatActivity {
                 }).show();
             return;
         }
-        String[] items = {getString(R.string.files_new_folder), getString(R.string.files_sort),
-            getString(R.string.files_open_terminal), getString(R.string.files_refresh)};
-        new AlertDialog.Builder(this, R.style.TermuxTerminalLinkDialog).setItems(items, (d, w) -> {
+        List<String> items = new ArrayList<>(java.util.Arrays.asList(getString(R.string.files_new_folder),
+            getString(R.string.files_sort), getString(R.string.files_open_terminal), getString(R.string.files_refresh)));
+        boolean local = transferHost == null;
+        if (local) {
+            items.add(getString(R.string.download_shared_storage));
+            items.add(getString(R.string.download_termux_home));
+        }
+        new AlertDialog.Builder(this, R.style.TermuxTerminalLinkDialog).setItems(items.toArray(new String[0]), (d, w) -> {
             if (w == 0) newFolder();
             else if (w == 1) chooseSort();
             else if (w == 2) openTerminalHere(path);
+            else if (w == 4) openSharedStorage(true);
+            else if (w == 5) load(TermuxConstants.TERMUX_HOME_DIR_PATH);
             else load(path);
         }).show();
     }
