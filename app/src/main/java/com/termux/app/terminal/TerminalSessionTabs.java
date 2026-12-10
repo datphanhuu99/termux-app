@@ -165,7 +165,9 @@ public final class TerminalSessionTabs extends HorizontalScrollView {
         tab.setCompoundDrawablePadding(getResources().getDimensionPixelSize(R.dimen.terminal_ui_pill_inset));
         tab.setPadding(dp(12), 0, dp(12), 0);
         tab.setTextColor(normalColor);
-        tab.setFocusable(true);
+        // Tabs must never take key/IME focus from the TerminalView.
+        tab.setFocusable(false);
+        tab.setFocusableInTouchMode(false);
         tab.setOnClickListener(v -> selectionListener.select(session));
         tab.setOnLongClickListener(v -> actionsListener.showActions(session, tabs.indexOfChild(v)));
         return tab;

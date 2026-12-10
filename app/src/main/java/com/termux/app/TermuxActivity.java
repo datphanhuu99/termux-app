@@ -601,6 +601,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mHome.setVisibility(View.GONE);
         findViewById(R.id.activity_termux_root_relative_layout).setVisibility(View.VISIBLE);
         mTermuxTerminalViewClient.onResume();
+        requestTerminalFocus();
     }
 
     public void resumeTerminal() {
@@ -697,6 +698,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!tabs.selectSession(session)) updateSessionTabs();
         mTermuxService.markSessionSeen(session);
         tabs.clearSessionActivity(session);
+        requestTerminalFocus();
         mTermuxTerminalSessionActivityClient.setCurrentStoredSession();
         TermuxSession item = mTermuxService.getTermuxSessionForTerminalSession(session);
         if (item != null) {
@@ -729,6 +731,27 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     public void showRemoteMuxTabs() {
         if (mRemoteMuxTabs != null) mRemoteMuxTabs.show(currentRunningTermuxSession());
+    }
+
+    /**
+     * Give keyboard focus back to the phone TerminalView after a UI flow (sheet/dialog dismiss,
+     * session switch, returning from home) so the IME stays connected to the terminal rather
+     * than the DecorView. Leaves focus alone if another text input (toolbar EditText, dialog) owns it.
+     */
+    public void requestTerminalFocus() {
+        if (mTerminalView == null) return;
+        View focused = getCurrentFocus();
+        if (!shouldRestoreTerminalFocus(mShowingHome, mAppLock != null && mAppLock.isLocked(),
+            mTerminalView.isShown(), mTerminalView.hasFocus(), focused instanceof EditText)) return;
+        if (!mTerminalView.requestFocus()) return;
+        android.view.inputmethod.InputMethodManager imm =
+            (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (imm != null && imm.isActive()) imm.restartInput(mTerminalView);
+    }
+
+    static boolean shouldRestoreTerminalFocus(boolean showingHome, boolean locked, boolean terminalShown,
+                                              boolean terminalHasFocus, boolean textInputFocused) {
+        return !showingHome && !locked && terminalShown && !terminalHasFocus && !textInputFocused;
     }
 
     public void toggleTerminalKeyboard() {
@@ -770,6 +793,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (!hasFocus && mExternalDisplayController != null) mExternalDisplayController.cancelMouseInput();
+        if (hasFocus) requestTerminalFocus();
         if (hasFocus && mKeyboardTogglePending) {
             mTerminalView.post(() -> {
                 if (mKeyboardTogglePending) toggleTerminalKeyboard();
