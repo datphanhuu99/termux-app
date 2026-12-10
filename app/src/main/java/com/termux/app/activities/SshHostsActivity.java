@@ -124,7 +124,9 @@ public class SshHostsActivity extends AppCompatActivity {
     }
 
     private void connect(SshHost h) {
-        runInTerminal("ssh:" + h.displayName(), SshCommandBuilder.connectScript(h));
+        com.termux.app.ssh.SshSessionPicker.show(this, h, chosen -> runInTerminal("ssh:" + h.displayName()
+            + (h.sessionName.equals(chosen.sessionName) ? "" : " [" + chosen.sessionName + "]"),
+            SshCommandBuilder.connectScript(chosen)));
     }
 
     private void showHostActions(int pos) {

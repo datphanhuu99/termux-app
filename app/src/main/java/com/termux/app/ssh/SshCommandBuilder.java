@@ -65,6 +65,21 @@ public final class SshCommandBuilder {
         return connectScript(h, remoteAttachCommand(h.sessionName), true);
     }
 
+    /** Session name if {@code script} is {@link #connectScript(SshHost)} of {@code h} with another session. */
+    static String connectedSession(SshHost h, String script) {
+        if (script == null) return null;
+        String mark = "@@T123_SESSION@@";
+        String[] parts = connectScript(h.withSession(mark)).split(java.util.regex.Pattern.quote(mark), -1);
+        if (parts.length < 2) return null;
+        StringBuilder re = new StringBuilder(java.util.regex.Pattern.quote(parts[0])).append("([A-Za-z0-9._][A-Za-z0-9._\\-]*)");
+        for (int i = 1; i < parts.length; i++) {
+            if (i > 1) re.append("\\1");
+            re.append(java.util.regex.Pattern.quote(parts[i]));
+        }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(re.toString(), java.util.regex.Pattern.DOTALL).matcher(script);
+        return m.matches() ? m.group(1) : null;
+    }
+
     static String connectScript(SshHost h, String remoteCommand, boolean waitOnExit) {
         String target = shellQuote(sshTarget(h));
         return ENSURE_SSH

@@ -36,6 +36,15 @@ public final class SshHost {
         this.sessionName = s.isEmpty() ? DEFAULT_SESSION : s;
     }
 
+    /** Same endpoint, different remote multiplexer session. */
+    public SshHost withSession(String session) {
+        return new SshHost(name, user, host, port, identityFile, session);
+    }
+
+    public static boolean isValidSessionName(String s) {
+        return s != null && SESSION.matcher(s).matches() && !s.startsWith("-");
+    }
+
     private static String trim(String s) { return s == null ? "" : s.trim(); }
 
     public String displayName() {

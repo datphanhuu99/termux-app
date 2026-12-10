@@ -120,6 +120,10 @@
     <string name="action_ssh_generate_key">Generate SSH key (ed25519)</string>
     <string name="action_ssh_copy_public_key">Copy public key</string>
     <string name="action_ssh_connect">Connect</string>
+    <string name="ssh_session_default">Default session (%1$s)</string>
+    <string name="ssh_session_custom">Enter session…</string>
+    <string name="ssh_session_custom_title">Session name (existing = join, new = create)</string>
+    <string name="ssh_session_invalid">Invalid session name: use letters, digits, . _ -</string>
     <string name="action_ssh_edit">Edit host</string>
     <string name="action_ssh_install_key">Install public key on host</string>
     <string name="action_ssh_delete">Delete</string>

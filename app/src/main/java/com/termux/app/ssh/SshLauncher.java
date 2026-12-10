@@ -51,6 +51,10 @@ public final class SshLauncher {
             if (SshCommandBuilder.connectScript(host).equals(script)
                 || script.startsWith(RemoteMuxClient.attachPrefix(host))) return host;
         }
+        for (SshHost host : hosts) {
+            String remoteName = SshCommandBuilder.connectedSession(host, script);
+            if (remoteName != null) return host.withSession(remoteName);
+        }
         return null;
     }
 

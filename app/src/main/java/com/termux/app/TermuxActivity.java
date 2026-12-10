@@ -629,8 +629,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (live != null) {
             openSession(live);
         } else {
-            runSshSession("ssh:" + host.displayName(), SshCommandBuilder.connectScript(host));
+            com.termux.app.ssh.SshSessionPicker.show(this, host, chosen -> {
+                TerminalSession existing = TermuxHomeView.findRunningHost(mTermuxService, chosen);
+                if (existing != null) openSession(existing);
+                else runSshSession("ssh:" + chosen.displayName() + sessionSuffix(host, chosen),
+                    SshCommandBuilder.connectScript(chosen));
+            });
         }
+    }
+
+    private static String sessionSuffix(SshHost saved, SshHost chosen) {
+        return saved.sessionName.equals(chosen.sessionName) ? "" : " [" + chosen.sessionName + "]";
     }
 
     private void launchSshAction(Intent data) {

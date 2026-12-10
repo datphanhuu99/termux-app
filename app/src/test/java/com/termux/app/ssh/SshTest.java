@@ -258,4 +258,28 @@ public class SshTest {
         assertTrue(SshCommandBuilder.sftpScript(host(), "/local").contains("sftp "));
     }
 
+
+    @Test
+    public void customSessionNameValidatedAndUsedInScript() {
+        assertTrue(SshHost.isValidSessionName("proj-1.dev_x"));
+        for (String bad : new String[]{"", "-x", "a b", "a;rm", "a'b", "$(id)", null}) {
+            assertFalse(String.valueOf(bad), SshHost.isValidSessionName(bad));
+        }
+        SshHost custom = host().withSession("work");
+        assertEquals("work", custom.sessionName);
+        assertEquals(host().host, custom.host);
+        assertTrue(SshCommandBuilder.connectScript(custom).contains("amux new -A -s work"));
+        assertTrue(SshCommandBuilder.connectScript(custom).contains("tmux new -A -s work"));
+    }
+
+    @Test
+    public void customSessionScriptResolvesToSavedHost() {
+        String script = SshCommandBuilder.connectScript(host().withSession("work"));
+        assertEquals("work", SshCommandBuilder.connectedSession(host(), script));
+        assertEquals("main", SshCommandBuilder.connectedSession(host(), SshCommandBuilder.connectScript(host())));
+        SshHost other = new SshHost("", "dat", "10.0.0.2", 22, "", "main");
+        assertNull(SshCommandBuilder.connectedSession(other, script));
+        SshHost found = SshLauncher.findSessionHost(null, Arrays.asList(other, host()));
+        assertNull(found);
+    }
 }

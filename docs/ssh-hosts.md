@@ -43,6 +43,17 @@ only as long as its server session does.
    saved-host form. Test key passphrase prompts separately.
 6. On a small screen with the keyboard open, scroll the host form and save.
 
+## Choosing the session (T-123)
+
+After tapping a host, a quick picker offers **Default session (main)** or
+**Enter session…**. A typed name that already exists on the server is joined;
+a new name creates that session (`amux new -A -s <name>`, same tmux
+fallback). Names may only contain letters, digits, `.`, `_` and `-` and may not
+start with `-`; anything else is rejected before connecting. Terminals opened
+on a typed session are still recognised as belonging to the saved host (amux
+tabs, file transfer). If a terminal for the chosen session is already running,
+it is reopened instead of starting a second connection.
+
 ## Remote window tabs (T-034)
 
 1. Attach to a saved host and create two windows in the remote session. Open
