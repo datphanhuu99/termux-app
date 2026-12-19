@@ -56,6 +56,7 @@ import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_SERVICE;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -84,6 +85,9 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private FileBackend backend;
     private String path = "";
     private boolean localStoragePending;
+    private static final String STATE_LOCAL_STORAGE_PENDING = "local_storage_pending";
+    /** Browser shown now; a file operation that outlives its activity refreshes this one. */
+    private static WeakReference<FileBrowserActivity> sCurrent = new WeakReference<>(null);
     private List<FileCommands.Entry> entries = Collections.emptyList();
     private List<FileCommands.Entry> visibleEntries = Collections.emptyList();
     private final Set<String> selected = new HashSet<>();
@@ -146,6 +150,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        sCurrent = new WeakReference<>(this);
         String encoded = getIntent().getStringExtra(EXTRA_HOST);
         List<SshHost> hosts = encoded == null ? Collections.emptyList() : SshHostCodec.decode(encoded);
         transferHost = hosts.isEmpty() ? null : hosts.get(0);
@@ -157,6 +162,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
         if (state != null) {
             permissionPending = state.getBoolean(STATE_PERMISSION_PENDING);
             pickingFolder = state.getBoolean(STATE_PICKING);
+            localStoragePending = state.getBoolean(STATE_LOCAL_STORAGE_PENDING);
         }
         pickingRemoteFolder = transferHost != null && getIntent().getBooleanExtra(EXTRA_PICK_REMOTE_FOLDER, false);
         if (pickingRemoteFolder) {
@@ -184,6 +190,11 @@ public final class FileBrowserActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         updatePasteBar();
+        // Back from the system permission screen (TMX-67), possibly after a recreate.
+        if (localStoragePending && DownloadFolder.hasStoragePermission(this)) {
+            localStoragePending = false;
+            openSharedStorage(false);
+        }
         if (pickerLock != null) {
             pickerLock.onResume();
             if (!pickerLock.isLocked() && listingRequest == 0) load(path);
@@ -318,12 +329,14 @@ public final class FileBrowserActivity extends AppCompatActivity {
         out.putString(STATE_PATH, path);
         out.putBoolean(STATE_PERMISSION_PENDING, permissionPending);
         out.putBoolean(STATE_PICKING, pickingFolder);
+        out.putBoolean(STATE_LOCAL_STORAGE_PENDING, localStoragePending);
         out.putBoolean("remotePickerInitialListing", remotePickerInitialListing);
     }
 
     @Override
     protected void onDestroy() {
         searchExecutor.shutdownNow();
+        if (sCurrent.get() == this) sCurrent.clear();
         if (progress != null) { progress.dismiss(); progress = null; }
         super.onDestroy();
     }
@@ -684,7 +697,10 @@ public final class FileBrowserActivity extends AppCompatActivity {
         }
     }
 
-    private void exec(String script, Done done) {
+    private void exec(String script, Done done) { exec(script, null, done); }
+
+    /** {@code always} runs even if the activity was destroyed meanwhile (e.g. clipboard bookkeeping). */
+    private void exec(String script, Done always, Done done) {
         CrashReporter.action("Run file operation");
         if (progress != null) return;
         progress = new ProgressDialog(this, R.style.TermuxTerminalLinkDialog);
@@ -695,11 +711,26 @@ public final class FileBrowserActivity extends AppCompatActivity {
             FileBackend.Result result = runCommand(script);
             runOnUiThread(() -> {
                 if (progress != null) { progress.dismiss(); progress = null; }
-                if (isFinishing() || isDestroyed()) return;
+                if (always != null) always.run(result);
+                if (isFinishing() || isDestroyed()) { onFinishedAfterDestroy(result); return; }
                 if (!result.ok()) showError(result.out);
                 done.run(result);
             });
         }, "TermuxFiles").start();
+    }
+
+    /** The activity was recreated while the operation ran: report errors and refresh the new browser. */
+    private void onFinishedAfterDestroy(FileBackend.Result result) {
+        if (!result.ok()) {
+            String msg = result.out == null ? "" : result.out.trim();
+            Toast.makeText(getApplicationContext(), msg.isEmpty() ? getString(R.string.files_error) : msg,
+                Toast.LENGTH_LONG).show();
+        }
+        FileBrowserActivity current = sCurrent.get();
+        if (current == null || current == this || current.isFinishing() || current.isDestroyed()
+            || current.pasteBar == null || current.path.isEmpty()) return;
+        current.updatePasteBar();
+        current.load(current.path);
     }
 
     private void showError(String out) {
@@ -804,7 +835,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
 
     private void share(String full) {
         String ext = MimeTypeMap.getFileExtensionFromUrl(full);
-        String mime = ext == null ? null : MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.toLowerCase());
+        String mime = ext == null ? null : MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.toLowerCase(Locale.ROOT));
         Uri uri = UriUtils.getContentUri(TermuxConstants.TERMUX_FILE_SHARE_URI_AUTHORITY, full);
         Intent send = new Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uri)
             .setType(mime == null ? "application/octet-stream" : mime)
@@ -1002,6 +1033,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
             String script = clip.move ? FileCommands.move(clip.paths, path) : FileCommands.copy(clip.paths, path);
             exec(script, r -> {
                 if (r.ok() && FileClipboard.get() == clip) FileClipboard.clear();
+            }, r -> {
                 updatePasteBar();
                 load(path);
             });
