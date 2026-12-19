@@ -57,6 +57,15 @@ public final class SuggestionBar {
         this.activity = activity;
         this.scroll = scroll;
         this.strip = strip;
+        scroll.setVisibility(hiddenVisibility(isEnabled(), activity.isShowingHome()));
+    }
+
+    /**
+     * Visibility of the bar without suggestions. While enabled it keeps its row (INVISIBLE) so
+     * showing or hiding chips never resizes the terminal (no SIGWINCH/redraw mid prompt).
+     */
+    static int hiddenVisibility(boolean enabled, boolean showingHome) {
+        return enabled && !showingHome ? View.INVISIBLE : View.GONE;
     }
 
     private SharedPreferences prefs() { return activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
@@ -79,7 +88,8 @@ public final class SuggestionBar {
 
     private void hide() {
         lastShown = "";
-        scroll.setVisibility(View.GONE);
+        int visibility = hiddenVisibility(isEnabled(), activity.isShowingHome());
+        if (scroll.getVisibility() != visibility) scroll.setVisibility(visibility);
     }
 
     private void refreshNow() {
@@ -92,7 +102,8 @@ public final class SuggestionBar {
         int row = emu.getCursorRow(), col = emu.getCursorCol();
         String line = col <= 0 ? "" : emu.getScreen().getSelectedText(0, row, col - 1, row, false);
         String prefix = CommandSuggester.typedPrefix(line);
-        if (prefix == null) { hide(); return; }
+        // No prompt marker (password prompt, program output): only hide, never relayout.
+        if (prefix == null) { if (scroll.getVisibility() == View.VISIBLE) hide(); return; }
 
         TermuxSession item = service.getTermuxSessionForTerminalSession(session);
         SshHost host = item == null ? null : SshLauncher.sessionHost(activity, item);
