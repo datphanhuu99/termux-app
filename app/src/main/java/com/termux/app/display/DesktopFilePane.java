@@ -13,8 +13,10 @@ import com.termux.R;
 import com.termux.app.files.FileBackend;
 import com.termux.app.files.FileClipboard;
 import com.termux.app.files.FileCommands;
+import com.termux.app.files.LastDirStore;
 import com.termux.app.files.PastePlan;
 import com.termux.app.ssh.RemoteFileBackend;
+import com.termux.app.ssh.SshHostCodec;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -34,6 +36,7 @@ public final class DesktopFilePane extends LinearLayout {
     private FileCommands.Entry selected;
     private int request;
     private boolean released;
+    private final LastDirStore lastDirs;
 
     public DesktopFilePane(Context context, FileBackend backend, DesktopFileHost host) {
         super(context); this.backend = backend; this.host = host; setOrientation(VERTICAL);
@@ -53,7 +56,9 @@ public final class DesktopFilePane extends LinearLayout {
         rows = new LinearLayout(context); rows.setOrientation(VERTICAL); scroll.addView(rows);
         confirm = new LinearLayout(context); addView(confirm); confirm.setVisibility(GONE);
         status = label(""); addView(status);
-        load("");
+        lastDirs = LastDirStore.of(context);
+        String last = lastDirs.path(backend.key());
+        load(last == null ? "" : last);
     }
     private String getString(int id) { return getContext().getString(id); }
     private TextView label(String text) {
@@ -78,11 +83,20 @@ public final class DesktopFilePane extends LinearLayout {
                 FileBackend.Result result = backend.run(FileCommands.list(destination.equals("~") ? "" : destination));
                 post(() -> {
                     if (token != request || released) return;
+                    if (!result.ok() && !destination.isEmpty() && destination.equals(lastDirs.path(backend.key()))) {
+                        // TMX-71: remembered folder is gone; fall back like the phone browser does.
+                        lastDirs.forget(backend.key());
+                        String next = LastDirStore.fallback(destination, destination);
+                        if (host != null) host.toast(getContext().getString(R.string.files_last_dir_missing, destination));
+                        load(next == null ? "" : next); return;
+                    }
                     if (!result.ok()) { status.setText(result.out.isEmpty() ? getString(R.string.files_error) : result.out); return; }
                     FileCommands.Listing listing = FileCommands.parse(result.out);
                     path = listing.path; selected = null; confirm.setVisibility(GONE);
                     FileCommands.sort(listing.entries, FileCommands.SORT_NAME);
                     render(listing.entries);
+                    lastDirs.remember(backend.key(), backend instanceof RemoteFileBackend
+                        ? SshHostCodec.encode(Collections.singletonList(((RemoteFileBackend) backend).host())) : null, path, 0);
                 });
             } catch (Exception e) { post(() -> { if (token == request && !released) status.setText(e.toString()); }); }
         }, "DesktopFilesLoad").start();

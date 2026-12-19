@@ -2,4 +2,6 @@
 <resources>
     <string name="files_search_hint">Tìm theo tên</string>
     <string name="files_close">Đóng trình duyệt tệp</string>
+    <string name="files_last_dir_missing">%1$s không còn tồn tại, mở thư mục cha</string>
+    <string name="files_resume_browse">Tiếp tục duyệt %1$s</string>
 </resources>

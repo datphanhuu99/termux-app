@@ -21,6 +21,7 @@ import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.TermuxService;
 import com.termux.app.files.FileBrowserActivity;
+import com.termux.app.files.LastDirStore;
 import com.termux.app.remote.RemoteAndroidActivity;
 import com.termux.app.ssh.SshCommandBuilder;
 import com.termux.app.ssh.SshHost;
@@ -88,6 +89,7 @@ public final class TermuxHomeView extends LinearLayout {
         content.addView(tools);
 
         List<SshHost> hosts = SshHostStore.load(activity);
+        resumeFiles(activity, hosts);
         List<RecentSessions.Entry> recent = RecentSessions.load(activity);
         content.addView(heading(R.string.title_ssh_hosts, 20, dimen(R.dimen.terminal_ui_gap)));
         if (hosts.isEmpty()) empty(R.string.msg_home_no_hosts);
@@ -297,6 +299,29 @@ public final class TermuxHomeView extends LinearLayout {
         } else {
             sessionCard(parent, entry.name, R.string.status_home_host_unavailable, false, null);
         }
+    }
+
+    /** TMX-71: one-tap way back into the folder that was browsed last. */
+    private void resumeFiles(TermuxActivity activity, List<SshHost> hosts) {
+        LastDirStore store = LastDirStore.of(activity);
+        String key = store.lastKey();
+        String dir = key == null ? null : store.path(key);
+        if (dir == null) return;
+        SshHost target = null;
+        if (!LastDirStore.LOCAL.equals(key)) {
+            for (SshHost host : hosts) if (key.equals(SshLauncher.hostKey(host))) target = host;
+            if (target == null) return; // host was deleted
+        }
+        String name = target == null ? getResources().getString(R.string.desktop_this_device) : target.displayName();
+        Button button = button(R.string.files_title, true);
+        button.setText(getResources().getString(R.string.files_resume_browse, LastDirStore.label(name, dir)));
+        button.setSingleLine();
+        button.setEllipsize(TextUtils.TruncateAt.START);
+        button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        button.setBackgroundResource(R.drawable.terminal_ui_pill);
+        SshHost host = target;
+        button.setOnClickListener(v -> FileBrowserActivity.open(activity, host));
+        addItem(content, button);
     }
 
     private void chooseHostFiles(TermuxActivity activity, List<SshHost> hosts) {

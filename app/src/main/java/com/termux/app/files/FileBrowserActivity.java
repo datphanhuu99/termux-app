@@ -81,6 +81,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private static final String STATE_PICKING = "picking_download_folder";
     private static final String EXTRA_CLIP_ID = "download_clip_id";
     private static final String STATE_PATH = "path";
+    private static final String STATE_SCROLL = "scroll";
 
     private FileBackend backend;
     private String path = "";
@@ -114,6 +115,10 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private AppLock pickerLock;
     private View browserContent;
     private Button chooseFolderButton;
+    // TMX-71: per-host last directory + scroll; null when this screen is a picker/transfer flow.
+    private LastDirStore lastDirs;
+    private String hostKey, rememberedPath;
+    private int pendingScroll = -1;
 
     public static void open(Context context, SshHost host) {
         Intent i = new Intent(context, FileBrowserActivity.class);
@@ -159,6 +164,15 @@ public final class FileBrowserActivity extends AppCompatActivity {
         backend = folderFlow || transferHost == null ? new FileBackend(this) : new RemoteFileBackend(this, transferHost);
         String initial = getIntent().getStringExtra(EXTRA_LOCAL_PATH);
         path = state == null ? (initial == null ? "" : initial) : state.getString(STATE_PATH, "");
+        if (!folderFlow && !getIntent().getBooleanExtra(EXTRA_PICK_REMOTE_FOLDER, false)) {
+            lastDirs = LastDirStore.of(this);
+            hostKey = backend.key();
+            if (state != null) pendingScroll = state.getInt(STATE_SCROLL, -1);
+            else if (initial == null) {
+                rememberedPath = lastDirs.path(hostKey);
+                if (rememberedPath != null) { path = rememberedPath; pendingScroll = lastDirs.scroll(hostKey, path); }
+            }
+        }
         if (state != null) {
             permissionPending = state.getBoolean(STATE_PERMISSION_PENDING);
             pickingFolder = state.getBoolean(STATE_PICKING);
@@ -179,7 +193,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
             });
         } else if (!folderFlow || pickingFolder) {
             buildUi();
-            if (state == null && initial == null && transferHost == null && !folderFlow) openSharedStorage(true);
+            if (state == null && initial == null && transferHost == null && !folderFlow && rememberedPath == null) openSharedStorage(true);
             else load(path);
         } else if (!permissionPending) {
             resolveDownloadFolder(true);
@@ -199,6 +213,18 @@ public final class FileBrowserActivity extends AppCompatActivity {
             pickerLock.onResume();
             if (!pickerLock.isLocked() && listingRequest == 0) load(path);
         }
+    }
+
+    @Override
+    protected void onPause() {
+        if (list != null) rememberDir(list.getFirstVisiblePosition());
+        super.onPause();
+    }
+
+    private void rememberDir(int scroll) {
+        if (lastDirs == null || !directoryReady) return;
+        String encoded = transferHost == null ? null : SshHostCodec.encode(Collections.singletonList(transferHost));
+        lastDirs.remember(hostKey, encoded, path, scroll);
     }
 
     @Override
@@ -327,6 +353,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putString(STATE_PATH, path);
+        if (list != null) out.putInt(STATE_SCROLL, list.getFirstVisiblePosition());
         out.putBoolean(STATE_PERMISSION_PENDING, permissionPending);
         out.putBoolean(STATE_PICKING, pickingFolder);
         out.putBoolean(STATE_LOCAL_STORAGE_PENDING, localStoragePending);
@@ -773,13 +800,29 @@ public final class FileBrowserActivity extends AppCompatActivity {
                 }
                 FileCommands.sort(listing.entries, requestedSort);
             }
-            runOnUiThread(() -> renderListing(request, requestedSort, result, listing));
+            runOnUiThread(() -> renderListing(request, requestedSort, result, listing, target));
         }, "TermuxFiles").start();
     }
 
-    private void renderListing(int request, int requestedSort, FileBackend.Result result, FileCommands.Listing listing) {
+    private void renderListing(int request, int requestedSort, FileBackend.Result result,
+                               FileCommands.Listing listing, String target) {
         if (isFinishing() || isDestroyed() || request != listingRequest) return;
         if (listing == null || !listing.path.startsWith("/")) {
+            if (rememberedPath != null) {
+                // TMX-71: the remembered folder is gone/unreadable; walk to its parent, then home.
+                String next = LastDirStore.fallback(rememberedPath, target);
+                if (next != null) {
+                    if (target.equals(rememberedPath)) {
+                        lastDirs.forget(hostKey);
+                        Toast.makeText(this, getString(R.string.files_last_dir_missing, rememberedPath), Toast.LENGTH_LONG).show();
+                    }
+                    pendingScroll = -1;
+                    if (next.isEmpty() && transferHost == null) { rememberedPath = null; openSharedStorage(false); }
+                    else load(next);
+                    return;
+                }
+                rememberedPath = null;
+            }
             status.setText(R.string.files_error);
             if (!pickingRemoteFolder) showError(result.ok() ? null : result.out);
             else if (!result.ok() && !result.out.isEmpty()) status.setText(result.out);
@@ -796,6 +839,11 @@ public final class FileBrowserActivity extends AppCompatActivity {
         selected.clear();
         applySearch();
         renderBreadcrumb();
+        rememberedPath = null;
+        int scroll = pendingScroll > 0 && pendingScroll < visibleEntries.size() ? pendingScroll : 0;
+        if (scroll > 0) list.setSelection(scroll);
+        pendingScroll = -1;
+        rememberDir(scroll);
         CrashReporter.logSlowMainThreadWork("Render file listing", started);
     }
 

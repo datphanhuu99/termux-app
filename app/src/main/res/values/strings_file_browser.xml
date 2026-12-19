@@ -2,4 +2,6 @@
 <resources>
     <string name="files_search_hint">Search by name</string>
     <string name="files_close">Close file browser</string>
+    <string name="files_last_dir_missing">%1$s no longer exists, opening its parent folder</string>
+    <string name="files_resume_browse">Continue browsing %1$s</string>
 </resources>
