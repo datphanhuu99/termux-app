@@ -210,7 +210,8 @@ public final class SshCommandBuilder {
             + scpUploadCommand(h, true) + " -- \"$src\" \"$dst\" || status=$?\n"
             + "if [ \"$status\" -eq 0 ]; then echo '[ssh] upload done'; "
             + "else echo \"[ssh] upload failed (exit $status)\" >&2; fi\n"
-            + (deleteAfter ? "rm -rf \"$(dirname \"$src\")\"\n" : "")
+            // Delete only the staged file, then its folder if that is now empty.
+            + (deleteAfter ? "rm -f -- \"$src\"; rmdir -- \"$(dirname -- \"$src\")\" 2>/dev/null || true\n" : "")
             + PRESS_ENTER + "exit \"$status\"\n";
     }
 

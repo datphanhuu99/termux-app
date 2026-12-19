@@ -65,6 +65,13 @@ public class SshHostsActivity extends AppCompatActivity {
             List<SshHost> hosts = SshHostCodec.decode(savedInstanceState.getString(STATE_UPLOAD_HOST, ""));
             if (!hosts.isEmpty()) mUploadHost = hosts.get(0);
         }
+        SshHost stagedHost = null;
+        File stagedFile = null;
+        if (savedInstanceState != null) {
+            List<SshHost> staged = SshHostCodec.decode(savedInstanceState.getString(STATE_STAGED_HOST, ""));
+            String path = savedInstanceState.getString(STATE_STAGED_PATH);
+            if (!staged.isEmpty() && path != null) { stagedHost = staged.get(0); stagedFile = new File(path); }
+        }
         int pad = dp(12);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -99,7 +106,9 @@ public class SshHostsActivity extends AppCompatActivity {
 
         setContentView(root);
         reload();
-        if (getIntent().getBooleanExtra(EXTRA_ADD_HOST, false)) editHost(-1);
+        // Recreated while asking for the remote folder of a staged upload: ask again.
+        if (stagedFile != null && stagedFile.isFile()) showUploadDialog(stagedHost, stagedFile);
+        else if (getIntent().getBooleanExtra(EXTRA_ADD_HOST, false)) editHost(-1);
     }
 
     private void reload() {
@@ -173,13 +182,23 @@ public class SshHostsActivity extends AppCompatActivity {
 
     private static final int REQUEST_PICK_UPLOAD = 4101;
     private static final String STATE_UPLOAD_HOST = "upload_host";
+    private static final String STATE_STAGED_HOST = "staged_upload_host";
+    private static final String STATE_STAGED_PATH = "staged_upload_path";
+    private SshHost mStagedHost;
+    private File mStagedUpload;
     private SshHost mUploadHost;
     private boolean stagingUpload;
     private AlertDialog uploadDialog;
 
     @Override
     protected void onDestroy() {
-        if (uploadDialog != null) uploadDialog.dismiss();
+        if (uploadDialog != null) {
+            // Dismissing here is not a cancel: the staged file is kept for the recreated activity.
+            uploadDialog.setOnDismissListener(null);
+            uploadDialog.dismiss();
+            uploadDialog = null;
+            if (!isChangingConfigurations() && isFinishing() && mStagedUpload != null) deleteStagedUpload(mStagedUpload);
+        }
         super.onDestroy();
     }
 
@@ -188,6 +207,10 @@ public class SshHostsActivity extends AppCompatActivity {
         super.onSaveInstanceState(state);
         if (mUploadHost != null) {
             state.putString(STATE_UPLOAD_HOST, SshHostCodec.encode(Collections.singletonList(mUploadHost)));
+        }
+        if (mStagedUpload != null && mStagedHost != null) {
+            state.putString(STATE_STAGED_HOST, SshHostCodec.encode(Collections.singletonList(mStagedHost)));
+            state.putString(STATE_STAGED_PATH, mStagedUpload.getAbsolutePath());
         }
     }
 
@@ -225,14 +248,7 @@ public class SshHostsActivity extends AppCompatActivity {
                         deleteStagedUpload(local);
                         return;
                     }
-                    boolean[] launched = {false};
-                    uploadDialog = askText(host, R.string.label_ssh_remote_dir, "~/", dir ->
-                        launched[0] = runInTerminal("scp-put:" + host.displayName(),
-                            SshCommandBuilder.uploadScript(host, local.getAbsolutePath(), dir, true)));
-                    uploadDialog.setOnDismissListener(d -> {
-                        uploadDialog = null;
-                        if (!launched[0]) deleteStagedUpload(local);
-                    });
+                    showUploadDialog(host, local);
                 });
             } catch (IOException | RuntimeException e) {
                 runOnUiThread(() -> {
@@ -241,6 +257,21 @@ public class SshHostsActivity extends AppCompatActivity {
                 });
             }
         }, "TermuxSshUpload").start();
+    }
+
+    private void showUploadDialog(SshHost host, File local) {
+        mStagedHost = host;
+        mStagedUpload = local;
+        boolean[] launched = {false};
+        uploadDialog = askText(host, R.string.label_ssh_remote_dir, "~/", dir ->
+            launched[0] = runInTerminal("scp-put:" + host.displayName(),
+                SshCommandBuilder.uploadScript(host, local.getAbsolutePath(), dir, true)));
+        uploadDialog.setOnDismissListener(d -> {
+            uploadDialog = null;
+            mStagedHost = null;
+            mStagedUpload = null;
+            if (!launched[0]) deleteStagedUpload(local);
+        });
     }
 
     private void showUploadError() {

@@ -252,8 +252,10 @@ public class SshTest {
 
         String put = SshCommandBuilder.uploadScript(host(), "/data/x/.cache/ssh-upload/1/f.txt", "~/in", true);
         assertTrue(put, put.contains("dst='dat@192.168.1.10:~/in/'"));
-        assertTrue(put, put.contains("rm -rf \"$(dirname \"$src\")\""));
-        assertFalse(SshCommandBuilder.uploadScript(host(), "/x/f", "", false).contains("rm -rf"));
+        assertFalse(put, put.contains("rm -rf"));
+        assertTrue(put, put.contains("rm -f -- \"$src\"; rmdir -- \"$(dirname -- \"$src\")\" 2>/dev/null || true"));
+        assertFalse(SshCommandBuilder.uploadScript(host(), "/x/f", "", false).contains("rm -"));
+        assertFalse(SshCommandBuilder.uploadScript(host(), "/x/f", "", false).contains("rmdir"));
 
         assertTrue(SshCommandBuilder.sftpScript(host(), "/local").contains("sftp "));
     }
