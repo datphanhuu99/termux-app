@@ -1,9 +1,12 @@
 # Build APK bằng Docker
 
-Cần Docker Engine và Docker Compose v2. Chạy tại thư mục gốc dự án.
+Image `builder-android:latest` và các volume cache dùng chung giữa các project trên máy này,
+định nghĩa ở `/mnt/workspace/datphan/project/_docker` (xem README ở đó). `Dockerfile` trong repo
+không còn được compose dùng (để tham khảo).
 
 ```bash
-docker compose build builder
+/mnt/workspace/datphan/project/_docker/build.sh termux [debug|release|test]   # cách ưu tiên
+# hoặc, cùng image/volume:
 docker compose run --rm builder debug
 docker compose run --rm builder release
 ```
@@ -70,8 +73,9 @@ cấu hình quyền truy cập Docker cho tài khoản trên máy rồi chạy l
 Xóa cache (lần build sau sẽ tải/build lại):
 
 ```bash
-docker compose down --volumes
+docker run --rm -v build-work:/work builder-android:latest rm -rf /work/termux
 ```
+(volume `gradle-cache` dùng chung với project khác; chỉ xoá khi chấp nhận tải lại cho tất cả.)
 
 Lệnh này giữ lại APK trong `output/`.
 

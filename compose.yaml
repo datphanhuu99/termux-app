@@ -1,8 +1,15 @@
+# Dùng builder dùng chung builder-android:latest + cache chung (xem /mnt/workspace/datphan/project/_docker).
+# Cách ưu tiên: /mnt/workspace/datphan/project/_docker/build.sh termux [debug|release|test]
 services:
   builder:
-    build: .
+    image: builder-android:latest
     platform: linux/amd64
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    entrypoint: ["bash", "/source/docker/build-apk.sh"]
+    command: ["debug"]
     environment:
+      HOME: /tmp/home
+      BUILD_DIR: /work/termux
       HOST_UID: ${HOST_UID:-1000}
       HOST_GID: ${HOST_GID:-1000}
       TERMUX_PACKAGE_VARIANT: ${TERMUX_PACKAGE_VARIANT:-apt-android-7}
@@ -16,8 +23,10 @@ services:
       - .:/source:ro
       - ./output:/output
       - gradle-cache:/cache/gradle
-      - build-cache:/build
+      - build-work:/work
 
 volumes:
   gradle-cache:
-  build-cache:
+    external: true
+  build-work:
+    external: true
