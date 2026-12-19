@@ -24,7 +24,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:layout_alignParentTop="true"
-                android:layout_above="@+id/terminal_suggestions_scroll"
+                android:layout_above="@+id/terminal_toolbar_view_pager"
                 android:layout_alignWithParentIfMissing="true"
                 android:orientation="vertical">
 
@@ -159,7 +159,8 @@
                 android:layout_height="@dimen/extra_keys_row_height"
                 android:layout_above="@+id/terminal_toolbar_view_pager"
                 android:layout_alignWithParentIfMissing="true"
-                android:background="@color/extra_keys_surface"
+                android:background="@color/suggestion_overlay_surface"
+                android:elevation="4dp"
                 android:scrollbars="none"
                 android:visibility="gone">
 

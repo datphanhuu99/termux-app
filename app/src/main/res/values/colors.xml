@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="extra_keys_surface">#1e1e2e</color>
+    <!-- Suggestion overlay floats over the terminal: extra_keys_surface, slightly translucent. -->
+    <color name="suggestion_overlay_surface">#E61e1e2e</color>
     <color name="extra_keys_pressed">#45475a</color>
     <color name="extra_keys_accent">#89b4fa</color>
     <color name="terminal_home_card">#29293b</color>

@@ -33,7 +33,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Subtle strip above the extra keys showing up to 3 history suggestions for the current prompt. */
+/**
+ * Overlay strip floating over the bottom of the terminal (just above the extra keys) showing up to 3
+ * history suggestions for the current prompt. It never takes layout space, so showing/hiding it never
+ * resizes the terminal; it hides itself while the cursor row lies under it.
+ */
 public final class SuggestionBar {
     private static final String PREFS = "command_suggestions";
     private static final String ENABLED = "enabled";
@@ -57,15 +61,28 @@ public final class SuggestionBar {
         this.activity = activity;
         this.scroll = scroll;
         this.strip = strip;
-        scroll.setVisibility(hiddenVisibility(isEnabled(), activity.isShowingHome()));
+        scroll.setVisibility(View.GONE);
     }
 
     /**
-     * Visibility of the bar without suggestions. While enabled it keeps its row (INVISIBLE) so
-     * showing or hiding chips never resizes the terminal (no SIGWINCH/redraw mid prompt).
+     * Whether an overlay of {@code barHeightPx} anchored at the bottom of a terminal view of
+     * {@code viewHeightPx} would cover the cursor line (cursor at {@code screenRow} relative to the
+     * top visible row, lines {@code lineHeightPx} tall).
      */
-    static int hiddenVisibility(boolean enabled, boolean showingHome) {
-        return enabled && !showingHome ? View.INVISIBLE : View.GONE;
+    static boolean coversCursor(int screenRow, int lineHeightPx, int viewHeightPx, int barHeightPx) {
+        if (lineHeightPx <= 0 || viewHeightPx <= 0) return true;
+        int cursorBottom = (screenRow + 1) * lineHeightPx;
+        return cursorBottom > viewHeightPx - barHeightPx;
+    }
+
+    private boolean cursorUnderBar(TerminalEmulator emu) {
+        com.termux.view.TerminalView view = activity.getTerminalView();
+        if (view == null || view.mRenderer == null) return true;
+        int barHeight = scroll.getLayoutParams() != null && scroll.getLayoutParams().height > 0
+            ? scroll.getLayoutParams().height : scroll.getHeight();
+        int screenRow = emu.getCursorRow() - view.getTopRow();
+        return coversCursor(screenRow, view.mRenderer.getFontLineSpacing(),
+            view.getHeight() - view.getPaddingTop() - view.getPaddingBottom(), barHeight);
     }
 
     private SharedPreferences prefs() { return activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
@@ -88,8 +105,7 @@ public final class SuggestionBar {
 
     private void hide() {
         lastShown = "";
-        int visibility = hiddenVisibility(isEnabled(), activity.isShowingHome());
-        if (scroll.getVisibility() != visibility) scroll.setVisibility(visibility);
+        if (scroll.getVisibility() != View.GONE) scroll.setVisibility(View.GONE);
     }
 
     private void refreshNow() {
@@ -112,7 +128,7 @@ public final class SuggestionBar {
         if (suggester == null) { loadHistory(key, host); hide(); return; }
 
         List<String> items = suggester.suggest(prefix, pins(), MAX);
-        if (items.isEmpty()) { hide(); return; }
+        if (items.isEmpty() || cursorUnderBar(emu)) { hide(); return; }
         String signature = session.mHandle + "\n" + prefix + "\n" + items;
         if (signature.equals(lastShown) && scroll.getVisibility() == View.VISIBLE) return;
         lastShown = signature;
