@@ -36,7 +36,7 @@ import java.util.Set;
 /**
  * Overlay strip floating over the bottom of the terminal (just above the extra keys) showing up to 3
  * history suggestions for the current prompt. It never takes layout space, so showing/hiding it never
- * resizes the terminal; it hides itself while the cursor row lies under it.
+ * resizes the terminal; when it would cover the cursor line it moves up to sit just above it.
  */
 public final class SuggestionBar {
     private static final String PREFS = "command_suggestions";
@@ -62,27 +62,39 @@ public final class SuggestionBar {
         this.scroll = scroll;
         this.strip = strip;
         scroll.setVisibility(View.GONE);
+        // Theme surface (token colour), slightly translucent so the terminal shows through.
+        android.util.TypedValue tv = new android.util.TypedValue();
+        if (activity.getTheme().resolveAttribute(com.google.android.material.R.attr.colorSurface, tv, true)) {
+            int color = tv.resourceId != 0 ? ContextCompat.getColor(activity, tv.resourceId) : tv.data;
+            scroll.setBackgroundColor((color & 0x00FFFFFF) | 0xE6000000);
+        }
     }
 
     /**
-     * Whether an overlay of {@code barHeightPx} anchored at the bottom of a terminal view of
-     * {@code viewHeightPx} would cover the cursor line (cursor at {@code screenRow} relative to the
-     * top visible row, lines {@code lineHeightPx} tall).
+     * Vertical offset (translationY, &lt;= 0) for an overlay of {@code barHeightPx} anchored at the
+     * bottom of a terminal view of {@code viewHeightPx} so it does not cover the cursor line
+     * ({@code screenRow} relative to the top visible row, lines {@code lineHeightPx} tall):
+     * 0 when it fits at the bottom, otherwise just above the cursor line; {@code null} if there is
+     * no room above the cursor (or the view is not measured).
      */
-    static boolean coversCursor(int screenRow, int lineHeightPx, int viewHeightPx, int barHeightPx) {
-        if (lineHeightPx <= 0 || viewHeightPx <= 0) return true;
-        int cursorBottom = (screenRow + 1) * lineHeightPx;
-        return cursorBottom > viewHeightPx - barHeightPx;
+    static Integer overlayOffset(int screenRow, int lineHeightPx, int viewHeightPx, int barHeightPx) {
+        if (lineHeightPx <= 0 || viewHeightPx <= 0 || barHeightPx <= 0 || screenRow < 0) return null;
+        int cursorTop = screenRow * lineHeightPx;
+        if (cursorTop + lineHeightPx > viewHeightPx) return null; // cursor scrolled out of view
+        if (cursorTop + lineHeightPx <= viewHeightPx - barHeightPx) return 0;
+        if (cursorTop - barHeightPx < 0) return null;
+        return cursorTop - viewHeightPx;
     }
 
-    private boolean cursorUnderBar(TerminalEmulator emu) {
+    private Integer offsetFor(TerminalEmulator emu) {
         com.termux.view.TerminalView view = activity.getTerminalView();
-        if (view == null || view.mRenderer == null) return true;
+        if (view == null || view.mRenderer == null) return null;
         int barHeight = scroll.getLayoutParams() != null && scroll.getLayoutParams().height > 0
             ? scroll.getLayoutParams().height : scroll.getHeight();
         int screenRow = emu.getCursorRow() - view.getTopRow();
-        return coversCursor(screenRow, view.mRenderer.getFontLineSpacing(),
+        Integer offset = overlayOffset(screenRow, view.mRenderer.getFontLineSpacing(),
             view.getHeight() - view.getPaddingTop() - view.getPaddingBottom(), barHeight);
+        return offset == null ? null : offset - view.getPaddingBottom();
     }
 
     private SharedPreferences prefs() { return activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
@@ -128,7 +140,9 @@ public final class SuggestionBar {
         if (suggester == null) { loadHistory(key, host); hide(); return; }
 
         List<String> items = suggester.suggest(prefix, pins(), MAX);
-        if (items.isEmpty() || cursorUnderBar(emu)) { hide(); return; }
+        Integer offset = items.isEmpty() ? null : offsetFor(emu);
+        if (offset == null) { hide(); return; }
+        if (scroll.getTranslationY() != offset) scroll.setTranslationY(offset);
         String signature = session.mHandle + "\n" + prefix + "\n" + items;
         if (signature.equals(lastShown) && scroll.getVisibility() == View.VISIBLE) return;
         lastShown = signature;
