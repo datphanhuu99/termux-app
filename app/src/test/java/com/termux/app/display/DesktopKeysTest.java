@@ -2,6 +2,8 @@ package com.termux.app.display;
 
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static com.termux.app.display.DesktopKeys.Action.*;
 
 public class DesktopKeysTest {
@@ -21,5 +23,13 @@ public class DesktopKeysTest {
         assertEquals(SELECT_PREV, DesktopKeys.map(19, false, false, false, false));
         assertEquals(NONE, DesktopKeys.map(31, true, false, false, true));
         assertEquals(NONE, DesktopKeys.map(29, false, false, false, false));
+    }
+
+    @Test public void softKeyboardEventsAreRecognised() {
+        // KeyCharacterMap.VIRTUAL_KEYBOARD device and KeyEvent.FLAG_SOFT_KEYBOARD.
+        assertTrue(DesktopKeys.isSoftKeyboardEvent(-1, 0));
+        assertTrue(DesktopKeys.isSoftKeyboardEvent(5, 0x2));
+        assertFalse(DesktopKeys.isSoftKeyboardEvent(5, 0));
+        assertFalse(DesktopKeys.isSoftKeyboardEvent(0, 0x8));
     }
 }

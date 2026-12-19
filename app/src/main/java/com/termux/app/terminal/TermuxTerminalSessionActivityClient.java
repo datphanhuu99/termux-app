@@ -324,6 +324,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             mActivity.onTerminalSessionSelected(session);
         }
 
+        // Single desktop refresh per switch, after the terminal view shows the new session.
         if (controller != null) controller.onSessionsChanged();
         updateBackgroundColor();
     }

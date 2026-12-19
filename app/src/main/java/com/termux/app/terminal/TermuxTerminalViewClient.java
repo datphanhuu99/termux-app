@@ -199,6 +199,9 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         TerminalSession session = mActivity.getCurrentSession();
         if (session == null || session.getEmulator() == null) return;
         TerminalEmulator term = session.getEmulator();
+        ExternalDisplayController controller = mActivity.getExternalDisplayController();
+        if (controller != null && !controller.isTouchpadEnabled() && !e.isFromSource(InputDevice.SOURCE_MOUSE))
+            controller.onPhoneTerminalInput();
 
         String link = mActivity.getTerminalView().getTerminalLinkAt(e);
         if (link != null) {
@@ -329,8 +332,10 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
     @Override
     public boolean shouldAcceptImeText() {
+        // Text from the phone IME belongs to the phone terminal: move desktop focus back to it.
         ExternalDisplayController controller = mActivity.getExternalDisplayController();
-        return controller == null || !controller.isDesktopTerminalInputBlocked();
+        if (controller != null) controller.onPhoneTerminalInput();
+        return true;
     }
 
     @Override

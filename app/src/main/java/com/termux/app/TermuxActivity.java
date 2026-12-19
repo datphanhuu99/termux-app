@@ -15,6 +15,7 @@ import android.os.IBinder;
 import android.view.ContextMenu;
 import android.view.ContextMenu.ContextMenuInfo;
 import android.view.Gravity;
+import android.view.Display;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.Menu;
@@ -188,6 +189,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean mIsActivityRecreated = false;
 
+    /** Display to present on again once the recreated activity is connected to the service. */
+    private int mRestorePresentingDisplayId = Display.INVALID_DISPLAY;
+
     /**
      * The {@link TermuxActivity} is in an invalid state and must not be run.
      */
@@ -221,6 +225,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private static final String ARG_SHOWING_HOME = "showing_home";
     private static final String ARG_NAVIGATION_GESTURES = "navigation_gestures";
+    private static final String ARG_PRESENTING_DISPLAY_ID = "presenting_display_id";
 
     private static final String LOG_TAG = "TermuxActivity";
 
@@ -276,8 +281,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mIsOnResumeAfterOnCreate = true;
         attachments.restore(savedInstanceState);
 
-        if (savedInstanceState != null)
+        if (savedInstanceState != null) {
             mIsActivityRecreated = savedInstanceState.getBoolean(ARG_ACTIVITY_RECREATED, false);
+            // Theme/locale/font scale changes recreate the activity; resume casting afterwards.
+            mRestorePresentingDisplayId = savedInstanceState.getInt(ARG_PRESENTING_DISPLAY_ID, Display.INVALID_DISPLAY);
+        }
 
         // Delete ReportInfo serialized object files from cache older than 14 days
         ReportActivity.deleteReportInfoFilesOlderThanXDays(this, 14, false);
@@ -499,6 +507,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         attachments.save(savedInstanceState);
         savedInstanceState.putBoolean(ARG_ACTIVITY_RECREATED, true);
         savedInstanceState.putBoolean(ARG_SHOWING_HOME, mShowingHome);
+        if (mExternalDisplayController != null && mExternalDisplayController.isPresenting())
+            savedInstanceState.putInt(ARG_PRESENTING_DISPLAY_ID, mExternalDisplayController.getPresentingDisplayId());
         if (mTerminalView != null) {
             savedInstanceState.putBoolean(ARG_NAVIGATION_GESTURES, mTerminalView.isNavigationGestureEnabled());
         }
@@ -534,6 +544,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             finishActivityIfNotFinishing();
         }
         attachments.transferWhenConnected();
+        if (mRestorePresentingDisplayId != Display.INVALID_DISPLAY && mExternalDisplayController != null) {
+            mExternalDisplayController.restorePresenting(mRestorePresentingDisplayId);
+            mRestorePresentingDisplayId = Display.INVALID_DISPLAY;
+        }
     }
 
     @Override
@@ -1120,7 +1134,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!mShowingHome) {
             showHome();
         } else {
-            finishActivityIfNotFinishing();
+            super.onBackPressed();
         }
     }
 
@@ -1465,6 +1479,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mTermuxService == null) return;
         List<TermuxSession> sessions = mTermuxService.getTermuxSessions();
         if (index >= 0 && index < sessions.size()) mTermuxTerminalSessionActivityClient.setCurrentSession(sessions.get(index).getTerminalSession());
+    }
+
+    @Override public Object getSessionHandle(int index) {
+        if (mTermuxService == null) return null;
+        List<TermuxSession> sessions = mTermuxService.getTermuxSessions();
+        return index >= 0 && index < sessions.size() ? sessions.get(index).getTerminalSession() : null;
+    }
+
+    @Override public void selectSessionHandle(Object handle) {
+        if (mTermuxService == null || !(handle instanceof TerminalSession)) return;
+        if (mTermuxService.getIndexOfSession((TerminalSession) handle) < 0) return;
+        mTermuxTerminalSessionActivityClient.setCurrentSession((TerminalSession) handle);
     }
 
     @Override public List<SshHost> getSshHosts() { return SshHostStore.load(this); }

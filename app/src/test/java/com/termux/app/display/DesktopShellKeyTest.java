@@ -78,4 +78,42 @@ public class DesktopShellKeyTest {
         assertEquals(DesktopLayout.PANE_RIGHT, shell.getFocusedPane());
         TermuxAppSharedPreferences.build(activity).setCastDesktopSplit(false);
     }
+
+    @Test public void splitKeepsFilePaneAndPhoneInputRefocusesTerminal() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TermuxAppSharedPreferences.build(activity).setCastDesktopSplit(false);
+        DesktopHost host = new DesktopHost() {
+            public List<String> getSessionTitles() { return Collections.singletonList("one"); }
+            public int getCurrentSessionIndex() { return 0; }
+            public void selectSession(int index) {}
+            public List<SshHost> getSshHosts() { return Collections.emptyList(); }
+            public void onDesktopItemPlaceholder(String what) {}
+        };
+        TerminalView terminal = new TerminalView(activity, null);
+        DesktopShellView shell = new DesktopShellView(activity, terminal, host, null);
+        activity.setContentView(shell);
+        FrameLayout left = (FrameLayout) terminal.getParent();
+        ViewGroup main = (ViewGroup) left.getParent();
+        FrameLayout right = (FrameLayout) main.getChildAt(2);
+        View pane = new View(activity);
+        left.removeAllViews();
+        left.addView(pane);
+        // Split ON moves the file pane right instead of dropping it.
+        View split = find(shell, activity.getString(com.termux.R.string.desktop_split_view));
+        assertNotNull(split);
+        split.performClick();
+        assertSame(left, terminal.getParent());
+        assertSame(right, pane.getParent());
+        // Split OFF with the right pane focused keeps that pane visible on the left.
+        shell.focusPane(DesktopLayout.PANE_RIGHT);
+        find(shell, activity.getString(com.termux.R.string.desktop_split_view)).performClick();
+        assertSame(left, pane.getParent());
+        assertFalse(shell.isTerminalFocused());
+        // Typing on the phone brings the terminal back.
+        shell.focusTerminal();
+        assertTrue(shell.isTerminalFocused());
+        assertSame(left, terminal.getParent());
+        shell.release();
+        TermuxAppSharedPreferences.build(activity).setCastDesktopSplit(false);
+    }
 }

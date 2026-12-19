@@ -196,13 +196,15 @@ public final class TerminalPresentation extends Presentation {
         return mShell != null && mShell.onDesktopKey(code, ctrl, alt, shift);
     }
 
+    void focusTerminal() { if (mShell != null) mShell.focusTerminal(); }
+
     public void refreshDesktop() { if (mShell != null) mShell.refresh(); }
 
     @Override
     protected void onStop() {
         clearMousePointer();
         setTouchpadEnabled(false);
-        if (mShell != null) mShell.releaseHost();
+        if (mShell != null) mShell.release();
         mDesktopHost = null;
         mFileHost = null;
         super.onStop();

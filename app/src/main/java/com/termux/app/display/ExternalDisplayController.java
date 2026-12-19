@@ -54,6 +54,8 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
     private Typeface mTypeface = Typeface.MONOSPACE;
     private String mPresentationDisplayName;
     private boolean mDisplayListenerRegistered;
+    private boolean mDesktopMode;
+    private boolean mUserTextSize;
     private final Set<Integer> mConsumedKeys = new HashSet<>();
 
     public ExternalDisplayController(Activity activity, Typeface typeface, Runnable onGridSizeChanged) {
@@ -62,6 +64,8 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
         mInputManager = (InputManager) activity.getSystemService(Context.INPUT_SERVICE);
         mOnGridSizeChanged = onGridSizeChanged;
         if (typeface != null) mTypeface = typeface;
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(activity);
+        mDesktopMode = prefs == null || "desktop".equals(prefs.getCastMode());
         refreshDisplays(false);
     }
 
@@ -78,11 +82,11 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
     public void setDesktopFileHost(DesktopFileHost host) { mDesktopFileHost = host; }
 
     public boolean isDesktopMode() {
-        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(mActivity);
-        return prefs == null || "desktop".equals(prefs.getCastMode());
+        return mDesktopMode;
     }
 
     public void setDesktopMode(boolean desktop) {
+        mDesktopMode = desktop;
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(mActivity);
         if (prefs != null) prefs.setCastMode(desktop ? "desktop" : "terminal");
         if (isPresenting()) {
@@ -157,6 +161,11 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
         if (!isDesktopPresenting()) {
             mConsumedKeys.clear(); return false;
         }
+        // Keys typed on the phone (soft keyboard) are meant for the phone terminal.
+        if (DesktopKeys.isSoftKeyboardEvent(event.getDeviceId(), event.getFlags())) {
+            onPhoneTerminalInput();
+            return false;
+        }
         int code = event.getKeyCode();
         if (event.getAction() == KeyEvent.ACTION_UP && mConsumedKeys.remove(code)) return true;
         if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_HOME || code == KeyEvent.KEYCODE_VOLUME_UP
@@ -167,6 +176,11 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
         consumed |= isDesktopTerminalInputBlocked() || mConsumedKeys.contains(code);
         if (consumed && event.getAction() == KeyEvent.ACTION_DOWN) mConsumedKeys.add(code);
         return consumed;
+    }
+
+    /** Input typed or tapped on the phone terminal moves desktop focus back to the terminal. */
+    public void onPhoneTerminalInput() {
+        if (isDesktopPresenting() && !mPresentation.isTerminalFocused()) mPresentation.focusTerminal();
     }
 
     public boolean dispatchMouseEvent(MotionEvent event, View terminalSurface) {
@@ -236,6 +250,17 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
             .show();
     }
 
+    public int getPresentingDisplayId() {
+        return mState.getPresentingDisplayId();
+    }
+
+    /** Presents again on {@code displayId} after the activity was recreated, if it still exists. */
+    public void restorePresenting(int displayId) {
+        if (isPresenting()) return;
+        Display display = mDisplayManager.getDisplay(displayId);
+        if (display != null && display.isValid()) showOnDisplay(display);
+    }
+
     public void stopPresenting() {
         mConsumedKeys.clear();
         cancelMouseInput();
@@ -259,7 +284,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
             mTouchpadGesture.cancel();
         }
         mSession = session;
-        if (mPresentation != null) { mPresentation.attachSession(session); mPresentation.refreshDesktop(); }
+        if (mPresentation != null) mPresentation.attachSession(session);
     }
 
     public void onScreenUpdated() {
@@ -267,10 +292,12 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
     }
 
     public void increaseTextSize() {
+        mUserTextSize = true;
         applyTextSize(mState.increaseTextSize());
     }
 
     public void decreaseTextSize() {
+        mUserTextSize = true;
         applyTextSize(mState.decreaseTextSize());
     }
 
@@ -315,8 +342,7 @@ public final class ExternalDisplayController implements DisplayManager.DisplayLi
 
         try {
             DisplayMetrics metrics = mActivity.createDisplayContext(display).getResources().getDisplayMetrics();
-            int defaultTextSize = Math.round(14 * metrics.scaledDensity);
-            mState.setTextSize(defaultTextSize);
+            if (!mUserTextSize) mState.setTextSize(Math.round(14 * metrics.scaledDensity));
             TerminalPresentation presentation = new TerminalPresentation(mActivity, display, mSession,
                 mTypeface, mState.getTextSize(), mOnGridSizeChanged, isDesktopMode(), mDesktopHost, mDesktopFileHost);
             presentation.setOnDismissListener(dialog -> onPresentationDismissed(presentation));

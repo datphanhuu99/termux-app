@@ -81,8 +81,27 @@ public final class DesktopShellView extends FrameLayout {
     private void applySplit() {
         right.setVisibility(split ? VISIBLE : GONE);
         divider.setVisibility(split ? VISIBLE : GONE);
-        if (split) showTerminal();
-        else if (focusedPane == DesktopLayout.PANE_RIGHT) focusPane(DesktopLayout.PANE_LEFT);
+        if (split) {
+            // Keep a file pane shown alone on the left: move it right, terminal back to the left.
+            if (terminal.getParent() != left && left.getChildCount() > 0) moveContent(left, right);
+            if (terminal.getParent() != left && terminal.getParent() != right) showTerminal();
+        } else if (focusedPane == DesktopLayout.PANE_RIGHT) {
+            // The focused right pane becomes the single pane instead of disappearing.
+            if (right.getChildCount() > 0 && terminal.getParent() != right) moveContent(right, left);
+            focusPane(DesktopLayout.PANE_LEFT);
+        }
+    }
+    private static void moveContent(FrameLayout from, FrameLayout to) {
+        View child = from.getChildAt(0);
+        from.removeAllViews();
+        to.removeAllViews();
+        to.addView(child, new FrameLayout.LayoutParams(-1, -1));
+    }
+    /** Shows the terminal if needed and focuses its pane. */
+    public void focusTerminal() {
+        if (terminal.getParent() == right && split) { focusPane(DesktopLayout.PANE_RIGHT); return; }
+        if (terminal.getParent() != left) showTerminal();
+        focusPane(DesktopLayout.PANE_LEFT);
     }
     public void refresh() {
         rows.removeAllViews();
@@ -91,11 +110,12 @@ public final class DesktopShellView extends FrameLayout {
         List<String> sessions = host.getSessionTitles();
         int selected = host.getCurrentSessionIndex();
         for (int i = 0; i < sessions.size(); i++) {
-            final int index = i;
+            // Capture the session itself: the list may change before the row is clicked.
+            final Object session = host.getSessionHandle(i);
             row(sessions.get(i), i == selected, () -> {
                 showTerminal();
                 focusPane(DesktopLayout.PANE_LEFT);
-                if (host != null) host.selectSession(index);
+                if (host != null) host.selectSessionHandle(session);
             });
         }
         heading(R.string.desktop_files);
@@ -295,5 +315,9 @@ public final class DesktopShellView extends FrameLayout {
         }
         return true;
     }
-    public void releaseHost() { host = null; fileHost = null; panes.clear(); }
+    public void release() {
+        host = null; fileHost = null;
+        for (DesktopFilePane pane : panes.values()) pane.release();
+        panes.clear();
+    }
 }

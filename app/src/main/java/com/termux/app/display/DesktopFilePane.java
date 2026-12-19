@@ -24,7 +24,7 @@ import java.util.Locale;
 
 public final class DesktopFilePane extends LinearLayout {
     final FileBackend backend;
-    private final DesktopFileHost host;
+    private DesktopFileHost host;
     private final LinearLayout crumbs, rows, confirm;
     private final ScrollView scroll;
     private final HorizontalScrollView breadcrumb;
@@ -33,6 +33,7 @@ public final class DesktopFilePane extends LinearLayout {
     private String path = "";
     private FileCommands.Entry selected;
     private int request;
+    private boolean released;
 
     public DesktopFilePane(Context context, FileBackend backend, DesktopFileHost host) {
         super(context); this.backend = backend; this.host = host; setOrientation(VERTICAL);
@@ -76,14 +77,14 @@ public final class DesktopFilePane extends LinearLayout {
             try {
                 FileBackend.Result result = backend.run(FileCommands.list(destination.equals("~") ? "" : destination));
                 post(() -> {
-                    if (token != request) return;
+                    if (token != request || released) return;
                     if (!result.ok()) { status.setText(result.out.isEmpty() ? getString(R.string.files_error) : result.out); return; }
                     FileCommands.Listing listing = FileCommands.parse(result.out);
                     path = listing.path; selected = null; confirm.setVisibility(GONE);
                     FileCommands.sort(listing.entries, FileCommands.SORT_NAME);
                     render(listing.entries);
                 });
-            } catch (Exception e) { post(() -> { if (token == request) status.setText(e.toString()); }); }
+            } catch (Exception e) { post(() -> { if (token == request && !released) status.setText(e.toString()); }); }
         }, "DesktopFilesLoad").start();
     }
     private void render(List<FileCommands.Entry> entries) {
@@ -168,11 +169,14 @@ public final class DesktopFilePane extends LinearLayout {
     }
     private void execute(String script, Runnable success) {
         status.setText(R.string.files_working);
+        final int token = request;
         new Thread(() -> {
             try { FileBackend.Result result = backend.run(script); post(() -> {
-                if (result.ok()) { if (success != null) success.run(); refresh(); }
-                else status.setText(result.out.isEmpty() ? getString(R.string.files_error) : result.out);
-            }); } catch (Exception e) { post(() -> status.setText(e.toString())); }
+                if (result.ok() && success != null) success.run();
+                if (released) return;
+                if (result.ok()) { if (token == request) refresh(); }
+                else if (token == request) status.setText(result.out.isEmpty() ? getString(R.string.files_error) : result.out);
+            }); } catch (Exception e) { post(() -> { if (token == request && !released) status.setText(e.toString()); }); }
         }, "DesktopFilesCommand").start();
     }
     public void deleteSelection() {
@@ -198,4 +202,6 @@ public final class DesktopFilePane extends LinearLayout {
         });
     }
     public void refresh() { load(path); }
+    /** Drops the host and ignores results of background work still running. */
+    void release() { released = true; host = null; request++; }
 }
