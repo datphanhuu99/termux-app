@@ -1,6 +1,8 @@
 package com.termux.app.display;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
@@ -37,6 +39,8 @@ public final class DesktopFilePane extends LinearLayout {
     private int request;
     private boolean released;
     private final LastDirStore lastDirs;
+    // View.post from a worker thread races with attach (the action can be lost); always use the main looper.
+    private final Handler ui = new Handler(Looper.getMainLooper());
 
     public DesktopFilePane(Context context, FileBackend backend, DesktopFileHost host) {
         super(context); this.backend = backend; this.host = host; setOrientation(VERTICAL);
@@ -81,7 +85,7 @@ public final class DesktopFilePane extends LinearLayout {
         new Thread(() -> {
             try {
                 FileBackend.Result result = backend.run(FileCommands.list(destination.equals("~") ? "" : destination));
-                post(() -> {
+                ui.post(() -> {
                     if (token != request || released) return;
                     if (!result.ok() && !destination.isEmpty() && destination.equals(lastDirs.path(backend.key()))) {
                         // TMX-71: remembered folder is gone; fall back like the phone browser does.
@@ -98,7 +102,7 @@ public final class DesktopFilePane extends LinearLayout {
                     lastDirs.remember(backend.key(), backend instanceof RemoteFileBackend
                         ? SshHostCodec.encode(Collections.singletonList(((RemoteFileBackend) backend).host())) : null, path, 0);
                 });
-            } catch (Exception e) { post(() -> { if (token == request && !released) status.setText(e.toString()); }); }
+            } catch (Exception e) { ui.post(() -> { if (token == request && !released) status.setText(e.toString()); }); }
         }, "DesktopFilesLoad").start();
     }
     private void render(List<FileCommands.Entry> entries) {
@@ -185,12 +189,12 @@ public final class DesktopFilePane extends LinearLayout {
         status.setText(R.string.files_working);
         final int token = request;
         new Thread(() -> {
-            try { FileBackend.Result result = backend.run(script); post(() -> {
+            try { FileBackend.Result result = backend.run(script); ui.post(() -> {
                 if (result.ok() && success != null) success.run();
                 if (released) return;
                 if (result.ok()) { if (token == request) refresh(); }
                 else if (token == request) status.setText(result.out.isEmpty() ? getString(R.string.files_error) : result.out);
-            }); } catch (Exception e) { post(() -> { if (token == request && !released) status.setText(e.toString()); }); }
+            }); } catch (Exception e) { ui.post(() -> { if (token == request && !released) status.setText(e.toString()); }); }
         }, "DesktopFilesCommand").start();
     }
     public void deleteSelection() {
