@@ -1188,12 +1188,73 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         menu.add(Menu.NONE, CONTEXT_MENU_REPORT_ID, Menu.NONE, R.string.action_report_issue);
     }
 
-    public void copyTerminalText(String text, String toast) {
+    private void copyTerminalText(String text, String toast, boolean showCount) {
         if (text == null) return;
         String clipboardText = DataUtils.getTruncatedCommandOutput(text,
             DataUtils.TRANSACTION_SIZE_LIMIT_IN_BYTES, true, false, false);
-        ShareUtils.copyTextToClipboard(this, clipboardText, toast);
         RECENT_CLIPBOARD.record(clipboardText);
+        if (writeClipboard(clipboardText)) {
+            if (toast != null && !toast.isEmpty()) Toast.makeText(this, toast, Toast.LENGTH_SHORT).show();
+            else if (showCount) Toast.makeText(this,
+                getString(R.string.msg_osc52_copied, clipboardText.length()), Toast.LENGTH_SHORT).show();
+        } else {
+            offerManualCopy(clipboardText);
+        }
+    }
+
+    /** OSC 52 copy: same as {@link #copyTerminalText(String, String)} plus a short "copied (n chars)" toast. */
+    public void copyTerminalTextFromOsc52(String text) {
+        copyTerminalText(text, null, true);
+    }
+
+    public void copyTerminalText(String text, String toast) {
+        copyTerminalText(text, toast, false);
+    }
+
+    /**
+     * setPrimaryClip then read it back: some ROMs (ColorOS) silently drop background/automatic
+     * writes or throw. Returns false if the write is known not to have landed.
+     */
+    private boolean writeClipboard(String text) {
+        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (cm == null) return false;
+        try {
+            cm.setPrimaryClip(android.content.ClipData.newPlainText(null, text));
+        } catch (RuntimeException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "setPrimaryClip failed", e);
+            return false;
+        }
+        boolean canRead = hasWindowFocus();
+        CharSequence back = null;
+        if (canRead) {
+            try {
+                android.content.ClipData clip = cm.getPrimaryClip();
+                if (clip != null && clip.getItemCount() > 0) back = clip.getItemAt(0).coerceToText(this);
+            } catch (RuntimeException ignored) {}
+        }
+        return RecentClipboard.landed(text, back, canRead);
+    }
+
+    /** Copy was blocked: let the user retry with a real tap (user gesture) and explain once how to allow it. */
+    private void offerManualCopy(String text) {
+        View anchor = findViewById(R.id.activity_termux_root_relative_layout);
+        if (anchor == null) return;
+        com.google.android.material.snackbar.Snackbar bar = com.google.android.material.snackbar.Snackbar
+            .make(anchor, R.string.msg_clipboard_blocked, com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+            .setAction(R.string.action_tap_to_copy, v -> {
+                if (writeClipboard(text)) Toast.makeText(this,
+                    getString(R.string.msg_osc52_copied, text.length()), Toast.LENGTH_SHORT).show();
+                else Toast.makeText(this, R.string.msg_clipboard_still_blocked, Toast.LENGTH_LONG).show();
+            });
+        bar.show();
+        android.content.SharedPreferences prefs = getSharedPreferences("clipboard_hint", MODE_PRIVATE);
+        if (!prefs.getBoolean("shown", false)) {
+            prefs.edit().putBoolean("shown", true).apply();
+            new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setMessage(R.string.msg_clipboard_blocked_hint)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+        }
     }
 
     public void showRecentClipboard() {

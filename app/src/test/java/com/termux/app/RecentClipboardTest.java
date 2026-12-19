@@ -24,4 +24,12 @@ public class RecentClipboardTest {
         assertEquals(expected, snapshot);
         assertEquals("new copy", history.snapshot().get(0));
     }
+
+    @org.junit.Test public void clipboardWriteIsVerifiedByReadBack() {
+        org.junit.Assert.assertTrue(RecentClipboard.landed("abc", "abc", true));
+        org.junit.Assert.assertFalse(RecentClipboard.landed("abc", null, true));
+        org.junit.Assert.assertFalse(RecentClipboard.landed("abc", "old", true));
+        // Not focused: cannot read back, assume it landed.
+        org.junit.Assert.assertTrue(RecentClipboard.landed("abc", null, false));
+    }
 }

@@ -202,7 +202,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         if (!mActivity.isVisible() || session != mActivity.getCurrentSession()) return;
         if (mActivity.getProperties().isOsc52ClipboardDisabled()) return;
 
-        mActivity.copyTerminalText(text, null);
+        mActivity.copyTerminalTextFromOsc52(text);
     }
 
     @Override

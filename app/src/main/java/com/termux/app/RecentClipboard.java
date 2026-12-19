@@ -10,6 +10,15 @@ final class RecentClipboard {
     // List methods, which the desugar runtime lacks -> NoSuchMethodError crash on copy.
     private final ArrayList<String> entries = new ArrayList<>();
 
+    /**
+     * Whether a clipboard write is confirmed by reading it back. {@code readBack} is only trusted
+     * when the app could read the clipboard (focused); otherwise the write is assumed to have landed.
+     */
+    static boolean landed(String written, CharSequence readBack, boolean canRead) {
+        if (!canRead) return true;
+        return readBack != null && readBack.toString().equals(written);
+    }
+
     void record(String text) {
         if (text == null || text.isEmpty()) return;
 

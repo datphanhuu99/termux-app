@@ -455,4 +455,9 @@
     <string-array name="cast_mode_entries"><item>@string/cast_desktop</item><item>@string/cast_terminal</item></string-array>
     <string-array name="cast_mode_values"><item>desktop</item><item>terminal</item></string-array>
     <string name="desktop_file_transfer_close">Press Enter to close.</string>
+    <string name="msg_osc52_copied">Copied (%1$d chars)</string>
+    <string name="msg_clipboard_blocked">Clipboard write was blocked by the system</string>
+    <string name="action_tap_to_copy">Tap to copy</string>
+    <string name="msg_clipboard_still_blocked">Still blocked. Allow clipboard access for Termux in system privacy settings.</string>
+    <string name="msg_clipboard_blocked_hint">The system blocked Termux from writing to the clipboard, so copied text stays inside the app. On ColorOS/Oppo open Settings → Privacy → Permission manager (or App management → Termux → Permissions) and allow Clipboard / "Read and write clipboard" for Termux. Until then, tap "Tap to copy" when it appears.</string>
 </resources>
