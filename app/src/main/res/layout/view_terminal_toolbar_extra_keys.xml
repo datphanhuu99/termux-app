@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <HorizontalScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/terminal_toolbar_extra_keys_scroll"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -35,7 +36,7 @@
                 android:contentDescription="@string/action_toggle_keep_screen_on"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_terminal_screen_on"
-                android:tint="@color/terminal_toolbar_icon_tint" />
+                app:tint="@color/terminal_toolbar_icon_tint" />
 
             <ImageButton
                 android:id="@+id/terminal_amux_tabs_button"
@@ -47,7 +48,7 @@
                 android:contentDescription="@string/amux_tabs"
                 android:scaleType="centerInside"
                 android:src="@drawable/ic_terminal_tabs"
-                android:tint="@color/terminal_toolbar_icon_tint"
+                app:tint="@color/terminal_toolbar_icon_tint"
                 android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>

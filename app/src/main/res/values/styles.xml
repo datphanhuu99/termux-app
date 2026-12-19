@@ -7,7 +7,6 @@
     </style>
 
     <style name="TermuxTerminalLinkDialog" parent="@android:style/Theme.Material.Dialog.Alert">
-        <item name="android:colorBackgroundFloating">#1e1e2e</item>
         <item name="android:colorAccent">#89b4fa</item>
     </style>
 

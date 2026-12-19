@@ -65,27 +65,43 @@ public final class RemoteToolsInstaller {
         log.getParentFile().mkdirs();
         ProcessBuilder builder = new ProcessBuilder(Arrays.asList(
             TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/bash", "-c",
-            "o='-o Dpkg::Options::=--force-confold'; pkg install -y $o android-tools; "
+            // Redirect in the shell: ProcessBuilder.redirectOutput(File) needs API 26.
+            "exec >\"$INSTALL_LOG\" 2>&1; "
+                + "o='-o Dpkg::Options::=--force-confold'; pkg install -y $o android-tools; "
                 // Termux does not support partial upgrades: a fresh adb may need newer libs
                 // (e.g. libc++). Upgrade its dependencies, then everything, until adb runs.
                 + "adb version >/dev/null 2>&1 && exit 0; "
                 + "apt-get install -y $o --only-upgrade $(apt-cache depends android-tools | awk '/Depends:/{print $2}'); "
                 + "adb version >/dev/null 2>&1 && exit 0; "
                 + "pkg upgrade -y $o; adb version"))
-            .redirectErrorStream(true)
-            .redirectOutput(log);
+            .redirectErrorStream(true);
         builder.environment().clear();
         builder.environment().putAll(new TermuxShellEnvironment().getEnvironment(app, false));
         builder.environment().put("DEBIAN_FRONTEND", "noninteractive");
+        builder.environment().put("INSTALL_LOG", log.getAbsolutePath());
         builder.directory(new File(TermuxConstants.TERMUX_HOME_DIR_PATH));
         Process process = builder.start();
         process.getOutputStream().close();
-        if (!process.waitFor(10, TimeUnit.MINUTES)) {
+        if (!waitFor(process, TimeUnit.MINUTES.toMillis(10))) {
             process.destroy();
             Logger.logError(LOG_TAG, "android-tools install timed out");
             return;
         }
         Logger.logInfo(LOG_TAG, "android-tools install exit " + process.exitValue() + ", log: " + log);
+    }
+
+    /** Process.waitFor(long, TimeUnit) needs API 26; poll instead. */
+    private static boolean waitFor(Process process, long timeoutMs) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        while (true) {
+            try {
+                process.exitValue();
+                return true;
+            } catch (IllegalThreadStateException running) {
+                if (System.currentTimeMillis() >= deadline) return false;
+                Thread.sleep(500);
+            }
+        }
     }
 
     private static void installScript(Context app) throws IOException {

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- android:colorBackgroundFloating needs API 23. -->
+    <style name="TermuxTerminalLinkDialog" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorBackgroundFloating">#1e1e2e</item>
+        <item name="android:colorAccent">#89b4fa</item>
+    </style>
+
+</resources>
