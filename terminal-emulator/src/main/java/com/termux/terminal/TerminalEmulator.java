@@ -1,6 +1,5 @@
 package com.termux.terminal;
 
-import android.util.Base64;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -2691,6 +2690,9 @@ public final class TerminalEmulator {
             clearTerminalControlArgs();
             clearOscTypeVariables();
             finishSequence();
+        } else if (!afterEscape && (b == '\n' || b == '\r')) {
+            // Some tools wrap base64 output (e.g. `base64` without -w0); ignore the line breaks.
+            return;
         } else if (mDiscardOscClipboard || afterEscape || (b < 32 && b != 27) || b == 127
             || (b != 27 && mTerminalControlArgs.length() >= OSC_CLIPBOARD_MAX_LENGTH)) {
             // Consume malformed or oversized data until the string ends.
@@ -2874,18 +2876,8 @@ public final class TerminalEmulator {
                 }
                 break;
             case 52: // Write selection data. Clipboard reads are unsupported.
-                int separator = textParameter.indexOf(';');
-                if (separator < 0) break;
-                String payload = textParameter.substring(separator + 1);
-                if (!payload.matches("[A-Za-z0-9+/]*={0,2}")) break;
-
-                byte[] decoded;
-                try {
-                    decoded = Base64.decode(payload, Base64.DEFAULT);
-                } catch (IllegalArgumentException e) {
-                    break;
-                }
-                mSession.onCopyTextToClipboard(new String(decoded, StandardCharsets.UTF_8));
+                String clipboardText = OscClipboard.decode(textParameter);
+                if (clipboardText != null) mSession.onCopyTextToClipboard(clipboardText);
                 break;
             case 104:
                 // "104;$c" → Reset Color Number $c. It is reset to the color specified by the corresponding X

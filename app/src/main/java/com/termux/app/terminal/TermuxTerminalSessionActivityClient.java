@@ -200,6 +200,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     @Override
     public void onCopyTextToClipboard(@NonNull TerminalSession session, String text) {
         if (!mActivity.isVisible() || session != mActivity.getCurrentSession()) return;
+        if (mActivity.getProperties().isOsc52ClipboardDisabled()) return;
 
         mActivity.copyTerminalText(text, null);
     }

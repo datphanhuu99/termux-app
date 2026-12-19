@@ -143,6 +143,9 @@ public final class TermuxPropertyConstants {
     /** Defines the key for whether url links in terminal transcript will automatically open on click or on tap */
     public static final String KEY_TERMINAL_ONCLICK_URL_OPEN =  "terminal-onclick-url-open"; // Default: "terminal-onclick-url-open"
 
+    /** Defines the key for whether OSC 52 clipboard writes from terminal programs are ignored */
+    public static final String KEY_DISABLE_OSC52_CLIPBOARD =  "disable-osc52-clipboard"; // Default: "disable-osc52-clipboard"
+
 
 
     /** Defines the key for whether to use black UI */
@@ -395,6 +398,7 @@ public final class TermuxPropertyConstants {
     public static final Set<String> TERMUX_APP_PROPERTIES_LIST = new HashSet<>(Arrays.asList(
         /* boolean */
         KEY_DISABLE_FILE_SHARE_RECEIVER,
+        KEY_DISABLE_OSC52_CLIPBOARD,
         KEY_DISABLE_FILE_VIEW_RECEIVER,
         KEY_DISABLE_HARDWARE_KEYBOARD_SHORTCUTS,
         KEY_DISABLE_TERMINAL_SESSION_CHANGE_TOAST,
@@ -444,6 +448,7 @@ public final class TermuxPropertyConstants {
      */
     public static final Set<String> TERMUX_DEFAULT_FALSE_BOOLEAN_BEHAVIOUR_PROPERTIES_LIST = new HashSet<>(Arrays.asList(
         KEY_DISABLE_FILE_SHARE_RECEIVER,
+        KEY_DISABLE_OSC52_CLIPBOARD,
         KEY_DISABLE_FILE_VIEW_RECEIVER,
         KEY_DISABLE_HARDWARE_KEYBOARD_SHORTCUTS,
         KEY_DISABLE_TERMINAL_SESSION_CHANGE_TOAST,

@@ -46,8 +46,15 @@ public class OscClipboardTest {
 
     @Test
     public void controlBytesInMalformedPayloadDoNotAffectTheTerminalOrClipboard() {
-        append("A\033]52;c;aGVs\r\nbG8=\007B");
+        append("A\033]52;c;aGVs\001bG8=\007B");
         assertEquals(0, copies.size());
+        assertEquals("AB", emulator.getSelectedText(0, 0, 79, 0));
+    }
+
+    @Test
+    public void lineBreaksInsideBase64AreIgnored() {
+        append("A\033]52;c;aGVs\r\nbG8=\007B");
+        assertEquals(Arrays.asList("hello"), copies);
         assertEquals("AB", emulator.getSelectedText(0, 0, 79, 0));
     }
 
