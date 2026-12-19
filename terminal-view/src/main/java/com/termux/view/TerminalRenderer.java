@@ -100,7 +100,7 @@ public final class TerminalRenderer {
             final int charsUsedInLine = lineObject.getSpaceUsed();
 
             if (detectLinks && (linkLine == null || row > linkLine.lastRow)) {
-                linkLine = new TerminalLinkLine(mEmulator, row, client);
+                linkLine = new TerminalLinkLine(mEmulator, row, client::findTerminalLinks);
                 linkIndex = 0;
             }
 
@@ -157,6 +157,7 @@ public final class TerminalRenderer {
                     }
                     insideLink = linkIndex < linkLine.ranges.size() && offset >= linkLine.ranges.get(linkIndex)[0];
                 }
+                if (detectLinks && !insideLink) insideLink = lineObject.getLink(column) != null; // OSC 8
 
                 int chatColor = highlightChat ? mChatHighlight.colorAt(currentCharIndex) : 0;
                 if (insideLink && chatColor == 0) chatColor = TerminalChatHighlight.ACCENT;

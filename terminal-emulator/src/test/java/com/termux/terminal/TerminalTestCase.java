@@ -20,6 +20,12 @@ public abstract class TerminalTestCase extends TestCase {
 		final ByteArrayOutputStream baos = new ByteArrayOutputStream();
 		public final List<ChangedTitle> titleChanges = new ArrayList<>();
 		public final List<String> clipboardPuts = new ArrayList<>();
+		public final List<String> openRequests = new ArrayList<>();
+
+		@Override
+		public void onOpenRequest(String target) {
+			openRequests.add(target);
+		}
 		public int bellsRung = 0;
 		public int colorsChanged = 0;
 

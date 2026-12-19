@@ -5,6 +5,7 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 
@@ -75,5 +76,31 @@ public class TermuxUrlUtilsTest {
         assertEquals(Arrays.asList("https://example.org/a", "https://example.org/b"),
             new ArrayList<>(TermuxUrlUtils.extractUrls(
                 "https://example.org/a. https://example.org/b https://example.org/a")));
+    }
+
+    @Test
+    public void stripsCompilerLineSuffix() {
+        assertEquals("src/x.c", TermuxUrlUtils.stripLineSuffix("src/x.c:42"));
+        assertEquals("src/x.c", TermuxUrlUtils.stripLineSuffix("src/x.c:42:7"));
+        assertEquals("/a/b.txt", TermuxUrlUtils.stripLineSuffix("/a/b.txt"));
+    }
+
+    @Test
+    public void remoteBrowseDirectoryOpensParentFolder() {
+        assertEquals("/var/log", TermuxUrlUtils.remoteBrowseDirectory("/var/log/syslog"));
+        assertEquals("/", TermuxUrlUtils.remoteBrowseDirectory("/etc"));
+        assertEquals("projects/amux", TermuxUrlUtils.remoteBrowseDirectory("~/projects/amux/README.md"));
+        assertEquals("src", TermuxUrlUtils.remoteBrowseDirectory("./src/main.c"));
+        assertEquals("", TermuxUrlUtils.remoteBrowseDirectory("README.md"));
+        assertEquals("", TermuxUrlUtils.remoteBrowseDirectory("~"));
+    }
+
+    @Test
+    public void findsPathWithLineSuffixAndUrlsInJoinedWrappedText() {
+        String text = "error at src/x.c:42: boom https://example.org/very/long/path";
+        List<int[]> links = TermuxUrlUtils.findLinks(text);
+        assertEquals(2, links.size());
+        assertEquals("src/x.c:42", text.substring(links.get(0)[0], links.get(0)[1]));
+        assertEquals("https://example.org/very/long/path", text.substring(links.get(1)[0], links.get(1)[1]));
     }
 }

@@ -64,4 +64,34 @@ public class OscClipboardParseTest extends TerminalTestCase {
         enterString("\033]52;c;?\007");
         assertTrue(mOutput.clipboardPuts.isEmpty());
     }
+
+    public void testOsc8HyperlinkIsStoredPerCell() {
+        withTerminalSized(20, 3);
+        enterString("a \033]8;id=1;https://example.org/x\033\\link\033]8;;\033\\ b");
+        TerminalBuffer screen = mTerminal.getScreen();
+        TerminalRow row = screen.allocateFullLineIfNecessary(screen.externalToInternalRow(0));
+        assertNull(row.getLink(0));
+        for (int i = 2; i < 6; i++) assertEquals("https://example.org/x", row.getLink(i));
+        assertNull(row.getLink(7));
+        enterString("\033[1;3HX");
+        assertNull(row.getLink(2));
+        assertEquals("https://example.org/x", row.getLink(3));
+    }
+
+    public void testOsc8LinkClearedByReset() {
+        withTerminalSized(20, 3);
+        enterString("\033]8;;https://example.org\007");
+        mTerminal.reset();
+        enterString("plain");
+        TerminalBuffer screen = mTerminal.getScreen();
+        assertNull(screen.allocateFullLineIfNecessary(screen.externalToInternalRow(0)).getLink(0));
+    }
+
+    public void testOsc777OpenRequest() {
+        withTerminalSized(10, 3);
+        enterString("\033]777;amux-open;https://example.org/a b\007");
+        enterString("\033]777;notify;title;body\007");
+        enterString("\033]777;amux-open;\007");
+        assertEquals(Arrays.asList("https://example.org/a b"), mOutput.openRequests);
+    }
 }

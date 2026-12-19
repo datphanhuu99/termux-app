@@ -46,6 +46,10 @@ import com.termux.terminal.KeyHandler;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 
+import com.termux.app.files.FileBrowserActivity;
+import com.termux.app.ssh.SshHost;
+import com.termux.app.ssh.SshHostCodec;
+
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -237,7 +241,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         return TermuxUrlUtils.findLinks(text);
     }
 
-    private void showTerminalLinkActions(String link, TerminalSession session) {
+    public void showTerminalLinkActions(String link, TerminalSession session) {
         Uri uri = Uri.parse(link);
         int schemeEnd = link.indexOf("://");
         String scheme = schemeEnd > 0 && link.indexOf('/') == schemeEnd + 1 ? uri.getScheme() : null;
@@ -272,6 +276,18 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     }
 
     private void handleTerminalFile(String link, Uri fileUri, TerminalSession session, boolean share) {
+        SshHost host = mActivity.getSshHost(session);
+        if (host != null) {
+            // The path is on the SSH host: browse it over SFTP.
+            String remote = fileUri == null ? link : fileUri.getPath();
+            if (remote == null) remote = "";
+            remote = TermuxUrlUtils.stripLineSuffix(remote);
+            mActivity.startActivity(new Intent(mActivity, FileBrowserActivity.class)
+                .putExtra(FileBrowserActivity.EXTRA_HOST, SshHostCodec.encode(Collections.singletonList(host)))
+                .putExtra(FileBrowserActivity.EXTRA_LOCAL_PATH, TermuxUrlUtils.remoteBrowseDirectory(remote)));
+            return;
+        }
+        if (fileUri == null) link = TermuxUrlUtils.stripLineSuffix(link);
         File file;
         if (fileUri != null) {
             String authority = fileUri.getAuthority();

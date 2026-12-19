@@ -314,6 +314,11 @@ public final class TerminalEmulator {
     private static final int OSC_CLIPBOARD_MAX_LENGTH = 100 * 1024 + 10;
     private boolean mDiscardOscClipboard;
 
+    static final int MAX_HYPERLINK_LENGTH = 4096;
+    static final String OPEN_REQUEST_PREFIX = "amux-open;";
+    /** The OSC 8 hyperlink applied to printed cells, or null. */
+    private String mHyperlink;
+
 
     /**
      * If `true`, then `processCodePoint()` will directly call `doDcs()` as a fast path
@@ -2875,6 +2880,17 @@ public final class TerminalEmulator {
                     }
                 }
                 break;
+            case 8: // Hyperlink: "8;params;URI", empty URI ends the link.
+                int paramsEnd = textParameter.indexOf(';');
+                String uri = paramsEnd < 0 ? "" : textParameter.substring(paramsEnd + 1);
+                mHyperlink = uri.isEmpty() || uri.length() > MAX_HYPERLINK_LENGTH ? null : uri;
+                break;
+            case 777: // rxvt extension namespace: "777;amux-open;TARGET" asks to open a URL/path.
+                if (textParameter.startsWith(OPEN_REQUEST_PREFIX)) {
+                    String target = textParameter.substring(OPEN_REQUEST_PREFIX.length()).trim();
+                    if (!target.isEmpty() && target.length() <= MAX_HYPERLINK_LENGTH) mSession.onOpenRequest(target);
+                }
+                break;
             case 52: // Write selection data. Clipboard reads are unsupported.
                 String clipboardText = OscClipboard.decode(textParameter);
                 if (clipboardText != null) mSession.onCopyTextToClipboard(clipboardText);
@@ -3449,6 +3465,10 @@ public final class TerminalEmulator {
         // TODO: Check if there are thread synchronization issues with mCursorCol and mCursorRow, possibly causing others bugs too.
         if (column < 0) column = 0;
         mScreen.setChar(column, mCursorRow, codePoint, getStyle());
+        if (mHyperlink != null) {
+            TerminalRow linkRow = mScreen.allocateFullLineIfNecessary(mScreen.externalToInternalRow(mCursorRow));
+            for (int i = 0; i < Math.max(1, displayWidth) && column + i < mColumns; i++) linkRow.setLink(column + i, mHyperlink);
+        }
 
         if (autoWrap && displayWidth > 0)
             mAboutToAutoWrap = (mCursorCol == mRightMargin - displayWidth);
@@ -3507,6 +3527,7 @@ public final class TerminalEmulator {
 
     /** Reset terminal state so user can interact with it regardless of present state. */
     public void reset() {
+        mHyperlink = null;
         setCursorStyle();
         mArgIndex = 0;
         mContinueSequence = false;

@@ -21,6 +21,9 @@ public abstract class TerminalOutput {
     /** Notify the terminal client that text should be copied to clipboard. */
     public abstract void onCopyTextToClipboard(String text);
 
+    /** A program asked to open a URL or path (OSC 777;amux-open). Ignored by default. */
+    public void onOpenRequest(String target) {}
+
     /** Notify the terminal client that text should be pasted from clipboard. */
     public abstract void onPasteTextFromClipboard();
 

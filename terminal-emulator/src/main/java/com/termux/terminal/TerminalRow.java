@@ -51,6 +51,8 @@ public final class TerminalRow {
     boolean mHasNonOneWidthOrSurrogateChars;
     /** If this row has a {@link TerminalBitmap}. Used for performance only. */
     public boolean mHasTerminalBitmap;
+    /** OSC 8 hyperlink target per column, allocated on first use. */
+    private String[] mLinks;
 
     /** Construct a blank row (containing only whitespace, ' ') with a specified style. */
     public TerminalRow(int columns, long style) {
@@ -83,6 +85,7 @@ public final class TerminalRow {
                 latestNonCombiningWidth = w;
             }
             setChar(destinationX, codePoint, line.getStyle(sourceX1));
+            if (line.mLinks != null) setLink(destinationX, line.getLink(sourceX1));
         }
     }
 
@@ -149,6 +152,21 @@ public final class TerminalRow {
         mSpaceUsed = mColumns;
         mHasNonOneWidthOrSurrogateChars = false;
         mHasTerminalBitmap = false;
+        mLinks = null;
+    }
+
+    /** The OSC 8 hyperlink at column, or null. */
+    public String getLink(int column) {
+        return mLinks == null || column < 0 || column >= mColumns ? null : mLinks[column];
+    }
+
+    public void setLink(int column, String link) {
+        if (column < 0 || column >= mColumns) return;
+        if (mLinks == null) {
+            if (link == null) return;
+            mLinks = new String[mColumns];
+        }
+        mLinks[column] = link;
     }
 
     // https://github.com/steven676/Android-Terminal-Emulator/commit/9a47042620bec87617f0b4f5d50568535668fe26
@@ -157,6 +175,7 @@ public final class TerminalRow {
             throw new IllegalArgumentException("TerminalRow.setChar(): columnToSet=" + columnToSet + ", codePoint=" + codePoint + ", style=" + style);
 
         mStyle[columnToSet] = style;
+        if (mLinks != null) mLinks[columnToSet] = null;
 
         if (!mHasTerminalBitmap && TextStyle.isTerminalBitmap(style)) {
             mHasTerminalBitmap = true;

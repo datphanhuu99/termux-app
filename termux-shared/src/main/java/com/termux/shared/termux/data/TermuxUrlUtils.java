@@ -140,6 +140,30 @@ public class TermuxUrlUtils {
         return links;
     }
 
+    /** Drop a trailing ":line" or ":line:col" from a compiler-style path. */
+    public static String stripLineSuffix(String path) {
+        return path.replaceFirst(":\\d+(?::\\d+)?$", "");
+    }
+
+    /**
+     * The folder to open in the SFTP browser for a path printed on an SSH host: the parent of the
+     * path (it is usually a file, and the parent always exists). Absolute paths stay absolute;
+     * "~/" and relative paths become relative to the remote home ("" is home), since the shell's
+     * remote working directory is unknown here.
+     */
+    public static String remoteBrowseDirectory(String path) {
+        if (path == null) return "";
+        String p = path.trim();
+        if (p.equals("~") || p.equals("~/")) return "";
+        if (p.startsWith("~/")) p = p.substring(2);
+        while (p.startsWith("./")) p = p.substring(2);
+        while (p.length() > 1 && p.endsWith("/")) p = p.substring(0, p.length() - 1);
+        int slash = p.lastIndexOf('/');
+        if (slash < 0) return "";
+        if (slash == 0) return "/";
+        return p.substring(0, slash);
+    }
+
     private static int trimTrailingPunctuation(String text, int start, int end) {
         int parentheses = 0;
         int brackets = 0;

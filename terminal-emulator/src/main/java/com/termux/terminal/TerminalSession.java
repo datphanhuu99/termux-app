@@ -284,6 +284,11 @@ public final class TerminalSession extends TerminalOutput {
     }
 
     @Override
+    public void onOpenRequest(String target) {
+        mClient.onOpenRequest(this, target);
+    }
+
+    @Override
     public void onPasteTextFromClipboard() {
         mClient.onPasteTextFromClipboard(this);
     }

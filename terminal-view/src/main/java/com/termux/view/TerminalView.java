@@ -39,6 +39,7 @@ import androidx.annotation.RequiresApi;
 
 import com.termux.terminal.KeyHandler;
 import com.termux.terminal.TerminalBuffer;
+import com.termux.terminal.TerminalRow;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 import com.termux.view.textselection.TextSelectionCursorController;
@@ -176,6 +177,11 @@ public final class TerminalView extends View {
             public boolean onUp(MotionEvent event) {
                 mScrollRemainder = 0.0f;
                 if (mEmulator != null && mEmulator.isMouseTrackingActive() && !event.isFromSource(InputDevice.SOURCE_MOUSE) && !isSelectingText() && !scrolledWithFinger) {
+                    if (getTerminalLinkAt(event) != null) {
+                        // Tapping a link opens it instead of clicking in the program.
+                        mClient.onSingleTapUp(event);
+                        return true;
+                    }
                     // Quick event processing when mouse tracking is active - do not wait for check of double tapping
                     // for zooming.
                     sendMouseEventCode(event, TerminalEmulator.MOUSE_LEFT_BUTTON, true);
@@ -775,9 +781,13 @@ public final class TerminalView extends View {
         stopTextSelectionMode();
     }
 
-    /** Return the link under the tap, including any parts on adjacent wrapped rows. */
+    /**
+     * Return the link under the tap: the cell's OSC 8 hyperlink, or a URL/path detected in the
+     * text, including parts on adjacent wrapped rows. Works while mouse tracking is active too
+     * (amux/tmux with mouse on), so links stay tappable there.
+     */
     public String getTerminalLinkAt(MotionEvent event) {
-        if (mEmulator == null || mEmulator.isMouseTrackingActive() || !mClient.shouldDetectTerminalLinks()
+        if (mEmulator == null || !mClient.shouldDetectTerminalLinks()
             || event.getX() < 0 || event.getY() < mRenderer.mFontLineSpacingAndAscent) return null;
 
         int[] cell = getColumnAndRow(event, true);
@@ -787,9 +797,11 @@ public final class TerminalView extends View {
             || row >= mTopRow + mEmulator.mRows) return null;
 
         TerminalBuffer screen = mEmulator.getScreen();
-        int charIndex = screen.allocateFullLineIfNecessary(screen.externalToInternalRow(row))
-            .findStartOfColumn(column);
-        return new TerminalLinkLine(mEmulator, row, mClient).linkAt(row, charIndex);
+        TerminalRow line = screen.allocateFullLineIfNecessary(screen.externalToInternalRow(row));
+        String hyperlink = line.getLink(column);
+        if (hyperlink != null) return hyperlink;
+        int charIndex = line.findStartOfColumn(column);
+        return new TerminalLinkLine(mEmulator, row, mClient::findTerminalLinks).linkAt(row, charIndex);
     }
 
     /** Send a single mouse event code to the terminal. */

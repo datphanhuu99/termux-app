@@ -206,6 +206,13 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     }
 
     @Override
+    public void onOpenRequest(@NonNull TerminalSession session, @NonNull String target) {
+        // Sent by amux-open on an SSH host; always confirm through the link dialog.
+        if (!mActivity.isVisible() || session != mActivity.getCurrentSession()) return;
+        mActivity.getTermuxTerminalViewClient().showTerminalLinkActions(target, session);
+    }
+
+    @Override
     public void onPasteTextFromClipboard(@Nullable TerminalSession session) {
         if (!mActivity.isVisible()) return;
 

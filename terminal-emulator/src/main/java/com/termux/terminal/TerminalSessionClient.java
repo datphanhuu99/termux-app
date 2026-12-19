@@ -20,6 +20,9 @@ public interface TerminalSessionClient {
 
     void onPasteTextFromClipboard(@Nullable TerminalSession session);
 
+    /** A program asked to open a URL or path, e.g. amux-open over SSH. */
+    default void onOpenRequest(@NonNull TerminalSession session, @NonNull String target) {}
+
     void onBell(@NonNull TerminalSession session);
 
     void onColorsChanged(@NonNull TerminalSession session);
