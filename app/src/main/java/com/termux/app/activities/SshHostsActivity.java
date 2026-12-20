@@ -1,6 +1,5 @@
 package com.termux.app.activities;
 
-import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -22,7 +21,13 @@ import android.widget.TextView;
 import android.widget.ScrollView;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.termux.app.ssh.SshHostEditor;
 
 import com.termux.R;
 import com.termux.app.attachment.AttachmentFiles;
@@ -72,27 +77,52 @@ public class SshHostsActivity extends AppCompatActivity {
             String path = savedInstanceState.getString(STATE_STAGED_PATH);
             if (!staged.isEmpty() && path != null) { stagedHost = staged.get(0); stagedFile = new File(path); }
         }
-        int pad = dp(12);
+        int pad = dp(16);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(pad, pad, pad, pad);
 
-        TextView title = new TextView(this);
-        title.setText(R.string.title_ssh_hosts);
-        title.setTextSize(20);
-        root.addView(title);
+        MaterialToolbar toolbar = new MaterialToolbar(this);
+        toolbar.setTitle(R.string.title_ssh_hosts);
+        toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material);
+        toolbar.setNavigationContentDescription(androidx.appcompat.R.string.abc_action_bar_up_description);
+        toolbar.setNavigationOnClickListener(v -> finish());
+        root.addView(toolbar);
+
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(pad, 0, pad, pad);
+        root.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         TextView hint = new TextView(this);
         hint.setText(R.string.msg_ssh_hosts_hint);
-        hint.setPadding(0, dp(4), 0, dp(8));
-        root.addView(hint);
+        hint.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+        hint.setTextColor(color(com.google.android.material.R.attr.colorOnSurfaceVariant));
+        hint.setPadding(0, 0, 0, dp(12));
+        body.addView(hint);
 
-        root.addView(button(R.string.action_ssh_add_host, () -> editHost(-1)));
-        root.addView(button(R.string.action_ssh_generate_key, () ->
-            runInTerminal("ssh-keygen", SshCommandBuilder.generateKeyScript())));
-        root.addView(button(R.string.action_ssh_copy_public_key, this::copyPublicKey));
+        body.addView(button(R.string.action_ssh_add_host, true, () -> editHost(-1)));
+        LinearLayout keyRow = new LinearLayout(this);
+        keyRow.addView(button(R.string.action_ssh_generate_key, false, () ->
+            runInTerminal("ssh-keygen", SshCommandBuilder.generateKeyScript())),
+            new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams copyParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        copyParams.setMarginStart(dp(8));
+        keyRow.addView(button(R.string.action_ssh_copy_public_key, false, this::copyPublicKey), copyParams);
+        body.addView(keyRow);
 
         ListView list = new ListView(this);
-        mAdapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, new ArrayList<>());
+        list.setDivider(null);
+        list.setClipToPadding(false);
+        list.setPadding(0, dp(8), 0, 0);
+        mAdapter = new ArrayAdapter<String>(this, R.layout.item_ssh_host, R.id.ssh_host_title, new ArrayList<>()) {
+            @Override
+            public android.view.View getView(int position, android.view.View convertView, ViewGroup parent) {
+                android.view.View v = super.getView(position, convertView, parent);
+                String[] parts = getItem(position).split("\n", 2);
+                ((TextView) v.findViewById(R.id.ssh_host_title)).setText(parts[0]);
+                ((TextView) v.findViewById(R.id.ssh_host_detail)).setText(parts.length > 1 ? parts[1] : "");
+                return v;
+            }
+        };
         list.setAdapter(mAdapter);
         list.setOnItemClickListener((p, v, pos, id) -> {
             if (pos >= 0 && pos < mHosts.size()) connect(mHosts.get(pos));
@@ -102,7 +132,7 @@ public class SshHostsActivity extends AppCompatActivity {
             showHostActions(pos);
             return true;
         });
-        root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        body.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         setContentView(root);
         reload();
@@ -115,7 +145,7 @@ public class SshHostsActivity extends AppCompatActivity {
         mHosts = SshHostStore.load(this);
         List<String> labels = new ArrayList<>();
         for (SshHost h : mHosts)
-            labels.add(h.displayName() + "\n" + h.user + "@" + h.host + ":" + h.port + "  [" + h.sessionName + "]");
+            labels.add(h.displayName() + "\n" + h.user + "@" + h.host + ":" + h.port + " · " + h.sessionName);
         mAdapter.clear();
         mAdapter.addAll(labels);
         mAdapter.notifyDataSetChanged();
@@ -144,7 +174,7 @@ public class SshHostsActivity extends AppCompatActivity {
             getString(R.string.action_ssh_install_key), getString(R.string.action_ssh_delete),
             getString(R.string.action_ssh_download), getString(R.string.action_ssh_upload),
             getString(R.string.action_ssh_sftp)};
-        new AlertDialog.Builder(this).setTitle(h.displayName()).setItems(items, (d, which) -> {
+        new MaterialAlertDialogBuilder(this).setTitle(h.displayName()).setItems(items, (d, which) -> {
             switch (which) {
                 case 0: connect(h); break;
                 case 1: editHost(pos); break;
@@ -219,9 +249,9 @@ public class SshHostsActivity extends AppCompatActivity {
     private AlertDialog askText(SshHost h, int label, String initial, TextCallback cb) {
         LinearLayout form = new LinearLayout(this);
         form.setOrientation(LinearLayout.VERTICAL);
-        form.setPadding(dp(16), dp(8), dp(16), 0);
-        EditText e = field(form, label, initial, InputType.TYPE_CLASS_TEXT);
-        return new AlertDialog.Builder(this).setTitle(h.displayName()).setView(form)
+        form.setPadding(dp(24), dp(8), dp(24), 0);
+        EditText e = SshHostEditor.field(form, label, initial, InputType.TYPE_CLASS_TEXT);
+        return new MaterialAlertDialogBuilder(this).setTitle(h.displayName()).setView(form)
             .setPositiveButton(android.R.string.ok, (d, w) -> {
                 String t = e.getText().toString().trim();
                 if (!t.isEmpty()) cb.onText(t);
@@ -311,47 +341,11 @@ public class SshHostsActivity extends AppCompatActivity {
     }
 
     private void editHost(int pos) {
-        SshHost old = pos >= 0 ? mHosts.get(pos) : null;
-        LinearLayout form = new LinearLayout(this);
-        form.setOrientation(LinearLayout.VERTICAL);
-        form.setPadding(dp(16), dp(8), dp(16), 0);
-        EditText name = field(form, R.string.label_ssh_name, old == null ? "" : old.name, InputType.TYPE_CLASS_TEXT);
-        EditText user = field(form, R.string.label_ssh_user, old == null ? "" : old.user, InputType.TYPE_CLASS_TEXT);
-        EditText host = field(form, R.string.label_ssh_host, old == null ? "" : old.host, InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        EditText port = field(form, R.string.label_ssh_port, String.valueOf(old == null ? SshHost.DEFAULT_PORT : old.port), InputType.TYPE_CLASS_NUMBER);
-        EditText key = field(form, R.string.label_ssh_identity, old == null ? "" : old.identityFile, InputType.TYPE_CLASS_TEXT);
-        EditText session = field(form, R.string.label_ssh_session, old == null ? SshHost.DEFAULT_SESSION : old.sessionName, InputType.TYPE_CLASS_TEXT);
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.addView(form);
-        AlertDialog dialog = new AlertDialog.Builder(this)
-            .setTitle(old == null ? R.string.action_ssh_add_host : R.string.action_ssh_edit)
-            .setView(scroll)
-            .setPositiveButton(android.R.string.ok, null)
-            .setNegativeButton(android.R.string.cancel, (d, which) -> {
-                if (getIntent().getBooleanExtra(EXTRA_ADD_HOST, false)) finish();
-            })
-            .create();
-        dialog.setOnShowListener(di -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            int p;
-            try { p = Integer.parseInt(port.getText().toString().trim()); } catch (NumberFormatException e) { p = -1; }
-            SshHost h = new SshHost(name.getText().toString(), user.getText().toString(), host.getText().toString(),
-                p, key.getText().toString(), session.getText().toString());
-            List<String> errors = h.validate();
-            if (!errors.isEmpty()) {
-                Toast.makeText(this, TextUtils.join(", ", errors), Toast.LENGTH_LONG).show();
-                return;
-            }
-            if (pos >= 0) mHosts.set(pos, h); else mHosts.add(h);
-            SshHostStore.save(this, mHosts);
+        boolean addOnly = getIntent().getBooleanExtra(EXTRA_ADD_HOST, false);
+        SshHostEditor.show(this, pos >= 0 ? mHosts.get(pos) : null, h -> {
             reload();
-            dialog.dismiss();
-            if (getIntent().getBooleanExtra(EXTRA_ADD_HOST, false)) finish();
-        }));
-        if (getIntent().getBooleanExtra(EXTRA_ADD_HOST, false)) {
-            dialog.setOnCancelListener(ignored -> finish());
-        }
-        dialog.show();
+            if (addOnly) finish();
+        }, addOnly ? this::finish : null);
     }
 
     private void copyPublicKey() {
@@ -370,25 +364,18 @@ public class SshHostsActivity extends AppCompatActivity {
         }
     }
 
-    private EditText field(LinearLayout parent, int label, String value, int inputType) {
-        TextView l = new TextView(this);
-        l.setText(label);
-        parent.addView(l);
-        EditText e = new EditText(this);
-        e.setSingleLine(true);
-        e.setInputType(inputType | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        e.setText(value);
-        e.setId(android.view.View.generateViewId());
-        l.setLabelFor(e.getId());
-        parent.addView(e);
-        return e;
-    }
-
-    private Button button(int text, Runnable r) {
-        Button b = new Button(this);
+    private Button button(int text, boolean filled, Runnable r) {
+        MaterialButton b = filled ? new MaterialButton(this)
+            : new MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
         b.setText(text);
         b.setOnClickListener(v -> r.run());
         return b;
+    }
+
+    private int color(int attr) {
+        android.util.TypedValue tv = new android.util.TypedValue();
+        getTheme().resolveAttribute(attr, tv, true);
+        return tv.data;
     }
 
     private int dp(int v) {

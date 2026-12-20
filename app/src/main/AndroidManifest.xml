@@ -122,7 +122,7 @@
             android:name=".app.activities.SshHostsActivity"
             android:exported="false"
             android:label="@string/title_ssh_hosts"
-            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar" />
+            android:theme="@style/Theme.TermuxApp.Settings" />
 
         <activity
             android:name=".app.remote.RemoteAndroidActivity"
