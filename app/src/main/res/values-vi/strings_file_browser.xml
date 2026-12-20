@@ -3,5 +3,7 @@
     <string name="files_search_hint">Tìm theo tên</string>
     <string name="files_close">Đóng trình duyệt tệp</string>
     <string name="files_last_dir_missing">%1$s không còn tồn tại, mở thư mục cha</string>
-    <string name="files_resume_browse">Tiếp tục duyệt %1$s</string>
+    <string name="files_resume_browse">Tiếp tục duyệt: %1$s</string>
+    <string name="files_need_all_files_permission">Cần quyền \"Truy cập mọi tệp\" để xem bộ nhớ máy</string>
+    <string name="files_grant_permission">Cấp quyền</string>
 </resources>

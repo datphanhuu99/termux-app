@@ -142,6 +142,8 @@
     <string name="label_ssh_host">Host / IP</string>
     <string name="label_ssh_port">Port</string>
     <string name="label_ssh_identity">Private key path (optional, e.g. ~/.ssh/id_ed25519)</string>
+    <string name="label_ssh_identity_short">Private key</string>
+    <string name="helper_ssh_identity">(optional) path to key file, e.g. ~/.ssh/id_ed25519</string>
     <string name="label_ssh_session">Remote session name</string>
     <string name="msg_ssh_public_key_copied">Public key copied</string>
     <string name="msg_ssh_public_key_missing">~/.ssh/id_ed25519.pub not found. Generate a key first.</string>

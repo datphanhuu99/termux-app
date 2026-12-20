@@ -100,6 +100,8 @@ public final class FileBrowserActivity extends AppCompatActivity {
 
     private LinearLayout breadcrumb, pasteBar;
     private TextView status, pasteLabel;
+    private View grantPermissionButton;
+    private boolean allFilesPermissionBlocked;
     private Button pasteButton, floatingAction;
     private EditText search;
     private ListView list;
@@ -209,6 +211,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
             localStoragePending = false;
             openSharedStorage(false);
         }
+        if (allFilesPermissionBlocked && !needsAllFilesPermission(path)) load(path);
         if (pickerLock != null) {
             pickerLock.onResume();
             if (!pickerLock.isLocked() && listingRequest == 0) load(path);
@@ -286,8 +289,29 @@ public final class FileBrowserActivity extends AppCompatActivity {
                 PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) == null) return;
             localStoragePending = false;
         }
+        String storage = Environment.getExternalStorageDirectory().getAbsolutePath();
+        if (needsAllFilesPermission(storage)) { load(storage); return; }
         Toast.makeText(this, R.string.files_storage_permission_needed, Toast.LENGTH_LONG).show();
         load(path.isEmpty() ? TermuxConstants.TERMUX_HOME_DIR_PATH : path);
+    }
+
+    private boolean needsAllFilesPermission(String target) {
+        if (transferHost != null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R || target == null) return false;
+        if (!(target.startsWith("/storage") || target.startsWith("/sdcard"))) return false;
+        return !Environment.isExternalStorageManager();
+    }
+
+    private void openAllFilesAccessSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return;
+        Intent intent = new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+            Uri.parse("package:" + getPackageName()));
+        if (intent.resolveActivity(getPackageManager()) == null)
+            intent = new Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
+        try {
+            startActivity(intent);
+        } catch (android.content.ActivityNotFoundException e) {
+            Toast.makeText(this, R.string.files_storage_permission_needed, Toast.LENGTH_LONG).show();
+        }
     }
 
     private boolean consumeLocalStorageResult(int requestCode) {
@@ -438,6 +462,12 @@ public final class FileBrowserActivity extends AppCompatActivity {
         status = label("", 13, R.color.terminal_home_secondary);
         status.setPadding(dp(12), dp(4), dp(12), dp(4));
         root.addView(status);
+        grantPermissionButton = button(getString(R.string.files_grant_permission), v -> openAllFilesAccessSettings(), false);
+        grantPermissionButton.setVisibility(View.GONE);
+        LinearLayout.LayoutParams grantParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        grantParams.setMarginStart(dp(12));
+        root.addView(grantPermissionButton, grantParams);
 
         list = new ListView(this);
         list.setDivider(new ColorDrawable(Color.TRANSPARENT));
@@ -779,6 +809,16 @@ public final class FileBrowserActivity extends AppCompatActivity {
         selected.clear();
         if (!target.equals(path)) search.setText("");
         applySearch();
+        if (grantPermissionButton != null) grantPermissionButton.setVisibility(View.GONE);
+        allFilesPermissionBlocked = false;
+        if (needsAllFilesPermission(target)) {
+            // TMX-78: without "All files access" the listing just fails; explain and offer the setting.
+            path = target;
+            allFilesPermissionBlocked = true;
+            status.setText(R.string.files_need_all_files_permission);
+            if (grantPermissionButton != null) grantPermissionButton.setVisibility(View.VISIBLE);
+            return;
+        }
         status.setText(R.string.files_loading);
         String command = pickingRemoteFolder
             ? FileCommands.listForRemotePicker(target, remotePickerInitialListing && target.equals(path))

@@ -3,5 +3,7 @@
     <string name="files_search_hint">Search by name</string>
     <string name="files_close">Close file browser</string>
     <string name="files_last_dir_missing">%1$s no longer exists, opening its parent folder</string>
-    <string name="files_resume_browse">Continue browsing %1$s</string>
+    <string name="files_resume_browse">Continue browsing: %1$s</string>
+    <string name="files_need_all_files_permission">\"All files access\" permission is needed to browse device storage</string>
+    <string name="files_grant_permission">Grant permission</string>
 </resources>

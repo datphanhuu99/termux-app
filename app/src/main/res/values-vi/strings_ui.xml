@@ -94,6 +94,8 @@
     <string name="label_ssh_host">Máy chủ / IP</string>
     <string name="label_ssh_port">Cổng</string>
     <string name="label_ssh_identity">Đường dẫn khoá riêng (không bắt buộc, ví dụ ~/.ssh/id_ed25519)</string>
+    <string name="label_ssh_identity_short">Khoá riêng</string>
+    <string name="helper_ssh_identity">(không bắt buộc) đường dẫn tệp khoá, ví dụ ~/.ssh/id_ed25519</string>
     <string name="label_ssh_session">Tên phiên trên máy chủ</string>
     <string name="msg_ssh_public_key_copied">Đã sao chép khoá công khai</string>
     <string name="msg_ssh_public_key_missing">Không thấy ~/.ssh/id_ed25519.pub. Hãy tạo khoá trước.</string>

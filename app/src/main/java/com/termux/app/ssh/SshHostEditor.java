@@ -43,7 +43,11 @@ public final class SshHostEditor {
             InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         EditText port = field(form, R.string.label_ssh_port,
             String.valueOf(old == null ? SshHost.DEFAULT_PORT : old.port), InputType.TYPE_CLASS_NUMBER);
-        EditText key = field(form, R.string.label_ssh_identity, old == null ? "" : old.identityFile, InputType.TYPE_CLASS_TEXT);
+        EditText key = field(form, R.string.label_ssh_identity_short, old == null ? "" : old.identityFile, InputType.TYPE_CLASS_TEXT);
+        // TMX-78: long hints were truncated; keep the label short and explain below.
+        for (android.view.ViewParent p = key.getParent(); p != null; p = p.getParent()) {
+            if (p instanceof TextInputLayout) { ((TextInputLayout) p).setHelperText(ctx.getString(R.string.helper_ssh_identity)); break; }
+        }
         EditText session = field(form, R.string.label_ssh_session,
             old == null ? SshHost.DEFAULT_SESSION : old.sessionName, InputType.TYPE_CLASS_TEXT);
 

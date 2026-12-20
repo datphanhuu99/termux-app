@@ -40,6 +40,7 @@ public final class TermuxHomeView extends LinearLayout {
     private final LinearLayout content;
     private final ScrollView scroll;
     private final Button newConnection;
+    private final FrameLayout footer;
 
     public TermuxHomeView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -60,7 +61,7 @@ public final class TermuxHomeView extends LinearLayout {
         content.setPadding(padding, gap, padding, dimen(R.dimen.terminal_ui_touch_target) + 4 * gap);
         scroll.addView(content);
 
-        FrameLayout footer = new FrameLayout(context);
+        footer = new FrameLayout(context);
         footer.setClipToPadding(false);
         footer.setPadding(padding, gap, padding, 2 * gap);
         frame.addView(footer, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT,
@@ -76,6 +77,16 @@ public final class TermuxHomeView extends LinearLayout {
     public void render(TermuxActivity activity) {
         TermuxService service = activity.getTermuxService();
         content.removeAllViews();
+        // TMX-78: in landscape the floating button covered host card actions; place it in the list instead.
+        boolean landscape = getResources().getConfiguration().orientation
+            == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        int padding = dimen(R.dimen.terminal_ui_padding);
+        int gap = dimen(R.dimen.terminal_ui_gap);
+        if (newConnection.getParent() != null) ((android.view.ViewGroup) newConnection.getParent()).removeView(newConnection);
+        footer.setVisibility(landscape ? GONE : VISIBLE);
+        content.setPadding(padding, gap, padding, landscape ? 2 * gap : dimen(R.dimen.terminal_ui_touch_target) + 4 * gap);
+        if (!landscape) footer.addView(newConnection, new FrameLayout.LayoutParams(
+            LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.END));
         // TMX-73: open only the add-host dialog; the SSH hosts screen stays out of the way.
         newConnection.setOnClickListener(v ->
             com.termux.app.ssh.SshHostEditor.show(activity, null, h -> render(activity), null));
@@ -113,6 +124,7 @@ public final class TermuxHomeView extends LinearLayout {
             }
             addItem(content, hostCard(activity, service, host, history));
         }
+        if (landscape) addItem(content, newConnection);
         action(R.string.action_home_manage_hosts, () -> activity.openSshHosts(false), true);
         if (!hosts.isEmpty()) action(R.string.files_browse_host, () -> chooseHostFiles(activity, hosts), true);
 

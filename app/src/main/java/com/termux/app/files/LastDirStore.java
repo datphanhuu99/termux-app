@@ -82,6 +82,6 @@ public final class LastDirStore {
     public static String label(String hostName, String path) {
         String p = path == null ? "" : path;
         if (p.length() > 40) p = "…" + p.substring(p.length() - 39);
-        return hostName + ":" + p;
+        return hostName + " · " + p;
     }
 }
