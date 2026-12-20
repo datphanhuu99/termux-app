@@ -387,8 +387,9 @@ public final class TerminalView extends View {
         if (mClient.isTerminalViewSelected() && mClient.shouldEnableImeTextEditing()) {
             outAttrs.inputType = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_NORMAL
                 | InputType.TYPE_TEXT_FLAG_MULTI_LINE;
-            outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN | EditorInfo.IME_FLAG_NO_EXTRACT_UI
-                | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
+            // Not IME_FLAG_NO_PERSONALIZED_LEARNING: Gboard treats it as incognito and then stops
+            // saving clipboard history, so terminal copies never show up in its clipboard panel.
+            outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN | EditorInfo.IME_FLAG_NO_EXTRACT_UI;
             outAttrs.initialSelStart = outAttrs.initialSelEnd = 0;
             mImeTextInputConnection = new ImeTextInputConnection(this, text -> {
                 if (mEmulator == null || mTermSession == null) return false;
