@@ -38,6 +38,7 @@ import java.util.List;
 /** Home actions, saved hosts, and local session history. */
 public final class TermuxHomeView extends LinearLayout {
     private final LinearLayout content;
+    private final ScrollView scroll;
     private final Button newConnection;
 
     public TermuxHomeView(Context context, AttributeSet attrs) {
@@ -47,18 +48,23 @@ public final class TermuxHomeView extends LinearLayout {
         int padding = dimen(R.dimen.terminal_ui_padding);
         int gap = dimen(R.dimen.terminal_ui_gap);
 
-        ScrollView scroll = new ScrollView(context);
+        // TMX-74: the button floats over the list; the list gets bottom room so nothing hides under it.
+        FrameLayout frame = new FrameLayout(context);
+        addView(frame, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
+        scroll = new ScrollView(context);
         scroll.setId(R.id.termux_home_scroll);
         scroll.setFillViewport(true);
-        addView(scroll, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
+        scroll.setClipToPadding(false);
+        frame.addView(scroll, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         content = column();
-        content.setPadding(padding, gap, padding, gap);
+        content.setPadding(padding, gap, padding, dimen(R.dimen.terminal_ui_touch_target) + 4 * gap);
         scroll.addView(content);
 
         FrameLayout footer = new FrameLayout(context);
         footer.setClipToPadding(false);
-        footer.setPadding(padding, gap, padding, gap);
-        addView(footer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+        footer.setPadding(padding, gap, padding, 2 * gap);
+        frame.addView(footer, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM));
         newConnection = button(R.string.action_home_new_connection, true);
         newConnection.setBackgroundResource(R.drawable.terminal_ui_primary);
         newConnection.setTextColor(color(R.color.terminal_ui_on_accent));
@@ -70,7 +76,9 @@ public final class TermuxHomeView extends LinearLayout {
     public void render(TermuxActivity activity) {
         TermuxService service = activity.getTermuxService();
         content.removeAllViews();
-        newConnection.setOnClickListener(v -> activity.openSshHosts(true));
+        // TMX-73: open only the add-host dialog; the SSH hosts screen stays out of the way.
+        newConnection.setOnClickListener(v ->
+            com.termux.app.ssh.SshHostEditor.show(activity, null, h -> render(activity), null));
         content.addView(heading(R.string.title_termux_home, 28, 0));
         if (service != null && !service.isTermuxSessionsEmpty()) {
             Button resume = button(R.string.action_home_resume_terminal, true);
@@ -109,7 +117,6 @@ public final class TermuxHomeView extends LinearLayout {
         if (!hosts.isEmpty()) action(R.string.files_browse_host, () -> chooseHostFiles(activity, hosts), true);
 
         section(R.string.title_home_local_sessions);
-        action(R.string.action_home_new_local, () -> activity.createLocalSession(false, null), service != null);
         boolean foundLocal = false;
         if (service != null) {
             int position = 0;
@@ -123,10 +130,11 @@ public final class TermuxHomeView extends LinearLayout {
             }
         }
         if (!foundLocal) empty(service == null ? R.string.msg_home_loading_sessions : R.string.msg_home_no_running);
+        action(R.string.action_home_new_local, () -> activity.createLocalSession(false, null), service != null);
 
         section(R.string.title_home_recent_sessions);
         if (recent.isEmpty()) empty(R.string.msg_home_no_recent_other);
-        for (RecentSessions.Entry entry : recent) {
+        for (RecentSessions.Entry entry : recent.subList(0, Math.min(10, recent.size()))) {
             recentSession(content, activity, service, entry);
         }
 
@@ -137,7 +145,8 @@ public final class TermuxHomeView extends LinearLayout {
         int gap = dimen(R.dimen.terminal_ui_gap);
         int touchTarget = dimen(R.dimen.terminal_ui_touch_target);
         LinearLayout card = column();
-        card.setPadding(gap, 0, gap, 0);
+        int inset = dimen(R.dimen.terminal_ui_pill_inset);
+        card.setPadding(gap, inset, gap, inset);
         card.setBackgroundResource(R.drawable.terminal_ui_card);
 
         List<TerminalSession> running = new ArrayList<>();
@@ -229,6 +238,7 @@ public final class TermuxHomeView extends LinearLayout {
         Button toggle = compactButton(0);
         toggle.setText(getResources().getQuantityString(R.plurals.home_ended_sessions, ended.size(), ended.size()));
         toggle.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        toggle.setTextColor(color(R.color.terminal_ui_text));
         summary.addView(toggle, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1));
 
         Button clear = compactButton(R.string.action_home_clear);
@@ -333,6 +343,12 @@ public final class TermuxHomeView extends LinearLayout {
             .show();
     }
 
+    /** Home always opens at the top instead of wherever it was last scrolled. */
+    public void scrollToTop() {
+        scroll.scrollTo(0, 0);
+        scroll.post(() -> scroll.scrollTo(0, 0));
+    }
+
     public static String sessionName(Context context, TerminalSession session, int number) {
         return session.mSessionName == null || session.mSessionName.isEmpty()
             ? context.getString(R.string.label_terminal_numbered_session, number) : session.mSessionName;
@@ -400,7 +416,8 @@ public final class TermuxHomeView extends LinearLayout {
         button.setMinWidth(dimen(R.dimen.terminal_ui_touch_target));
         button.setTextSize(13);
         button.setPadding(gap, 0, gap, 0);
-        button.setBackgroundResource(R.drawable.terminal_ui_inset_card);
+        button.setBackgroundResource(R.drawable.terminal_ui_text_button);
+        button.setTextColor(color(R.color.terminal_ui_accent));
         singleLine(button);
         return button;
     }
@@ -408,10 +425,15 @@ public final class TermuxHomeView extends LinearLayout {
     private void toolAction(LinearLayout tools, int title, int description, int icon, Runnable action) {
         Button button = compactButton(title);
         button.setBackgroundResource(R.drawable.terminal_ui_card);
+        button.setTextColor(color(R.color.terminal_ui_text));
+        button.setGravity(Gravity.CENTER);
+        int gap = dimen(R.dimen.terminal_ui_gap);
+        button.setPadding(gap, gap, gap, gap);
+        button.setCompoundDrawablePadding(dimen(R.dimen.terminal_ui_pill_inset));
         if (title != description) button.setContentDescription(getResources().getString(description));
         Drawable drawable = ContextCompat.getDrawable(getContext(), icon).mutate();
-        drawable.setTint(color(R.color.terminal_ui_secondary));
-        int size = 2 * dimen(R.dimen.terminal_ui_gap);
+        drawable.setTint(color(R.color.terminal_ui_accent));
+        int size = 3 * gap;
         drawable.setBounds(0, 0, size, size);
         button.setCompoundDrawables(null, drawable, null, null);
         button.setOnClickListener(v -> action.run());

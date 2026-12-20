@@ -601,6 +601,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         findViewById(R.id.activity_termux_root_relative_layout).setVisibility(View.GONE);
         mHome.setVisibility(View.VISIBLE);
         renderHome();
+        mHome.scrollToTop();
     }
 
     private void renderHome() {
