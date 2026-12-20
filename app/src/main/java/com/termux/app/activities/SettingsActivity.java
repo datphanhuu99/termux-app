@@ -43,7 +43,8 @@ import com.termux.shared.termux.TermuxUtils;
 import com.termux.shared.activity.media.AppCompatActivityUtils;
 import com.termux.shared.theme.NightMode;
 
-public class SettingsActivity extends AppCompatActivity {
+public class SettingsActivity extends AppCompatActivity
+    implements PreferenceFragmentCompat.OnPreferenceStartFragmentCallback {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -61,6 +62,63 @@ public class SettingsActivity extends AppCompatActivity {
 
         AppCompatActivityUtils.setToolbar(this, com.termux.shared.R.id.toolbar);
         AppCompatActivityUtils.setShowBackButtonInActionBar(this, true);
+
+        // TMX-76: sub pages show their own title and share the root page's card layout.
+        androidx.fragment.app.FragmentManager fm = getSupportFragmentManager();
+        fm.addOnBackStackChangedListener(this::updateTitle);
+        fm.registerFragmentLifecycleCallbacks(new androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks() {
+            @Override
+            public void onFragmentViewCreated(@NonNull androidx.fragment.app.FragmentManager manager,
+                                              @NonNull androidx.fragment.app.Fragment f, @NonNull View v, Bundle state) {
+                if (f instanceof PreferenceFragmentCompat && !(f instanceof RootPreferencesFragment))
+                    polishSubPage((PreferenceFragmentCompat) f);
+            }
+        }, false);
+        updateTitle();
+    }
+
+    private void updateTitle() {
+        androidx.fragment.app.FragmentManager fm = getSupportFragmentManager();
+        int count = fm.getBackStackEntryCount();
+        CharSequence title = count == 0 ? getString(R.string.title_activity_termux_settings)
+            : fm.getBackStackEntryAt(count - 1).getName();
+        if (getSupportActionBar() != null) getSupportActionBar().setTitle(title);
+        setTitle(title);
+    }
+
+    @Override
+    public boolean onPreferenceStartFragment(@NonNull PreferenceFragmentCompat caller, @NonNull Preference pref) {
+        if (pref.getFragment() == null) return false;
+        androidx.fragment.app.FragmentManager fm = getSupportFragmentManager();
+        androidx.fragment.app.Fragment fragment = fm.getFragmentFactory().instantiate(getClassLoader(), pref.getFragment());
+        fragment.setArguments(pref.getExtras());
+        fm.beginTransaction().replace(R.id.settings, fragment)
+            .addToBackStack(String.valueOf(pref.getTitle())).commit();
+        return true;
+    }
+
+    private static void polishSubPage(PreferenceFragmentCompat fragment) {
+        polish(fragment.getPreferenceScreen());
+        fragment.setDivider(null);
+        RecyclerView list = fragment.getListView();
+        android.content.res.Resources res = fragment.getResources();
+        int padding = res.getDimensionPixelSize(R.dimen.terminal_ui_padding);
+        int gap = res.getDimensionPixelSize(R.dimen.terminal_ui_gap);
+        list.setPadding(padding, gap, padding, padding);
+        list.setClipToPadding(false);
+        list.addItemDecoration(new SettingsCards(fragment.requireContext().getDrawable(R.drawable.terminal_ui_card),
+            gap, res.getDimensionPixelSize(R.dimen.terminal_ui_card_radius)));
+    }
+
+    /** No empty icon gutter, and titles wrap instead of being cut off. */
+    private static void polish(Preference preference) {
+        if (preference == null) return;
+        preference.setIconSpaceReserved(false);
+        preference.setSingleLineTitle(false);
+        if (preference instanceof androidx.preference.PreferenceGroup) {
+            androidx.preference.PreferenceGroup group = (androidx.preference.PreferenceGroup) preference;
+            for (int i = 0; i < group.getPreferenceCount(); i++) polish(group.getPreference(i));
+        }
     }
 
     @Override
