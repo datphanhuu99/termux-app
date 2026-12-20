@@ -34,6 +34,10 @@
         <item name="extraKeysButtonBackgroundColor">@color/terminal_ui_card</item>
         <item name="extraKeysButtonActiveBackgroundColor">@color/extra_keys_pressed</item>
         <item name="extraKeysButtonSelectedBackgroundColor">@color/terminal_ui_accent_container</item>
+        <!-- TMX-75: rounded M3-style surface for the long-press and overflow menus. -->
+        <item name="android:popupMenuStyle">@style/TermuxPopupMenu</item>
+        <item name="android:contextPopupMenuStyle">@style/TermuxPopupMenu</item>
+        <item name="popupMenuStyle">@style/TermuxPopupMenu</item>
     </style>
 
 </resources>

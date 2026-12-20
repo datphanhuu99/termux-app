@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- M3-like popup/context menu surface (TMX-75). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/terminal_ui_card" />
+    <corners android:radius="12dp" />
+</shape>
