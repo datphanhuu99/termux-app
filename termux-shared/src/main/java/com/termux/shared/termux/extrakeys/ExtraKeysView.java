@@ -430,6 +430,9 @@ public final class ExtraKeysView extends GridLayout {
                 button.setSingleLine();
                 if (shouldDisplayAllCaps(buttonInfo)) button.setAllCaps(true);
                 button.setEllipsize(TextUtils.TruncateAt.END);
+                // The tab glyph renders much smaller than letters at the same size.
+                if (!buttonInfo.isMacro() && "TAB".equals(buttonInfo.getKey()))
+                    button.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, button.getTextSize() * 1.6f);
                 applyButtonBackground(button);
                 button.setPadding(0, 0, 0, 0);
 

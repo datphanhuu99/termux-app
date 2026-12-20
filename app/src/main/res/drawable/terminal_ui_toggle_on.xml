@@ -1,0 +1,10 @@
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/terminal_ui_ripple">
+    <item>
+        <shape>
+            <solid android:color="@color/terminal_ui_accent_container" />
+            <stroke android:width="2dp" android:color="@color/terminal_ui_accent" />
+            <corners android:radius="@dimen/terminal_ui_pill_radius" />
+        </shape>
+    </item>
+</ripple>

@@ -9,14 +9,16 @@
     android:scrollbars="none">
 
     <LinearLayout
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:paddingBottom="4dp"
         android:orientation="horizontal">
 
         <com.termux.shared.termux.extrakeys.ExtraKeysView
             android:id="@+id/terminal_toolbar_extra_keys"
             style="?android:attr/buttonBarStyle"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
+            android:layout_weight="1"
             android:layout_height="match_parent"
             android:orientation="horizontal" />
 
@@ -35,7 +37,7 @@
                 android:background="@drawable/terminal_toolbar_icon_bg"
                 android:contentDescription="@string/action_toggle_keep_screen_on"
                 android:scaleType="centerInside"
-                android:src="@drawable/ic_terminal_screen_on"
+                android:src="@drawable/ic_keep_screen_on"
                 app:tint="@color/terminal_toolbar_icon_tint" />
 
             <ImageButton

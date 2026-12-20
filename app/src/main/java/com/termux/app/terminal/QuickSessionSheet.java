@@ -166,7 +166,7 @@ public final class QuickSessionSheet {
         LinearLayout firstRow = new LinearLayout(activity);
         LinearLayout secondRow = firstRow;
         content.addView(firstRow);
-        TextView newSession = quickAction(sheet, firstRow, R.string.action_new_session, R.drawable.ic_new_session,
+        TextView newSession = quickAction(sheet, firstRow, R.string.action_new_session, R.drawable.ic_add,
             true, false, null, () -> sessions.addNewSession(false, null));
         newSession.setOnLongClickListener(v -> {
             sheet.dismiss();
@@ -188,8 +188,9 @@ public final class QuickSessionSheet {
         refreshExternalDisplayAction();
 
         boolean keepScreenOn = activity.getPreferences().shouldKeepScreenOn();
-        quickAction(sheet, secondRow, R.string.action_toggle_keep_screen_on, R.drawable.ic_terminal_screen_on,
-            false, keepScreenOn, keepScreenOn ? activity.getText(R.string.action_turn_off_keep_screen_on) : null,
+        quickAction(sheet, secondRow, R.string.action_toggle_keep_screen_on, R.drawable.ic_keep_screen_on,
+            false, keepScreenOn, activity.getText(keepScreenOn ? R.string.action_turn_off_keep_screen_on
+                : R.string.action_toggle_keep_screen_on),
             activity::toggleKeepScreenOn);
         quickAction(sheet, secondRow, R.string.terminal_menu_black_screen, R.drawable.ic_blank_screen,
             false, activity.isScreenBlank(), null, activity::enterBlankScreen);
@@ -200,14 +201,12 @@ public final class QuickSessionSheet {
         TextView item = action(title);
         item.setGravity(Gravity.CENTER);
         item.setTextSize(11);
-        item.setMaxLines(1);
+        item.setMaxLines(2);
         item.setEllipsize(TextUtils.TruncateAt.END);
-        item.setMinHeight(0);
-        item.setPadding(dp(2), dp(6), dp(2), dp(6));
+        item.setMinHeight(dp(72));
+        item.setPadding(dp(2), dp(8), dp(2), dp(6));
         item.setCompoundDrawablePadding(dp(2));
-        int tint = primary ? R.color.terminal_ui_on_accent : R.color.terminal_ui_text;
-        item.setCompoundDrawablesRelativeWithIntrinsicBounds(null, icon(icon, tint), null, null);
-        item.setTextColor(color(tint));
+        item.setTag(icon);
         setActionState(item, primary, selected, description);
         item.setOnClickListener(v -> {
             sheet.dismiss();
@@ -220,11 +219,19 @@ public final class QuickSessionSheet {
         return item;
     }
 
+    /** Primary = action button; toggles show on/off through an outlined, accent-tinted "on" state. */
     private void setActionState(TextView item, boolean primary, boolean selected, CharSequence description) {
         item.setBackgroundResource(primary ? R.drawable.terminal_ui_primary
-            : selected ? R.drawable.terminal_ui_selected : R.drawable.terminal_ui_pill);
+            : selected ? R.drawable.terminal_ui_toggle_on : R.drawable.terminal_ui_pill);
+        int tint = primary ? R.color.terminal_ui_on_accent
+            : selected ? R.color.terminal_ui_accent : R.color.terminal_ui_text;
+        if (item.getTag() instanceof Integer)
+            item.setCompoundDrawablesRelativeWithIntrinsicBounds(null, icon((Integer) item.getTag(), tint), null, null);
+        item.setTextColor(color(tint));
         item.setSelected(selected);
         item.setContentDescription(description);
+        if (!primary) ViewCompat.setStateDescription(item, activity.getString(
+            selected ? R.string.state_toggle_on : R.string.state_toggle_off));
     }
 
     private void addSecondaryActions(Dialog sheet, LinearLayout content) {
@@ -241,7 +248,7 @@ public final class QuickSessionSheet {
         TextView item = action(title);
         item.setTextSize(13);
         item.setGravity(Gravity.CENTER);
-        item.setMaxLines(1);
+        item.setMaxLines(2);
         item.setEllipsize(TextUtils.TruncateAt.END);
         item.setMinHeight(dp(36));
         item.setPadding(dp(6), dp(4), dp(6), dp(4));
