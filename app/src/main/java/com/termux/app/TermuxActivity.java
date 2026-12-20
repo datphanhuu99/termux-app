@@ -610,8 +610,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         KeyboardUtils.hideSoftKeyboard(this, mTerminalView);
         findViewById(R.id.activity_termux_root_relative_layout).setVisibility(View.GONE);
         mHome.setVisibility(View.VISIBLE);
+        // TMX-78: the root fits system windows, so its cutout padding shows the root background; match Home.
+        mTermuxActivityRootView.setBackgroundColor(ContextCompat.getColor(this, R.color.terminal_ui_surface));
         renderHome();
         mHome.scrollToTop();
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        // TMX-78: orientation is a handled config change, so Home must re-layout itself on rotation.
+        if (mShowingHome && mHome != null) renderHome();
     }
 
     private void renderHome() {
@@ -624,6 +633,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!mShowingHome) return;
         mShowingHome = false;
         mHome.setVisibility(View.GONE);
+        mTermuxActivityRootView.setBackground(null);
         findViewById(R.id.activity_termux_root_relative_layout).setVisibility(View.VISIBLE);
         mTermuxTerminalViewClient.onResume();
         requestTerminalFocus();
