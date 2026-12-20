@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_termux_home">Trang chính</string>
+    <string name="action_terminal_menu">Menu terminal</string>
+    <string name="action_home_resume_terminal">Quay lại terminal</string>
+    <string name="action_home_new_local">Phiên cục bộ mới</string>
+    <string name="action_home_new_connection">+ Kết nối mới</string>
+    <string name="action_home_manage_hosts">Quản lý máy chủ</string>
+    <string name="title_home_local_sessions">Phiên cục bộ đang chạy</string>
+    <string name="title_home_recent_sessions">Phiên gần đây</string>
+    <string name="msg_home_no_hosts">Chưa lưu máy chủ SSH nào</string>
+    <string name="msg_home_no_running">Không có phiên cục bộ nào đang chạy</string>
+    <string name="msg_home_no_recent_other">Không có phiên gần đây khác</string>
+    <string name="msg_home_loading_sessions">Đang tải phiên…</string>
+    <string name="status_home_ssh_active">Đang kết nối</string>
+    <string name="status_home_ssh_loading">Đang tải…</string>
+    <string name="status_home_ssh_idle">Chưa kết nối</string>
+    <string name="status_home_running">Đang chạy</string>
+    <string name="status_home_ended">Đã kết thúc · Mở shell mới</string>
+    <string name="status_home_transcript">Đã kết thúc · Xem lại nội dung</string>
+    <string name="action_home_remote">Điều khiển</string>
+    <string name="action_home_reconnect">Kết nối lại</string>
+    <string name="action_home_clear">Xoá</string>
+    <string name="state_home_collapsed">Đang thu gọn</string>
+    <string name="state_home_expanded">Đang mở rộng</string>
+    <plurals name="home_ended_sessions">
+        <item quantity="other">%d phiên đã kết thúc</item>
+    </plurals>
+    <string name="status_home_host_unavailable">Máy chủ đã lưu không còn</string>
+    <string name="label_terminal_numbered_session">Phiên %1$d</string>
+    <string name="error_home_ssh_start">Không mở được phiên SSH</string>
+    <string name="pref_skip_home_title">Mở phiên gần nhất khi khởi động</string>
+    <string name="pref_skip_home_summary">Bỏ qua Trang chính, mở shell cục bộ nếu chưa có phiên nào</string>
+</resources>

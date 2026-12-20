@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="share_upload_title">Chia sẻ tới Termux</string>
+    <string name="share_upload_host">Máy chủ SSH</string>
+    <string name="share_upload_no_hosts">Thêm máy chủ SSH trong Termux để tải tệp được chia sẻ lên.</string>
+    <string name="share_upload_folder">Thư mục trên máy chủ</string>
+    <string name="share_upload_browse">Duyệt</string>
+    <string name="share_upload_send">Tải lên</string>
+    <string name="share_upload_save">Lưu vào máy</string>
+    <string name="share_upload_channel">Truyền tệp được chia sẻ</string>
+    <string name="share_upload_preparing">Đang chuẩn bị tệp…</string>
+    <string name="share_upload_progress">Đang tải lên %1$d/%2$d · %3$s</string>
+    <string name="share_upload_saving">Đang lưu %1$d/%2$d · %3$s</string>
+    <string name="share_upload_done">Đã tải lên xong · %1$s</string>
+    <string name="share_upload_saved">Đã lưu tệp được chia sẻ</string>
+    <string name="share_upload_failed">Truyền tệp thất bại</string>
+    <string name="share_upload_retry">Thử lại</string>
+    <string name="share_upload_missing">Tệp tạm không còn. Hãy chia sẻ lại.</string>
+    <string name="share_upload_invalid_folder">Nhập đường dẫn thư mục không chứa ký tự điều khiển.</string>
+    <string name="share_upload_unreadable">Ứng dụng gửi không cung cấp tệp đọc được.</string>
+</resources>

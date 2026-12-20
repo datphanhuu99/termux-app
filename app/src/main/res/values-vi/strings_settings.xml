@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_connection">Kết nối</string>
+    <string name="settings_external_display">Màn hình ngoài</string>
+    <string name="settings_downloads">Tải về</string>
+    <string name="settings_security">Bảo mật</string>
+    <string name="settings_appearance">Giao diện</string>
+    <string name="settings_files_security">Tệp và bảo mật</string>
+    <string name="settings_terminal_group">Terminal</string>
+    <string name="settings_remote_summary">Quản lý thiết bị Android từ xa</string>
+    <string name="settings_keyboard_summary">Cấu hình phím phụ và bàn phím ảo</string>
+    <string name="settings_casting">Trình chiếu</string>
+    <string name="settings_casting_summary">Chọn có giữ màn hình điện thoại sáng khi trình chiếu không</string>
+    <string name="settings_app_permissions">Quyền ứng dụng</string>
+    <string name="settings_permissions_summary">Xem quyền của Termux trong cài đặt Android</string>
+    <string name="settings_terminal_view_summary">Khoảng cách, tô màu và hiển thị terminal</string>
+    <string name="settings_termux_summary">Khởi động, gỡ lỗi và tuỳ chọn terminal</string>
+    <string name="settings_about_summary">Phiên bản, thông tin thiết bị và liên kết</string>
+    <string name="settings_donate_summary">Ủng hộ phát triển Termux</string>
+</resources>

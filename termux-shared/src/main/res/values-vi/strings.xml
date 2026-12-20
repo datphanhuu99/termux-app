@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TMX-77: Vietnamese for the shared, user-visible labels. Developer error messages stay English. -->
+<resources>
+    <string name="extra_keys_config_menu">Mở menu cấu hình</string>
+    <string name="title_report_text">Nội dung báo cáo</string>
+    <string name="title_share_with">Chia sẻ qua</string>
+    <string name="title_open_url_with">Mở URL bằng</string>
+    <string name="msg_storage_permission_not_granted">Chưa được cấp quyền bộ nhớ.</string>
+    <string name="action_yes">Có</string>
+    <string name="action_no">Không</string>
+    <string name="action_copy">Sao chép</string>
+    <string name="action_share">Chia sẻ</string>
+    <string name="action_cancel">Huỷ</string>
+    <string name="action_save_to_file">Lưu thành tệp</string>
+    <string name="action_enable_launcher_icon">Hiện biểu tượng ứng dụng</string>
+    <string name="action_disable_launcher_icon">Ẩn biểu tượng ứng dụng</string>
+    <string name="setting_launcher_icon_title">Hiện biểu tượng ứng dụng</string>
+    <string name="setting_launcher_icon_enabled_off">Biểu tượng ứng dụng sẽ bị ẩn.</string>
+    <string name="setting_launcher_icon_enabled_on">Biểu tượng ứng dụng được hiện. (Mặc định)</string>
+    <string name="log_level_title">Mức log</string>
+    <string name="log_level_off">Tắt</string>
+    <string name="log_level_normal">Bình thường</string>
+    <string name="log_level_debug">Gỡ lỗi</string>
+    <string name="log_level_verbose">Chi tiết</string>
+</resources>
