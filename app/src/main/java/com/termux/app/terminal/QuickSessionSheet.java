@@ -188,7 +188,9 @@ public final class QuickSessionSheet {
         refreshExternalDisplayAction();
 
         boolean keepScreenOn = activity.getPreferences().shouldKeepScreenOn();
-        quickAction(sheet, secondRow, R.string.action_toggle_keep_screen_on, R.drawable.ic_keep_screen_on,
+        // TMX-79: only when the KEEPSCREEN key is not on the toolbar, so the action is never duplicated.
+        if (activity.getTermuxTerminalExtraKeys() == null || !activity.getTermuxTerminalExtraKeys()
+            .hasKey(com.termux.app.extrakeys.ExtraKeysLayout.KEEP_SCREEN_KEY)) quickAction(sheet, secondRow, R.string.action_toggle_keep_screen_on, R.drawable.ic_keep_screen_on,
             false, keepScreenOn, activity.getText(keepScreenOn ? R.string.action_turn_off_keep_screen_on
                 : R.string.action_toggle_keep_screen_on),
             activity::toggleKeepScreenOn);

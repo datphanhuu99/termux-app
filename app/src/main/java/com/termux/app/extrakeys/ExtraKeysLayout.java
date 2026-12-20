@@ -14,14 +14,16 @@ public final class ExtraKeysLayout {
     public static final String ATTACH_KEY = "ATTACH";
     public static final String GESTURE_KEY = "GESTURE";
     public static final String MENU_KEY = "MENU";
+    public static final String KEEP_SCREEN_KEY = "KEEPSCREEN";
+    public static final String TABS_KEY = "TABS";
 
     public static final List<List<String>> DEFAULT_ROWS = Collections.unmodifiableList(Arrays.asList(
-        Collections.unmodifiableList(Arrays.asList("ESC", "/", "-", "HOME", "UP", "END", MENU_KEY, ATTACH_KEY)),
-        Collections.unmodifiableList(Arrays.asList("TAB", "CTRL", "ALT", "LEFT", "DOWN", "RIGHT", "KEYBOARD", GESTURE_KEY))));
+        Collections.unmodifiableList(Arrays.asList("ESC", "/", "-", "HOME", "UP", "END", MENU_KEY, ATTACH_KEY, KEEP_SCREEN_KEY)),
+        Collections.unmodifiableList(Arrays.asList("TAB", "CTRL", "ALT", "LEFT", "DOWN", "RIGHT", "KEYBOARD", GESTURE_KEY, TABS_KEY))));
 
     /** Keys offered in the picker. Any other text is also accepted as a literal key. */
     public static final List<String> AVAILABLE_KEYS = Collections.unmodifiableList(Arrays.asList(
-        MENU_KEY, ATTACH_KEY, GESTURE_KEY, "ESC", "TAB", "CTRL", "ALT", "SHIFT", "FN",
+        MENU_KEY, ATTACH_KEY, GESTURE_KEY, KEEP_SCREEN_KEY, TABS_KEY, "ESC", "TAB", "CTRL", "ALT", "SHIFT", "FN",
         "UP", "DOWN", "LEFT", "RIGHT", "HOME", "END", "PGUP", "PGDN",
         "INS", "DEL", "BKSP", "ENTER", "SPACE",
         "KEYBOARD", "DRAWER", "PASTE", "SCROLL",

@@ -176,7 +176,12 @@ public class ShortcutBarTest {
         FrameLayout toolbar = new FrameLayout(activity);
         ((ViewGroup) content).addView(toolbar);
         new TerminalToolbarViewPager.PageAdapter(activity, null).instantiateItem(toolbar, 0);
-        View screenButton = toolbar.findViewById(R.id.terminal_keep_screen_button);
+        ViewGroup keys = toolbar.findViewById(R.id.terminal_toolbar_extra_keys);
+        View screenButton = null;
+        String description = activity.getString(R.string.action_toggle_keep_screen_on);
+        for (int i = 0; i < keys.getChildCount(); i++)
+            if (description.contentEquals(String.valueOf(keys.getChildAt(i).getContentDescription()))) screenButton = keys.getChildAt(i);
+        assertNotNull(screenButton);
         try {
             assertFalse(screenButton.isSelected());
             assertTrue(screenButton.performClick());

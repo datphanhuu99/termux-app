@@ -257,4 +257,6 @@
         <item>Sau 5 phút</item>
         <item>Sau 15 phút</item>
     </string-array>
+    <string name="extra_key_keep_screen">Giữ màn hình sáng</string>
+    <string name="extra_key_tabs">Tab amux</string>
 </resources>

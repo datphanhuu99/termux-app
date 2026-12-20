@@ -177,6 +177,13 @@ public class ExtraKeysSettingsActivity extends AppCompatActivity {
                 Button key = new Button(this);
                 key.setAllCaps(false);
                 key.setText(display(keys.get(k)));
+                int special = specialLabel(keys.get(k));
+                if (special != 0) {
+                    // TMX-79: special toolbar keys show their icon and a readable name.
+                    key.setText(special);
+                    key.setCompoundDrawablesRelativeWithIntrinsicBounds(specialIcon(keys.get(k)), 0, 0, 0);
+                    key.setCompoundDrawablePadding(dp(6));
+                }
                 key.setMaxWidth(dp(180));
                 key.setSingleLine();
                 key.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -218,6 +225,26 @@ public class ExtraKeysSettingsActivity extends AppCompatActivity {
                 scroll.scrollTo(offset, 0);
             }
         });
+    }
+
+    private CharSequence[] pickerLabels() {
+        CharSequence[] labels = new CharSequence[ExtraKeysLayout.AVAILABLE_KEYS.size()];
+        for (int i = 0; i < labels.length; i++) {
+            String key = ExtraKeysLayout.AVAILABLE_KEYS.get(i);
+            int special = specialLabel(key);
+            labels[i] = special == 0 ? key : key + " · " + getString(special);
+        }
+        return labels;
+    }
+
+    private static int specialLabel(Object key) {
+        if (ExtraKeysLayout.KEEP_SCREEN_KEY.equals(key)) return R.string.extra_key_keep_screen;
+        if (ExtraKeysLayout.TABS_KEY.equals(key)) return R.string.extra_key_tabs;
+        return 0;
+    }
+
+    private static int specialIcon(Object key) {
+        return ExtraKeysLayout.KEEP_SCREEN_KEY.equals(key) ? R.drawable.ic_keep_screen_on : R.drawable.ic_terminal_tabs;
     }
 
     private static String display(Object key) {
@@ -336,7 +363,7 @@ public class ExtraKeysSettingsActivity extends AppCompatActivity {
         form.addView(value);
         Button choose = button(R.string.action_extra_keys_replace, v -> new AlertDialog.Builder(this)
             .setTitle(R.string.action_extra_keys_replace)
-            .setItems(ExtraKeysLayout.AVAILABLE_KEYS.toArray(new String[0]),
+            .setItems(pickerLabels(),
                 (dialog, which) -> value.setText(ExtraKeysLayout.AVAILABLE_KEYS.get(which)))
             .show());
         form.addView(choose);

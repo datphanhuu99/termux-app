@@ -35,6 +35,8 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
     final TermuxTerminalSessionActivityClient mTermuxTerminalSessionActivityClient;
 
     private static final Object GESTURE_BUTTON_TAG = new Object();
+    private static final Object KEEP_SCREEN_BUTTON_TAG = new Object();
+    private static final Object TABS_BUTTON_TAG = new Object();
     private static final String LOG_TAG = "TermuxTerminalExtraKeys";
 
     public TermuxTerminalExtraKeys(TermuxActivity activity, @NonNull TerminalView terminalView,
@@ -107,7 +109,50 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
             setActionIcon(buttonInfo, button, R.drawable.ic_terminal_navigation_gestures);
             button.setTag(GESTURE_BUTTON_TAG);
             updateNavigationGestureButton(button, mActivity.getTerminalView().isNavigationGestureEnabled());
+        } else if (ExtraKeysLayout.KEEP_SCREEN_KEY.equals(buttonInfo.getKey())) {
+            setActionIcon(buttonInfo, button, R.drawable.ic_keep_screen_on);
+            button.setTag(KEEP_SCREEN_BUTTON_TAG);
+            button.setContentDescription(mActivity.getString(R.string.action_toggle_keep_screen_on));
+            button.setSelected(mActivity.isKeepScreenOnRequested());
+        } else if (ExtraKeysLayout.TABS_KEY.equals(buttonInfo.getKey())) {
+            setActionIcon(buttonInfo, button, R.drawable.ic_terminal_tabs);
+            button.setTag(TABS_BUTTON_TAG);
+            button.setContentDescription(mActivity.getString(R.string.amux_tabs));
+            updateTabsButton(button, mActivity.hasRemoteMuxTabs());
         }
+    }
+
+    /** Whether the applied layout has the given special key (TMX-79). */
+    public boolean hasKey(String key) {
+        if (mExtraKeysInfo == null) return false;
+        for (ExtraKeyButton[] row : mExtraKeysInfo.getMatrix())
+            for (ExtraKeyButton button : row)
+                if (key.equals(button.getKey())) return true;
+        return false;
+    }
+
+    public void updateKeepScreenButton(boolean on) {
+        ExtraKeysView extraKeysView = mActivity.getExtraKeysView();
+        if (extraKeysView == null) return;
+        for (int i = 0; i < extraKeysView.getChildCount(); i++) {
+            View button = extraKeysView.getChildAt(i);
+            if (button.getTag() == KEEP_SCREEN_BUTTON_TAG) button.setSelected(on);
+        }
+    }
+
+    public void updateTabsButton(boolean available) {
+        ExtraKeysView extraKeysView = mActivity.getExtraKeysView();
+        if (extraKeysView == null) return;
+        for (int i = 0; i < extraKeysView.getChildCount(); i++) {
+            View button = extraKeysView.getChildAt(i);
+            if (button.getTag() == TABS_BUTTON_TAG) updateTabsButton(button, available);
+        }
+    }
+
+    /** Disabled rather than GONE so the key grid keeps its columns. */
+    private void updateTabsButton(View button, boolean available) {
+        button.setEnabled(available);
+        button.setAlpha(available ? 1f : 0.38f);
     }
 
     private void setActionIcon(ExtraKeyButton buttonInfo, MaterialButton button, int icon) {
@@ -141,6 +186,10 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
             mActivity.getAttachments().pick();
         } else if (ExtraKeysLayout.GESTURE_KEY.equals(key)) {
             setNavigationGestureEnabled(!mActivity.getTerminalView().isNavigationGestureEnabled());
+        } else if (ExtraKeysLayout.KEEP_SCREEN_KEY.equals(key)) {
+            mActivity.toggleKeepScreenOn();
+        } else if (ExtraKeysLayout.TABS_KEY.equals(key)) {
+            mActivity.showRemoteMuxTabs();
         } else if ("MENU".equals(key)) {
             TermuxConfigMenu.show(mActivity, view);
         } else if ("KEYBOARD".equals(key)) {

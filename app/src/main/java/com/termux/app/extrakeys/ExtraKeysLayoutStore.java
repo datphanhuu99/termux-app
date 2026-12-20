@@ -21,6 +21,8 @@ public final class ExtraKeysLayoutStore {
     private static final String KEY_LAYOUT_JSON = "layout_json";
 
     private static final String KEY_TOOLBAR_ACTIONS_MIGRATED = "toolbar_actions_migrated";
+    /** TMX-79: keep-screen and amux tabs moved from a fixed side column into the layout; add them once. */
+    private static final String KEY_SCREEN_TABS_MIGRATED = "screen_tabs_keys_migrated";
 
     private ExtraKeysLayoutStore() {}
 
@@ -33,14 +35,16 @@ public final class ExtraKeysLayoutStore {
     public static String getEncoded(Context context) {
         SharedPreferences preferences = prefs(context);
         String json = preferences.getString(KEY_LAYOUT_JSON, null);
-        if (json != null && preferences.getBoolean(KEY_TOOLBAR_ACTIONS_MIGRATED, false)) return json;
+        boolean actionsMigrated = json != null && preferences.getBoolean(KEY_TOOLBAR_ACTIONS_MIGRATED, false);
+        boolean screenTabsMigrated = json != null && preferences.getBoolean(KEY_SCREEN_TABS_MIGRATED, false);
+        if (actionsMigrated && screenTabsMigrated) return json;
         if (json == null) {
             List<List<String>> legacy = ExtraKeysLayout.decode(preferences.getString(KEY_LAYOUT, null));
             if (legacy == null) return null;
             json = ExtraKeysLayout.toExtraKeysJson(ExtraKeysLayout.ensureMenuKey(legacy));
         }
         try {
-            JSONArray migrated = withToolbarActions(json);
+            JSONArray migrated = withToolbarActions(json, !actionsMigrated, !screenTabsMigrated);
             save(context, migrated);
             return migrated.toString();
         } catch (JSONException e) {
@@ -51,10 +55,16 @@ public final class ExtraKeysLayoutStore {
 
     /** Add the toolbar actions to a properties layout while preserving its other shortcuts. */
     public static JSONArray withToolbarActions(String layout) throws JSONException {
+        return withToolbarActions(layout, true, true);
+    }
+
+    static JSONArray withToolbarActions(String layout, boolean attachGesture, boolean screenTabs) throws JSONException {
         JSONArray source = new JSONArray(layout);
         JSONArray rows = new JSONArray();
         boolean hasAttach = false;
         boolean hasGesture = false;
+        boolean hasKeepScreen = false;
+        boolean hasTabs = false;
         for (int rowIndex = 0; rowIndex < source.length(); rowIndex++) {
             JSONArray sourceRow = source.getJSONArray(rowIndex);
             JSONArray row = new JSONArray();
@@ -68,24 +78,34 @@ public final class ExtraKeysLayoutStore {
                 } else if (ExtraKeysLayout.GESTURE_KEY.equals(key)) {
                     if (hasGesture) continue;
                     hasGesture = true;
+                } else if (ExtraKeysLayout.KEEP_SCREEN_KEY.equals(key)) {
+                    if (hasKeepScreen) continue;
+                    hasKeepScreen = true;
+                } else if (ExtraKeysLayout.TABS_KEY.equals(key)) {
+                    if (hasTabs) continue;
+                    hasTabs = true;
                 }
                 row.put(entry);
             }
             rows.put(row);
         }
         if (rows.length() == 0) rows.put(new JSONArray());
-        if (!hasAttach) rows.getJSONArray(0).put(ExtraKeysLayout.ATTACH_KEY);
-        if (!hasGesture) rows.getJSONArray(Math.min(1, rows.length() - 1)).put(ExtraKeysLayout.GESTURE_KEY);
+        int second = Math.min(1, rows.length() - 1);
+        if (attachGesture && !hasAttach) rows.getJSONArray(0).put(ExtraKeysLayout.ATTACH_KEY);
+        if (screenTabs && !hasKeepScreen) rows.getJSONArray(0).put(ExtraKeysLayout.KEEP_SCREEN_KEY);
+        if (attachGesture && !hasGesture) rows.getJSONArray(second).put(ExtraKeysLayout.GESTURE_KEY);
+        if (screenTabs && !hasTabs) rows.getJSONArray(second).put(ExtraKeysLayout.TABS_KEY);
         return rows;
     }
 
     public static boolean save(Context context, JSONArray rows) {
         return prefs(context).edit().putString(KEY_LAYOUT_JSON, rows.toString())
-            .putBoolean(KEY_TOOLBAR_ACTIONS_MIGRATED, true).remove(KEY_LAYOUT).commit();
+            .putBoolean(KEY_TOOLBAR_ACTIONS_MIGRATED, true).putBoolean(KEY_SCREEN_TABS_MIGRATED, true)
+            .remove(KEY_LAYOUT).commit();
     }
 
     public static boolean reset(Context context) {
         return prefs(context).edit().remove(KEY_LAYOUT_JSON).remove(KEY_LAYOUT)
-            .remove(KEY_TOOLBAR_ACTIONS_MIGRATED).commit();
+            .remove(KEY_TOOLBAR_ACTIONS_MIGRATED).remove(KEY_SCREEN_TABS_MIGRATED).commit();
     }
 }

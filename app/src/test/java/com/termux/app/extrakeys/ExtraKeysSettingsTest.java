@@ -151,7 +151,9 @@ public class ExtraKeysSettingsTest {
         assertEquals("Nav", rows.getJSONArray(0).getJSONObject(0).getString("display"));
         assertEquals("F1", rows.getJSONArray(0).getString(1));
         assertEquals("ATTACH", rows.getJSONArray(0).getString(2));
-        assertEquals(1, rows.getJSONArray(1).length());
+        assertEquals("KEEPSCREEN", rows.getJSONArray(0).getString(3));
+        assertEquals(2, rows.getJSONArray(1).length());
+        assertEquals("TABS", rows.getJSONArray(1).getString(1));
         assertEquals("ATTACH", rows.getJSONArray(1).getJSONObject(0).getString("text"));
         assertEquals(migrated, ExtraKeysLayoutStore.getEncoded(context));
 
@@ -169,5 +171,18 @@ public class ExtraKeysSettingsTest {
         assertNull(ExtraKeysLayoutStore.getEncoded(controller.get()));
         assertTrue(controller.get().isFinishing());
         controller.pause().stop().destroy();
+    }
+
+    @Test
+    public void keepScreenAndTabsAreAddedOnceToMigratedLayouts() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        context.getSharedPreferences("termux_extra_keys_layout", 0).edit()
+            .putString("layout_json", "[['F1'], ['F2']]").putBoolean("toolbar_actions_migrated", true).commit();
+        JSONArray rows = new JSONArray(ExtraKeysLayoutStore.getEncoded(context));
+        assertEquals("[\"F1\",\"KEEPSCREEN\"]", rows.getJSONArray(0).toString());
+        assertEquals("[\"F2\",\"TABS\"]", rows.getJSONArray(1).toString());
+
+        assertTrue(ExtraKeysLayoutStore.save(context, new JSONArray("[['F1'], ['F2']]")));
+        assertEquals("[[\"F1\"],[\"F2\"]]", ExtraKeysLayoutStore.getEncoded(context));
     }
 }

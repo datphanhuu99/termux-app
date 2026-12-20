@@ -63,7 +63,7 @@ public class LastDirStoreTest {
     @Test public void labelTrimsLongPaths() {
         assertEquals("box · /srv", LastDirStore.label("box", "/srv"));
         String l = LastDirStore.label("box", "/" + new String(new char[80]).replace('\0', 'x'));
-        assertTrue(l.startsWith("box:…"));
-        assertEquals(4 + 40, l.length());
+        assertTrue(l.startsWith("box · …"));
+        assertEquals(6 + 40, l.length());
     }
 }

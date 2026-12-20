@@ -804,8 +804,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     public void refreshQuickSessions() {
         if (mRemoteMuxTabs != null) mRemoteMuxTabs.onTerminalChanged();
-        View muxButton = findViewById(R.id.terminal_amux_tabs_button);
-        if (muxButton != null) muxButton.setVisibility(hasRemoteMuxTabs() ? View.VISIBLE : View.GONE);
+        if (mTermuxTerminalExtraKeys != null) mTermuxTerminalExtraKeys.updateTabsButton(hasRemoteMuxTabs());
         if (mQuickSessions != null) mQuickSessions.refresh();
     }
 
@@ -1407,8 +1406,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean keepScreenOn = mScreenPowerForeground && mPreferences != null && (manual
             || (casting && mPreferences.shouldKeepScreenOnWhileCasting()));
         mTerminalStatusBar.setKeepScreenOn(keepScreenOn, !manual);
-        View screenButton = findViewById(R.id.terminal_keep_screen_button);
-        if (screenButton != null) screenButton.setSelected(keepScreenOn);
+        if (mTermuxTerminalExtraKeys != null) mTermuxTerminalExtraKeys.updateKeepScreenButton(keepScreenOn);
         if (keepScreenOn) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         } else {
