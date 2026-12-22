@@ -185,7 +185,6 @@
     <string name="app_lock_title">Khoá ứng dụng</string>
     <string name="app_lock_locked">Termux đang khoá. Chạm để mở.</string>
     <string name="files_title">Tệp</string>
-    <string name="files_browse_host">Duyệt tệp trên máy chủ</string>
     <string name="files_up">Lên</string>
     <string name="files_more">Thêm</string>
     <string name="files_copy">Sao chép</string>

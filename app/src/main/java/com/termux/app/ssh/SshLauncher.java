@@ -58,6 +58,11 @@ public final class SshLauncher {
         return null;
     }
 
+    /** Remote multiplexer session a plain connect script attaches to, or null (TMX-83). */
+    public static String remoteSessionName(TermuxSession session, SshHost host) {
+        return SshCommandBuilder.connectedSession(host, sessionScript(session));
+    }
+
     /** Recognize saved SSH sessions even if the profile was edited or removed. */
     public static boolean isManagedSshSession(TermuxSession session) {
         return isManagedSshScript(sessionScript(session));

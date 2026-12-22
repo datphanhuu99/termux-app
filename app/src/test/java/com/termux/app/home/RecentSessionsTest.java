@@ -1,34 +1,33 @@
 package com.termux.app.home;
 
-import org.junit.Test;
+import android.app.Application;
+import android.content.Context;
 
-import java.util.ArrayList;
-import java.util.List;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 28, application = Application.class)
 public class RecentSessionsTest {
     @Test
-    public void revisitingSessionMovesItToFrontAndUpdatesItsName() {
-        List<RecentSessions.Entry> entries = new ArrayList<>();
-        RecentSessions.remember(entries, new RecentSessions.Entry("one", "First", "", false));
-        RecentSessions.remember(entries, new RecentSessions.Entry("two", "Second", "", false));
-        RecentSessions.remember(entries, new RecentSessions.Entry("one", "Renamed", "", false));
+    public void remembersTheLastChosenSessionPerHostAndDropsOldHistory() {
+        Context context = RuntimeEnvironment.getApplication();
+        RecentSessions.preferences(context).edit().putString("recent_sessions", "[[\"a\",\"b\",\"\",false]]").commit();
+        assertNull(RecentSessions.lastSession(context, "host-a"));
 
-        assertEquals(2, entries.size());
-        assertEquals("Renamed", entries.get(0).name);
-        assertEquals("two", entries.get(1).handle);
-    }
+        RecentSessions.rememberSession(context, "host-a", "work");
+        RecentSessions.rememberSession(context, "host-b", "main");
+        RecentSessions.rememberSession(context, "host-a", "build");
 
-    @Test
-    public void oldestSessionIsDroppedWhenHistoryIsFull() {
-        List<RecentSessions.Entry> entries = new ArrayList<>();
-        for (int i = 0; i <= RecentSessions.LIMIT; i++) {
-            RecentSessions.remember(entries, new RecentSessions.Entry("id" + i, "Local", "", false));
-        }
-
-        assertEquals(RecentSessions.LIMIT, entries.size());
-        assertEquals("id" + RecentSessions.LIMIT, entries.get(0).handle);
-        assertEquals("id1", entries.get(RecentSessions.LIMIT - 1).handle);
+        assertEquals("build", RecentSessions.lastSession(context, "host-a"));
+        assertEquals("main", RecentSessions.lastSession(context, "host-b"));
+        assertFalse(RecentSessions.preferences(context).contains("recent_sessions"));
     }
 }

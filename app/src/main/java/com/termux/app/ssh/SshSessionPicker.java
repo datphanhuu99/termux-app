@@ -23,14 +23,15 @@ public final class SshSessionPicker {
             .setTitle(host.displayName())
             .setItems(items, (d, which) -> {
                 if (which == 0) listener.onSession(host);
-                else askName(activity, host, listener);
+                else askName(activity, host, null, listener);
             })
             .setNegativeButton(android.R.string.cancel, null)
             .show();
     }
 
-    private static void askName(Activity activity, SshHost host, Listener listener) {
-        TextInputDialogUtils.textInput(activity, R.string.ssh_session_custom_title, null,
+    /** Ask for a session name (existing = join, new = create); {@code initial} pre-fills the field. */
+    public static void askName(Activity activity, SshHost host, String initial, Listener listener) {
+        TextInputDialogUtils.textInput(activity, R.string.ssh_session_custom_title, initial,
             R.string.action_ssh_connect, text -> {
                 String name = text == null ? "" : text.trim();
                 if (!SshHost.isValidSessionName(name)) {

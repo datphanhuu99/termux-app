@@ -256,7 +256,7 @@ public class HomeLaunchTest {
     }
 
     @Test
-    public void argumentlessCommandIsNotListedAsALocalShellOrAddedToHistory() {
+    public void argumentlessCommandIsNotALocalShell() {
         TermuxShellManager.init(RuntimeEnvironment.getApplication());
         TermuxService service = Robolectric.buildService(TermuxService.class).create().get();
         try (ActivityController<TermuxActivity> controller = Robolectric.buildActivity(
@@ -268,7 +268,7 @@ public class HomeLaunchTest {
 
             assertFalse(TermuxHomeView.isLocalShell(command));
             activity.openSession(command.getTerminalSession());
-            assertTrue(RecentSessions.load(activity).isEmpty());
+            assertSame(command.getTerminalSession(), activity.getCurrentSession());
         } finally {
             service.getTermuxSessions().clear();
         }
@@ -301,11 +301,8 @@ public class HomeLaunchTest {
             activity.onServiceConnected(new ComponentName(activity, TermuxService.class),
                 service.onBind(binding));
 
-            ArrayList<View> actions = new ArrayList<>();
-            activity.findViewById(R.id.termux_home).findViewsWithText(
-                actions, activity.getString(R.string.action_home_resume_terminal), View.FIND_VIEWS_WITH_TEXT);
-            assertEquals(1, actions.size());
-            assertTrue(actions.get(0).performClick());
+            // TMX-84: non-SSH sessions are listed under local sessions.
+            clickHomeText(activity, "SFTP");
             assertSame(session, activity.getCurrentSession());
             assertEquals(View.GONE, activity.findViewById(R.id.termux_home).getVisibility());
         } finally {
@@ -327,7 +324,7 @@ public class HomeLaunchTest {
     }
 
     @Test
-    public void homeOpensRunningLocalSessionAndRecentHistoryKeepsItsNewName() {
+    public void homeOpensRunningLocalSessionAndRenameUpdatesIt() {
         TermuxShellManager.init(RuntimeEnvironment.getApplication());
         TermuxService service = Robolectric.buildService(TermuxService.class).create().get();
         try (ActivityController<TermuxActivity> controller = Robolectric.buildActivity(
@@ -349,14 +346,13 @@ public class HomeLaunchTest {
             input.onEditorAction(KeyEvent.KEYCODE_ENTER);
 
             assertEquals("Renamed shell", session.mSessionName);
-            assertEquals("Renamed shell", RecentSessions.load(activity).get(0).name);
         } finally {
             service.getTermuxSessions().clear();
         }
     }
 
     @Test
-    public void homeOpensTheExistingTerminalForAnActiveSavedHost() {
+    public void hostPickerListsTheOpenSessionAndResumesIt() {
         TermuxShellManager.init(RuntimeEnvironment.getApplication());
         TermuxService service = Robolectric.buildService(TermuxService.class).create().get();
         try (ActivityController<TermuxActivity> controller = Robolectric.buildActivity(
@@ -366,11 +362,21 @@ public class HomeLaunchTest {
             SshHostStore.save(activity, Collections.singletonList(host));
             TerminalSession session = SshLauncher.createSession(service, "ssh:" + host.displayName(),
                 SshCommandBuilder.connectScript(host));
+            SshLauncher.createSession(service, "second", SshCommandBuilder.connectScript(host.withSession("b")));
             bind(activity, service);
+            // TMX-83: two open sessions, so the picker shows at once instead of jumping into one.
             clickHomeText(activity, host.displayName());
+            AlertDialog picker = ShadowAlertDialog.getLatestAlertDialog();
+            assertNotNull(picker);
+            android.widget.ListView list = picker.getListView();
+            String open = activity.getString(R.string.ssh_picker_open_session, "ssh:" + host.displayName());
+            assertEquals(open, list.getAdapter().getItem(0));
+            assertEquals(activity.getString(R.string.ssh_picker_new_session),
+                list.getAdapter().getItem(list.getAdapter().getCount() - 1));
+            assertEquals(activity.getString(R.string.ssh_picker_open_session, "second"), list.getAdapter().getItem(1));
+            list.performItemClick(null, 0, 0);
             assertSame(session, activity.getCurrentSession());
-            assertEquals(1, service.getTermuxSessionsSize());
-            assertEquals(SshLauncher.hostKey(host), RecentSessions.load(activity).get(0).hostKey);
+            assertEquals(2, service.getTermuxSessionsSize());
         } finally {
             service.getTermuxSessions().clear();
         }
@@ -383,72 +389,29 @@ public class HomeLaunchTest {
     }
 
     @Test
-    public void homeCollapsesEndedSshHistoryUnderItsSavedHost() {
+    public void hostRowShowsOpenSessionCountWithoutEndedHistoryControls() {
         TermuxShellManager.init(RuntimeEnvironment.getApplication());
         TermuxService service = Robolectric.buildService(TermuxService.class).create().get();
         try (ActivityController<TermuxActivity> controller = Robolectric.buildActivity(
             TermuxActivity.class, new Intent(Intent.ACTION_MAIN)).create()) {
             TermuxActivity activity = controller.get();
             SshHost host = new SshHost("Work server", "user", "example.org", 22, "", "work");
-            SshHostStore.save(activity, Collections.singletonList(host));
-            RecentSessions.record(activity, new RecentSessions.Entry(
-                "old-ssh", "Previous SSH shell", SshLauncher.hostKey(host), false));
-            RecentSessions.record(activity, new RecentSessions.Entry(
-                "older-ssh", "Older SSH shell", SshLauncher.hostKey(host), false));
-            RecentSessions.record(activity, new RecentSessions.Entry(
-                "old-local", "Previous local shell", "", false));
-            bind(activity, service);
-            TermuxHomeView home = activity.findViewById(R.id.termux_home);
-
-            assertTrue(visibleHomeText(home, "Previous SSH shell").isEmpty());
-            assertTrue(visibleHomeText(home, "Older SSH shell").isEmpty());
-            findHomeText(home, "Reconnect");
-            findHomeText(home, "Previous local shell");
-
-            clickHomeText(activity, "2 ended sessions");
-
-            assertEquals(1, visibleHomeText(home, "Previous SSH shell").size());
-            assertEquals(1, visibleHomeText(home, "Older SSH shell").size());
-            findHomeText(home, "Reconnect");
-
-            clickHomeText(activity, "2 ended sessions");
-            assertTrue(visibleHomeText(home, "Previous SSH shell").isEmpty());
-        }
-    }
-
-    @Test
-    public void clearingEndedSshHistoryKeepsRunningSessionsAndOtherHosts() {
-        TermuxShellManager.init(RuntimeEnvironment.getApplication());
-        TermuxService service = Robolectric.buildService(TermuxService.class).create().get();
-        try (ActivityController<TermuxActivity> controller = Robolectric.buildActivity(
-            TermuxActivity.class, new Intent(Intent.ACTION_MAIN)).create()) {
-            TermuxActivity activity = controller.get();
-            SshHost host = new SshHost("Work server", "user", "example.org", 22, "", "work");
-            SshHost other = new SshHost("Other server", "user", "other.org", 22, "", "work");
+            SshHost other = new SshHost("Other server", "user", "other.org", 2222, "", "work");
             SshHostStore.save(activity, Arrays.asList(host, other));
-            String hostKey = SshLauncher.hostKey(host);
-            TerminalSession running = SshLauncher.createSession(service, "Running SSH shell",
-                SshCommandBuilder.connectScript(host));
-            RecentSessions.record(activity, new RecentSessions.Entry(
-                running.mHandle, "Running SSH shell", hostKey, false));
-            RecentSessions.record(activity, new RecentSessions.Entry(
-                "old-ssh", "Previous SSH shell", hostKey, false));
-            RecentSessions.record(activity, new RecentSessions.Entry(
-                "other-ssh", "Other SSH shell", SshLauncher.hostKey(other), false));
+            SshLauncher.createSession(service, "One", SshCommandBuilder.connectScript(host));
+            SshLauncher.createSession(service, "Two", SshCommandBuilder.connectScript(host.withSession("b")));
             bind(activity, service);
             TermuxHomeView home = activity.findViewById(R.id.termux_home);
-            View hostCard = (View) findHomeText(home, host.displayName()).getParent()
-                .getParent().getParent().getParent();
-            View clear = findHomeText(hostCard, "Clear");
-            assertTrue(clear.performClick());
 
-            assertEquals(2, RecentSessions.load(activity).size());
-            assertEquals(1, visibleHomeText(home, "1 ended session").size());
-            assertEquals(1, visibleHomeText(home, "Running SSH shell").size());
-            assertEquals(1, service.getTermuxSessionsSize());
-            clickHomeText(activity, "1 ended session");
-            assertEquals(1, visibleHomeText(home, "Other SSH shell").size());
-            assertTrue(visibleHomeText(home, "Previous SSH shell").isEmpty());
+            findHomeText(home, "2");
+            findHomeText(home, "user@example.org");
+            findHomeText(home, "user@other.org:2222");
+            findHomeText(home, activity.getString(R.string.action_home_add_host));
+            findHomeText(home, activity.getString(R.string.action_home_new_local_row));
+            assertTrue(visibleHomeText(home, "Reconnect").isEmpty());
+            assertTrue(visibleHomeText(home, "Clear").isEmpty());
+            // SSH sessions are not listed again as local sessions.
+            assertTrue(visibleHomeText(home, "One").isEmpty());
         } finally {
             service.getTermuxSessions().clear();
         }
@@ -457,7 +420,7 @@ public class HomeLaunchTest {
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "w360dp-h720dp-mdpi")
-    public void homeFitsThreeCollapsedHostCardsWithSingleLineQuickActions() {
+    public void homeFitsThreeHostsAndSingleLineLinks() {
         TermuxShellManager.init(RuntimeEnvironment.getApplication());
         TermuxService service = Robolectric.buildService(TermuxService.class).create().get();
         try (ActivityController<TermuxActivity> controller = Robolectric.buildActivity(
@@ -467,10 +430,6 @@ public class HomeLaunchTest {
             SshHost second = new SshHost("Second server", "user", "second.org", 22, "", "work");
             SshHost third = new SshHost("Third server", "user", "third.org", 22, "", "work");
             SshHostStore.save(activity, Arrays.asList(first, second, third));
-            for (SshHost host : Arrays.asList(first, second, third)) {
-                RecentSessions.record(activity, new RecentSessions.Entry(
-                    host.host, "Previous SSH shell", SshLauncher.hostKey(host), false));
-            }
             SshLauncher.createSession(service, "Running SSH shell", SshCommandBuilder.connectScript(first));
             bind(activity, service);
 
@@ -480,17 +439,13 @@ public class HomeLaunchTest {
             home.layout(0, 0, 360, 720);
 
             ScrollView scroll = home.findViewById(R.id.termux_home_scroll);
-            ArrayList<View> clearButtons = visibleHomeText(home, "Clear");
-            assertEquals(3, clearButtons.size());
-            for (View clear : clearButtons) {
-                Rect bounds = new Rect(0, 0, clear.getWidth(), clear.getHeight());
-                scroll.offsetDescendantRectToMyCoords(clear, bounds);
-                assertTrue("Clear " + bounds + " in viewport " + scroll.getHeight(),
+            for (String label : Arrays.asList("Third server", "Files", "Remote")) {
+                View view = findHomeText(home, label);
+                Rect bounds = new Rect(0, 0, view.getWidth(), view.getHeight());
+                scroll.offsetDescendantRectToMyCoords(view, bounds);
+                assertTrue(label + " " + bounds + " in viewport " + scroll.getHeight(),
                     bounds.bottom <= scroll.getHeight());
-            }
-            for (String action : Arrays.asList("Files", "Remote", "Settings")) {
-                TextView button = (TextView) findHomeText(home, action);
-                assertEquals(1, button.getLineCount());
+                assertEquals(1, ((TextView) view).getLineCount());
             }
         } finally {
             service.getTermuxSessions().clear();

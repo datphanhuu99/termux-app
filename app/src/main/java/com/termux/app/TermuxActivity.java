@@ -638,11 +638,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         requestTerminalFocus();
     }
 
-    public void resumeTerminal() {
-        TerminalSession session = mTermuxTerminalSessionActivityClient.getCurrentStoredSessionOrLast();
-        if (session != null) openSession(session);
-    }
-
     public void openSession(TerminalSession session) {
         if (mTermuxService == null || mTermuxService.getIndexOfSession(session) < 0) return;
         CrashReporter.action("Select terminal session");
@@ -713,7 +708,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         tabs.clearSessionActivity(session);
         requestTerminalFocus();
         mTermuxTerminalSessionActivityClient.setCurrentStoredSession();
-        mSessionOpener.recordSelected(session);
         refreshQuickSessions();
     }
 

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- TMX-84: one type scale for Home, picker rows and the Files host chips. -->
+    <dimen name="home_text_title">22sp</dimen>
+    <dimen name="home_text_section">14sp</dimen>
+    <dimen name="home_text_body">16sp</dimen>
+    <dimen name="home_text_secondary">13sp</dimen>
+    <dimen name="home_text_link">14sp</dimen>
+    <dimen name="home_status_dot">10dp</dimen>
+    <dimen name="home_status_dot_stroke">1.5dp</dimen>
+    <dimen name="home_row_padding">12dp</dimen>
+</resources>

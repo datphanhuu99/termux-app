@@ -363,7 +363,6 @@
         <item>After 15 minutes</item>
     </string-array>
     <string name="files_title">Files</string>
-    <string name="files_browse_host">Browse files on a host</string>
     <string name="files_up">Up</string>
     <string name="files_more">More</string>
     <string name="files_copy">Copy</string>

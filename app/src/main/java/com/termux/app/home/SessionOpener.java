@@ -12,7 +12,6 @@ import com.termux.app.ssh.SshCommandBuilder;
 import com.termux.app.ssh.SshHost;
 import com.termux.app.activities.SshHostsActivity;
 import com.termux.app.ssh.SshLauncher;
-import com.termux.app.ssh.SshSessionPicker;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.terminal.TerminalSession;
 
@@ -30,14 +29,9 @@ public final class SessionOpener {
         mActivity.prepareSession(() -> mActivity.getTermuxTerminalSessionClient().addNewSession(failsafe, name));
     }
 
-    /** Re-open a running session of the host, otherwise let the user pick an amux session and connect. */
+    /** TMX-83: let the user resume an open session, join another server session or start a new one. */
     public void openSshHost(SshHost host) {
-        TerminalSession live = TermuxHomeView.findRunningHost(mActivity.getTermuxService(), host);
-        if (live != null) {
-            mActivity.openSession(live);
-            return;
-        }
-        SshSessionPicker.show(mActivity, host, chosen -> {
+        HostSessionPicker.show(mActivity, host, chosen -> {
             TerminalSession existing = TermuxHomeView.findRunningHost(mActivity.getTermuxService(), chosen);
             if (existing != null) mActivity.openSession(existing);
             else runSshSession("ssh:" + chosen.displayName() + sessionSuffix(host, chosen),
@@ -76,21 +70,5 @@ public final class SessionOpener {
         if (service == null || session == null) return null;
         TermuxSession item = service.getTermuxSessionForTerminalSession(session);
         return item == null ? null : SshLauncher.sessionHost(mActivity, item);
-    }
-
-    /** Remember a selected SSH or local shell session in the Home history. */
-    public void recordSelected(TerminalSession session) {
-        TermuxService service = mActivity.getTermuxService();
-        TermuxSession item = service.getTermuxSessionForTerminalSession(session);
-        if (item == null) return;
-        SshHost host = SshLauncher.sessionHost(mActivity, item);
-        if (host != null) {
-            RecentSessions.record(mActivity, new RecentSessions.Entry(session.mHandle, host.displayName(),
-                SshLauncher.hostKey(host), false));
-        } else if (TermuxHomeView.isLocalShell(item)) {
-            RecentSessions.record(mActivity, new RecentSessions.Entry(session.mHandle,
-                TermuxHomeView.sessionName(mActivity, session, service.getIndexOfSession(session) + 1),
-                "", item.getExecutionCommand().isFailsafe));
-        }
     }
 }
