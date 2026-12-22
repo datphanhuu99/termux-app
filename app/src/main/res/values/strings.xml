@@ -57,7 +57,6 @@
     <string name="action_toggle_soft_keyboard">Keyboard</string>
     <string name="action_config_menu_settings">Settings</string>
     <string name="amux_tabs">amux tabs</string>
-    <string name="amux_tabs_short">amux</string>
     <string name="amux_tabs_loading">Loading windows…</string>
     <string name="amux_tabs_empty">No windows found</string>
     <string name="amux_tabs_error">Could not load remote windows</string>
@@ -75,7 +74,6 @@
     <string name="quick_sessions_operation_error">Could not update the remote session</string>
     <string name="quick_sessions_invalid_name">Enter a name without periods, colons, or control characters</string>
     <string name="quick_sessions_remote_name">%1$s · %2$s</string>
-    <string name="quick_sessions_activity">%1$s · New activity</string>
     <string name="quick_sessions_current">Current session</string>
     <string name="quick_sessions_more">⋮</string>
     <string name="quick_sessions_more_for">Actions for %1$s</string>
@@ -141,7 +139,6 @@
     <string name="label_ssh_user">User</string>
     <string name="label_ssh_host">Host / IP</string>
     <string name="label_ssh_port">Port</string>
-    <string name="label_ssh_identity">Private key path (optional, e.g. ~/.ssh/id_ed25519)</string>
     <string name="label_ssh_identity_short">Private key</string>
     <string name="helper_ssh_identity">(optional) path to key file, e.g. ~/.ssh/id_ed25519</string>
     <string name="label_ssh_session">Remote session name</string>
@@ -353,7 +350,6 @@
     <string name="attachment_copying">Copying attachment…</string>
     <string name="attachment_copy_progress">Copying attachment… %1$d%%</string>
     <string name="attachment_uploading">Uploading attachment to %1$s…</string>
-    <string name="attachment_upload_progress">Uploading attachment to %1$s… %2$d%%</string>
     <string name="attachment_upload_failed">Could not upload attachment to %1$s</string>
     <string name="attachment_failed">Could not attach the file. Check file access or the SSH connection.</string>
     <string name="attachment_path_copied">Attachment path copied to clipboard.</string>

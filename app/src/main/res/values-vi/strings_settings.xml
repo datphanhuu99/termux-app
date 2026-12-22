@@ -2,9 +2,6 @@
 <resources>
     <string name="settings_connection">Kết nối</string>
     <string name="settings_external_display">Màn hình ngoài</string>
-    <string name="settings_downloads">Tải về</string>
-    <string name="settings_security">Bảo mật</string>
-    <string name="settings_appearance">Giao diện</string>
     <string name="settings_files_security">Tệp và bảo mật</string>
     <string name="settings_terminal_group">Terminal</string>
     <string name="settings_remote_summary">Quản lý thiết bị Android từ xa</string>

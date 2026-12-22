@@ -1,9 +1,6 @@
 <resources>
     <string name="settings_connection">Connection</string>
     <string name="settings_external_display">External display</string>
-    <string name="settings_downloads">Downloads</string>
-    <string name="settings_security">Security</string>
-    <string name="settings_appearance">Appearance</string>
     <string name="settings_files_security">Files &amp; security</string>
     <string name="settings_terminal_group">Terminal</string>
     <string name="settings_remote_summary">Manage remote Android devices</string>

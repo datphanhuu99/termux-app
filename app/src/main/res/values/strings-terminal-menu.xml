@@ -7,7 +7,6 @@
     <string name="terminal_menu_session_ended">Ended</string>
     <string name="terminal_menu_session_remote">Remote host</string>
     <string name="terminal_menu_session_activity">New activity</string>
-    <string name="terminal_menu_session_with_activity">%1$s · New activity</string>
     <string name="terminal_menu_session_description">%1$s, %2$s, %3$s</string>
     <string name="state_toggle_on">On</string>
     <string name="state_toggle_off">Off</string>

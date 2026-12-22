@@ -7,7 +7,6 @@
     <string name="terminal_menu_session_ended">Đã kết thúc</string>
     <string name="terminal_menu_session_remote">Máy chủ từ xa</string>
     <string name="terminal_menu_session_activity">Có hoạt động mới</string>
-    <string name="terminal_menu_session_with_activity">%1$s · Có hoạt động mới</string>
     <string name="state_toggle_on">Đang bật</string>
     <string name="state_toggle_off">Đang tắt</string>
 </resources>
