@@ -38,9 +38,14 @@ public final class SshCommandBuilder {
             + connectionId(host) + "\"";
     }
 
+    /**
+     * Keepalive 30s x 3: ssh cannot change the interval of a running connection by screen state, so
+     * use one interval that keeps NAT mappings alive while waking the radio half as often as 15s.
+     * The connect loop reconnects on exit 255 when a dead link is detected.
+     */
     static String sshOptions(SshHost h) {
         StringBuilder sb = new StringBuilder();
-        sb.append("-o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o ConnectTimeout=10");
+        sb.append("-o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ConnectTimeout=10");
         sb.append(" -o PreferredAuthentications=publickey -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no");
         sb.append(" -p ").append(h.port);
         if (!h.identityFile.isEmpty()) sb.append(" -i ").append(identityArg(h.identityFile));
