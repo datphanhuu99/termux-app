@@ -43,6 +43,7 @@ import com.termux.app.ssh.RemoteFileBackend;
 import com.termux.app.ssh.SshCommandBuilder;
 import com.termux.app.ssh.SshHost;
 import com.termux.app.ssh.SshHostCodec;
+import com.termux.app.ssh.SshHostStore;
 import com.termux.app.ssh.SshLauncher;
 import com.termux.shared.android.PermissionUtils;
 import com.termux.shared.net.uri.UriUtils;
@@ -77,6 +78,8 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private static final String EXTRA_CLIP_ID = "download_clip_id";
     private static final String STATE_PATH = "path";
     private static final String STATE_SCROLL = "scroll";
+    /** Machine picked with the host chips (TMX-85): encoded host, "" for this device. */
+    private static final String STATE_HOST = "browsed_host";
 
     private FileBackend backend;
     private String path = "";
@@ -93,11 +96,12 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private Future<?> pendingSearch;
     private int searchRequest;
 
-    private LinearLayout breadcrumb, pasteBar;
-    private TextView status, pasteLabel;
+    private LinearLayout breadcrumb;
+    private FileClipboardBar pasteBar;
+    private TextView status;
     private View grantPermissionButton;
     private boolean allFilesPermissionBlocked;
-    private Button pasteButton, floatingAction;
+    private Button floatingAction;
     private EditText search;
     private ListView list;
     private HorizontalScrollView crumbScroll, selectionScroll;
@@ -106,6 +110,8 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private ProgressDialog progress;
     private int listingRequest;
     private boolean folderFlow, pickingFolder, permissionPending;
+    /** Plain browsing (not a picker/transfer flow): host chips and last-folder memory apply. */
+    private boolean browsing;
     private SshHost transferHost;
     private boolean pickingRemoteFolder;
     private boolean remotePickerInitialListing;
@@ -153,15 +159,14 @@ public final class FileBrowserActivity extends AppCompatActivity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         sCurrent = new WeakReference<>(this);
-        String encoded = getIntent().getStringExtra(EXTRA_HOST);
-        List<SshHost> hosts = encoded == null ? Collections.emptyList() : SshHostCodec.decode(encoded);
-        transferHost = hosts.isEmpty() ? null : hosts.get(0);
         folderFlow = getIntent().getBooleanExtra(EXTRA_CHOOSE_FOLDER, false)
             || getIntent().hasExtra(EXTRA_DOWNLOAD_SOURCES) || getIntent().getBooleanExtra(EXTRA_SFTP, false);
+        browsing = !folderFlow && !getIntent().getBooleanExtra(EXTRA_PICK_REMOTE_FOLDER, false);
+        transferHost = initialHost(state);
         backend = folderFlow || transferHost == null ? new FileBackend(this) : new RemoteFileBackend(this, transferHost);
         String initial = getIntent().getStringExtra(EXTRA_LOCAL_PATH);
         path = state == null ? (initial == null ? "" : initial) : state.getString(STATE_PATH, "");
-        if (!folderFlow && !getIntent().getBooleanExtra(EXTRA_PICK_REMOTE_FOLDER, false)) {
+        if (browsing) {
             lastDirs = LastDirStore.of(this);
             hostKey = backend.key();
             if (state != null) pendingScroll = state.getInt(STATE_SCROLL, -1);
@@ -217,6 +222,36 @@ public final class FileBrowserActivity extends AppCompatActivity {
     protected void onPause() {
         if (list != null) rememberDir(list.getFirstVisiblePosition());
         super.onPause();
+    }
+
+    /** Host from the intent; plain "Files" reopens the machine browsed last (TMX-85). */
+    private SshHost initialHost(Bundle state) {
+        String encoded = getIntent().getStringExtra(EXTRA_HOST);
+        if (browsing && state != null && state.containsKey(STATE_HOST)) encoded = state.getString(STATE_HOST);
+        else if (browsing && encoded == null && !getIntent().hasExtra(EXTRA_LOCAL_PATH)) {
+            return LastDirStore.lastHost(LastDirStore.of(this).lastKey(), SshHostStore.load(this), SshLauncher::hostKey);
+        }
+        List<SshHost> hosts = encoded == null || encoded.isEmpty() ? Collections.emptyList() : SshHostCodec.decode(encoded);
+        return hosts.isEmpty() ? null : hosts.get(0);
+    }
+
+    /** TMX-85: switch machine in place and restore its last folder and scroll position. */
+    private void switchHost(SshHost host) {
+        String key = host == null ? LastDirStore.LOCAL : SshLauncher.hostKey(host);
+        if (key.equals(hostKey) || progress != null) return;
+        if (list != null) rememberDir(list.getFirstVisiblePosition());
+        listingRequest++;
+        transferHost = host;
+        backend = host == null ? new FileBackend(this) : new RemoteFileBackend(this, host);
+        hostKey = backend.key();
+        selected.clear();
+        allFilesPermissionBlocked = false;
+        rememberedPath = lastDirs.path(hostKey);
+        path = rememberedPath == null ? "" : rememberedPath;
+        pendingScroll = rememberedPath == null ? -1 : lastDirs.scroll(hostKey, path);
+        buildUi();
+        if (rememberedPath == null && host == null) openSharedStorage(false);
+        else load(path);
     }
 
     private void rememberDir(int scroll) {
@@ -349,6 +384,8 @@ public final class FileBrowserActivity extends AppCompatActivity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putString(STATE_PATH, path);
+        if (browsing) out.putString(STATE_HOST,
+            transferHost == null ? "" : SshHostCodec.encode(Collections.singletonList(transferHost)));
         if (list != null) out.putInt(STATE_SCROLL, list.getFirstVisiblePosition());
         out.putBoolean(STATE_PERMISSION_PENDING, permissionPending);
         out.putBoolean(STATE_PICKING, pickingFolder);
@@ -402,6 +439,11 @@ public final class FileBrowserActivity extends AppCompatActivity {
         top.addView(button(getString(R.string.files_up), v -> { if (!path.equals("/")) load(FileCommands.parent(path)); }, false));
         if (!pickingRemoteFolder) top.addView(button(getString(R.string.files_more), v -> showMore(), false));
         root.addView(top);
+        if (browsing && !pickingFolder) {
+            FileHostChips chips = new FileHostChips(this);
+            chips.show(SshHostStore.load(this), backend.key(), this::switchHost);
+            root.addView(chips);
+        }
 
         int gap = dimen(R.dimen.terminal_ui_gap);
         int padding = dimen(R.dimen.terminal_ui_padding);
@@ -471,10 +513,8 @@ public final class FileBrowserActivity extends AppCompatActivity {
             @Override public void afterTextChanged(Editable text) {}
         });
 
-        floatingAction = button("", v -> {
-            if (!directoryReady) return;
-            if (canUpload()) paste();
-            else newFolder();
+        floatingAction = button(getString(R.string.files_new_folder), v -> {
+            if (directoryReady) newFolder();
         }, false);
         floatingAction.setVisibility(View.GONE);
         floatingAction.setElevation(dimen(R.dimen.terminal_ui_floating_elevation));
@@ -502,13 +542,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
         selectionScroll.addView(selectionBar);
         root.addView(selectionScroll);
 
-        pasteBar = bar();
-        pasteLabel = label("", 14, R.color.terminal_home_text);
-        pasteBar.addView(pasteLabel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        pasteButton = button(getString(R.string.files_paste), v -> paste(), false);
-        pasteButton.setEnabled(false);
-        pasteBar.addView(pasteButton);
-        pasteBar.addView(button(getString(android.R.string.cancel), v -> { FileClipboard.clear(); updatePasteBar(); }, false));
+        pasteBar = new FileClipboardBar(this, this::paste, () -> { FileClipboard.clear(); updatePasteBar(); });
         root.addView(pasteBar);
         if (pickingFolder) {
             chooseFolderButton = button(getString(R.string.download_use_folder),
@@ -542,20 +576,12 @@ public final class FileBrowserActivity extends AppCompatActivity {
 
     private void stylePrimary(Button button) { FileBrowserViews.stylePrimary(this, button); }
 
-    private boolean canUpload() {
-        return !pickingFolder && backend.isRemote() && FileClipboard.get() != null && !FileClipboard.get().remote;
-    }
-
     private void updateFloatingAction() {
         boolean visible = directoryReady && !pickingRemoteFolder && selected.isEmpty();
         floatingAction.setVisibility(visible ? View.VISIBLE : View.GONE);
         updateListPadding();
-        boolean upload = canUpload();
-        pasteButton.setVisibility(visible && upload ? View.GONE : View.VISIBLE);
         if (!visible) return;
-        floatingAction.setText(upload ? R.string.share_upload_send : R.string.files_new_folder);
-        floatingAction.setCompoundDrawablesRelativeWithIntrinsicBounds(
-            upload ? R.drawable.ic_file_browser_upload : R.drawable.ic_file_browser_new_folder, 0, 0, 0);
+        floatingAction.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_file_browser_new_folder, 0, 0, 0);
         if (pickingFolder) {
             floatingAction.setBackgroundResource(R.drawable.terminal_ui_pill);
             floatingAction.setTextColor(c(R.color.terminal_ui_text));
@@ -681,7 +707,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private void load(String target) {
         int request = ++listingRequest;
         directoryReady = false;
-        pasteButton.setEnabled(false);
+        pasteBar.update(pickingFolder ? null : FileClipboard.get(), false);
         if (chooseFolderButton != null) chooseFolderButton.setEnabled(false);
         entries = Collections.emptyList();
         selected.clear();
@@ -750,7 +776,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
         path = listing.path;
         remotePickerInitialListing = false;
         directoryReady = true;
-        pasteButton.setEnabled(true);
+        pasteBar.update(pickingFolder ? null : FileClipboard.get(), true);
         if (chooseFolderButton != null) chooseFolderButton.setEnabled(true);
         entries = listing.entries;
         entriesSortMode = requestedSort;
@@ -959,9 +985,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private void updatePasteBar() {
         if (pasteBar == null) return;
         updateFloatingAction();
-        pasteBar.setVisibility(pickingFolder || FileClipboard.get() == null ? View.GONE : View.VISIBLE);
-        if (FileClipboard.get() != null) pasteLabel.setText(getString(FileClipboard.get().move ? R.string.files_clip_move : R.string.files_clip_copy,
-            FileClipboard.get().paths.size()));
+        pasteBar.update(pickingFolder ? null : FileClipboard.get(), directoryReady);
     }
 
     private void paste() {

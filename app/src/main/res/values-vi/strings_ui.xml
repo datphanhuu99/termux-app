@@ -206,8 +206,7 @@
     <string name="files_selected">Đã chọn %1$d</string>
     <string name="files_rename_one">Chọn đúng một mục để đổi tên.</string>
     <string name="files_delete_confirm">Xoá %1$d mục?</string>
-    <string name="files_clip_copy">%1$d mục chờ sao chép</string>
-    <string name="files_clip_move">%1$d mục chờ di chuyển</string>
+    <string name="files_clip_bar">📋 %1$d mục từ %2$s</string>
     <string name="files_cross_host">Chưa hỗ trợ sao chép trực tiếp giữa hai máy chủ.</string>
     <string name="files_transfer">Truyền tệp</string>
     <string name="suggest_turn_on">Hiện gợi ý lệnh</string>

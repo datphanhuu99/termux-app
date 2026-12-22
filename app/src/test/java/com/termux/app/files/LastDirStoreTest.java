@@ -7,7 +7,6 @@ import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
 
 public class LastDirStoreTest {
     private final Map<String, String> map = new HashMap<>();
@@ -60,10 +59,11 @@ public class LastDirStoreTest {
         assertNull(LastDirStore.fallback("/a", null));
     }
 
-    @Test public void labelTrimsLongPaths() {
-        assertEquals("box · /srv", LastDirStore.label("box", "/srv"));
-        String l = LastDirStore.label("box", "/" + new String(new char[80]).replace('\0', 'x'));
-        assertTrue(l.startsWith("box · …"));
-        assertEquals(6 + 40, l.length());
+    @Test public void lastHostMatchesSavedHostByKey() {
+        java.util.List<String> saved = java.util.Arrays.asList("a", "b");
+        assertEquals("b", LastDirStore.lastHost("b", saved, s -> s));
+        assertNull(LastDirStore.lastHost(LastDirStore.LOCAL, saved, s -> s));
+        assertNull(LastDirStore.lastHost("deleted", saved, s -> s));
+        assertNull(LastDirStore.lastHost(null, saved, s -> s));
     }
 }

@@ -5,7 +5,7 @@ import android.content.SharedPreferences;
 
 /**
  * Remembers the last directory (and scroll position) browsed per host, plus which host was browsed
- * last so Home can offer "continue browsing" (TMX-71). Host key "local" means this device.
+ * last so plain "Files" reopens it (TMX-71, TMX-85). Host key "local" means this device.
  */
 public final class LastDirStore {
     public static final String LOCAL = "local";
@@ -78,10 +78,10 @@ public final class LastDirStore {
         return "";
     }
 
-    /** "host:/path" label for the resume entry; trims long paths from the left. */
-    public static String label(String hostName, String path) {
-        String p = path == null ? "" : path;
-        if (p.length() > 40) p = "…" + p.substring(p.length() - 39);
-        return hostName + " · " + p;
+    /** The saved host whose key was browsed last, or null for this device / a deleted host (TMX-85). */
+    public static <T> T lastHost(String lastKey, java.util.List<T> saved, java.util.function.Function<T, String> keyOf) {
+        if (lastKey == null || LOCAL.equals(lastKey)) return null;
+        for (T host : saved) if (lastKey.equals(keyOf.apply(host))) return host;
+        return null;
     }
 }
