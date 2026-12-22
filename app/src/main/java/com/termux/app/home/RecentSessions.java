@@ -13,7 +13,7 @@ import java.util.concurrent.Executors;
 
 /** Stores launch targets and display names without saving terminal contents. */
 public final class RecentSessions {
-    private static final int LIMIT = 40; // TMX-74: per-host "ended sessions" counts must not shrink when other hosts add entries
+    static final int LIMIT = 40; // TMX-74: per-host "ended sessions" counts must not shrink when other hosts add entries
     private static final String KEY_RECENT = "recent_sessions";
     private static final Executor WRITER = Executors.newSingleThreadExecutor();
     private static SharedPreferences recentPreferences;

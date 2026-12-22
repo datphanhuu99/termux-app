@@ -23,12 +23,12 @@ public class RecentSessionsTest {
     @Test
     public void oldestSessionIsDroppedWhenHistoryIsFull() {
         List<RecentSessions.Entry> entries = new ArrayList<>();
-        for (int i = 0; i < 11; i++) {
+        for (int i = 0; i <= RecentSessions.LIMIT; i++) {
             RecentSessions.remember(entries, new RecentSessions.Entry("id" + i, "Local", "", false));
         }
 
-        assertEquals(10, entries.size());
-        assertEquals("id10", entries.get(0).handle);
-        assertEquals("id1", entries.get(9).handle);
+        assertEquals(RecentSessions.LIMIT, entries.size());
+        assertEquals("id" + RecentSessions.LIMIT, entries.get(0).handle);
+        assertEquals("id1", entries.get(RecentSessions.LIMIT - 1).handle);
     }
 }
