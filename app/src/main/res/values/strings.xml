@@ -460,6 +460,10 @@
         <item quantity="other">%d items already exist in this folder</item>
     </plurals>
     <string name="files_conflict_keep_both">Keep both</string>
+    <string name="files_conflict_rename">Rename…</string>
+    <string name="files_conflict_rename_title">Rename “%1$s”</string>
+    <string name="files_name_exists">Name already exists</string>
+    <string name="files_name_empty">Enter a name</string>
     <string name="files_conflict_overwrite">Overwrite</string>
     <string name="files_conflict_skip">Skip</string>
     <string name="files_show_hidden">Show hidden files</string>

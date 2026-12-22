@@ -55,4 +55,31 @@ public class ConflictPlanTest {
         assertEquals(0, ConflictPlan.resolve(Collections.singletonList("/t/a.txt"), Collections.emptySet(),
             EXISTING, "/t", true, ConflictPlan.Choice.OVERWRITE).size());
     }
+
+    @Test public void renameUsesTypedNamesAndFallsBackToKeepBoth() {
+        java.util.Map<String, String> typed = new java.util.HashMap<>();
+        typed.put("/x/a.txt", "mine.txt");
+        List<ConflictPlan.Item> plan = ConflictPlan.resolve(Arrays.asList("/x/a.txt", "/x/dir.v2", "/x/b"),
+            Collections.emptySet(), EXISTING, "/t", false, ConflictPlan.Choice.RENAME, typed);
+        assertEquals("mine.txt", plan.get(0).name);
+        assertEquals("dir (1).v2", plan.get(1).name);
+        assertEquals("b", plan.get(2).name);
+        assertEquals(3, plan.size());
+    }
+
+    @Test public void renameListsConflictsAndSuggestsNumberedName() {
+        List<String> sources = Arrays.asList("/x/a.txt", "/x/b", "/x/dir.v2");
+        assertEquals(Arrays.asList("/x/a.txt", "/x/dir.v2"), ConflictPlan.conflicting(sources, EXISTING));
+        java.util.Set<String> taken = ConflictPlan.takenNames(sources, EXISTING);
+        assertTrue(taken.contains("b"));
+        assertEquals("a (2).txt", ConflictPlan.suggest("/x/a.txt", false, taken));
+    }
+
+    @Test public void checksTypedName() {
+        java.util.Set<String> taken = new HashSet<>(EXISTING);
+        assertEquals(ConflictPlan.NameCheck.EMPTY, ConflictPlan.check("  ", taken));
+        assertEquals(ConflictPlan.NameCheck.INVALID, ConflictPlan.check("a/b", taken));
+        assertEquals(ConflictPlan.NameCheck.EXISTS, ConflictPlan.check("a.txt", taken));
+        assertEquals(ConflictPlan.NameCheck.OK, ConflictPlan.check("z.txt", taken));
+    }
 }
