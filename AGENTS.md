@@ -17,3 +17,25 @@ Quy ước:
 - Không chạy nhiều container builder cùng lúc (dùng chung `/work/termux`).
 
 Chi tiết: `docs/docker-build.md`.
+
+## Quy tắc cho code mình thêm (fork)
+
+Code gốc upstream (termux-app) giữ nguyên style/cấu trúc, không format lại. Các quy tắc dưới chỉ áp cho phần fork thêm: Home, SSH/amux, duyệt tệp, phím phụ, QuickSessionSheet, màn hình ngoài/desktop, khoá app, gợi ý lệnh, clipboard… (xem `git log a69a8a9..` — `a69a8a9` là baseline upstream).
+
+Cấu trúc:
+- Một package cho mỗi tính năng: `com.termux.app.home`, `.ssh`, `.files`, `.remote`, `.display`, `.extrakeys`, `.clipboard`, `.lock`, `.suggest`, `.attachment`, `.terminal` (UI quanh TerminalView). Tính năng mới → package mới, không thả file vào `com.termux.app`.
+- File ≤ ~400 dòng, method ≤ ~60 dòng. Vượt thì tách class theo trách nhiệm.
+- `TermuxActivity` chỉ nối dây (tạo đối tượng, chuyển sự kiện vòng đời, delegate). Logic nghiệp vụ (dựng lệnh SSH, ghi lịch sử phiên, clipboard, cử chỉ, cầu nối desktop…) nằm ở class của tính năng.
+- Không hardcode chuỗi/màu/kích thước hiển thị: dùng `strings.xml` (kèm `values-vi`), `colors.xml`, `dimens.xml`. Hằng số kỹ thuật (key prefs, ngưỡng dp) đặt tên `static final`.
+- Xoá code chết, import và resource không dùng khi đụng tới.
+
+Pin:
+- Không giữ wakelock nếu không có đường release rõ ràng (release khi hết phiên/khi idle, có timeout).
+- Không chạy timer/polling (`postDelayed` lặp, `Handler`, `Timer`) khi màn hình tắt hoặc app ở nền: dừng ở `onStop`, chạy lại ở `onStart`.
+- Không vẽ lại (`invalidate`, render) khi dữ liệu không đổi; không vẽ khi view không hiển thị.
+- Keepalive mạng (SSH `ServerAliveInterval`, ping) phải thích ứng trạng thái màn hình: tắt màn hình/nền → giãn chu kỳ.
+
+Review:
+- Commit nhỏ, mỗi commit một việc; message tiếng Việt, có mã task (vd `[TMX-80] refactor(clipboard): …`), không thêm Co-Authored-By.
+- Refactor không đổi hành vi, tách riêng commit với sửa lỗi/tính năng.
+- Trước khi push: build debug + unit test qua Docker (bảng trên).
