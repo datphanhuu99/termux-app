@@ -189,6 +189,13 @@
     <string name="files_paste">Dán vào đây</string>
     <string name="files_view">Xem</string>
     <string name="files_share">Chia sẻ</string>
+    <string name="files_install">Cài đặt</string>
+    <string name="files_download_install">Tải về và cài</string>
+    <string name="apk_install_permission_title">Cho phép cài ứng dụng</string>
+    <string name="apk_install_permission_message">Android cần quyền để Termux cài APK. Bật \"Cho phép từ nguồn này\" rồi quay lại để tiếp tục.</string>
+    <string name="apk_install_open_settings">Mở cài đặt</string>
+    <string name="apk_install_permission_denied">Chưa được cấp quyền cài đặt</string>
+    <string name="apk_install_failed">Không mở được trình cài đặt</string>
     <string name="files_download">Tải về ~/downloads</string>
     <string name="files_open_terminal">Mở terminal tại đây</string>
     <string name="files_new_folder">Thư mục mới</string>

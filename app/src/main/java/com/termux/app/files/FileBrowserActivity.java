@@ -76,6 +76,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private static final String STATE_PERMISSION_PENDING = "download_permission_pending";
     private static final String STATE_PICKING = "picking_download_folder";
     private static final String EXTRA_CLIP_ID = "download_clip_id";
+    private static final String EXTRA_INSTALL_APK = "download_install_apk";
     private static final String STATE_PATH = "path";
     private static final String STATE_SCROLL = "scroll";
     /** Machine picked with the host chips (TMX-85): encoded host, "" for this device. */
@@ -348,7 +349,8 @@ public final class FileBrowserActivity extends AppCompatActivity {
                     finish();
                     return;
                 }
-                if (!DownloadTransfer.start(this, transferHost, sources, folder)) {
+                boolean install = getIntent().getBooleanExtra(EXTRA_INSTALL_APK, false);
+                if (!DownloadTransfer.start(this, transferHost, sources, folder, install)) {
                     if (!pickingFolder) finish();
                     return;
                 }
@@ -795,13 +797,18 @@ public final class FileBrowserActivity extends AppCompatActivity {
         if (!selected.isEmpty()) { toggle(e); return; }
         String full = FileCommands.child(path, e.name);
         if (e.dir) { load(full); return; }
+        boolean apk = ApkInstaller.isApk(e.name);
+        if (apk && !backend.isRemote()) { ApkInstaller.install(this, full); return; }
         List<String> actions = new ArrayList<>();
+        if (apk) actions.add(getString(R.string.files_download_install));
         actions.add(getString(R.string.files_view));
         actions.add(getString(R.string.files_open_terminal));
         if (backend.isRemote()) actions.add(getString(R.string.files_download));
         else actions.add(getString(R.string.files_share));
         new AlertDialog.Builder(this, R.style.TermuxTerminalLinkDialog).setTitle(e.name)
-            .setItems(actions.toArray(new String[0]), (d, which) -> {
+            .setItems(actions.toArray(new String[0]), (d, item) -> {
+                if (apk && item == 0) { downloadAndInstall(full); return; }
+                int which = apk ? item - 1 : item;
                 if (which == 0) view(full, e.name);
                 else if (which == 1) openTerminalHere(path);
                 else if (backend.isRemote()) download(Collections.singletonList(full));
@@ -1017,6 +1024,11 @@ public final class FileBrowserActivity extends AppCompatActivity {
             getString(R.string.terminal_status_to_host, host.displayName(), path), true)) return;
         FileClipboard.clear();
         updatePasteBar();
+    }
+
+    private void downloadAndInstall(String remotePath) {
+        startActivity(downloadIntent(this, ((RemoteFileBackend) backend).host(), Collections.singletonList(remotePath))
+            .putExtra(EXTRA_INSTALL_APK, true));
     }
 
     private void download(List<String> remotePaths) {

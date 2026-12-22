@@ -365,6 +365,13 @@
     <string name="files_paste">Paste here</string>
     <string name="files_view">View</string>
     <string name="files_share">Share</string>
+    <string name="files_install">Install</string>
+    <string name="files_download_install">Download and install</string>
+    <string name="apk_install_permission_title">Allow installing apps</string>
+    <string name="apk_install_permission_message">Android needs permission for Termux to install APKs. Turn on \"Allow from this source\", then come back to continue.</string>
+    <string name="apk_install_open_settings">Open settings</string>
+    <string name="apk_install_permission_denied">Install permission not granted</string>
+    <string name="apk_install_failed">Could not open the package installer</string>
     <string name="files_download">Download to ~/downloads</string>
     <string name="files_open_terminal">Open terminal here</string>
     <string name="files_new_folder">New folder</string>

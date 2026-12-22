@@ -37,17 +37,19 @@ import static com.termux.app.ssh.SshCommandBuilder.shellQuote;
 /** Keeps scp interactive and handles publication only after the terminal process succeeds. */
 public final class DownloadTransfer extends BroadcastReceiver {
     private static final String STAGING = "staging";
+    private static final String INSTALL = "install_apk";
     private static final MutableLiveData<ArrayDeque<Completion>> COMPLETIONS =
         new MutableLiveData<>(new ArrayDeque<>());
 
-    static boolean start(Context context, SshHost host, List<String> sources, File folder) throws IOException {
+    static boolean start(Context context, SshHost host, List<String> sources, File folder, boolean install) throws IOException {
         // MediaScanner needs the shared path even when the picker used a Termux storage symlink.
         folder = folder.getCanonicalFile();
         File staging = new File(folder, ".termux-download-" + UUID.randomUUID());
         if (!staging.mkdir()) throw new IOException(folder.getAbsolutePath());
         Intent intent = new Intent(context, DownloadTransfer.class)
             .setData(new Uri.Builder().scheme("termux-download").path(staging.getName()).build())
-            .putExtra(STAGING, staging.getAbsolutePath());
+            .putExtra(STAGING, staging.getAbsolutePath())
+            .putExtra(INSTALL, install);
         int flags = PendingIntent.FLAG_ONE_SHOT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) flags |= PendingIntent.FLAG_MUTABLE;
         PendingIntent callback = PendingIntent.getBroadcast(context, 0, intent, flags);
@@ -68,7 +70,7 @@ public final class DownloadTransfer extends BroadcastReceiver {
         PendingResult pending = goAsync();
         new Thread(() -> {
             try {
-                complete(context.getApplicationContext(), new File(path),
+                complete(context.getApplicationContext(), new File(path), intent.getBooleanExtra(INSTALL, false),
                     intent.getBundleExtra(TERMUX_SERVICE.EXTRA_PLUGIN_RESULT_BUNDLE));
             } finally {
                 pending.finish();
@@ -76,7 +78,7 @@ public final class DownloadTransfer extends BroadcastReceiver {
         }, "TermuxDownload").start();
     }
 
-    private static void complete(Context context, File staging, Bundle result) {
+    private static void complete(Context context, File staging, boolean install, Bundle result) {
         File folder = staging.getParentFile();
         List<String> saved = new ArrayList<>();
         List<String> scan = new ArrayList<>();
@@ -117,7 +119,7 @@ public final class DownloadTransfer extends BroadcastReceiver {
             return;
         }
         TerminalStatus.clear(staging.getAbsolutePath());
-        Completion completion = new Completion(folderPath, saved);
+        Completion completion = new Completion(folderPath, saved, install ? ApkInstaller.singleApk(scan) : null);
         new Handler(Looper.getMainLooper()).post(() -> {
             ArrayDeque<Completion> queue = COMPLETIONS.getValue();
             queue.addLast(completion);
@@ -163,6 +165,7 @@ public final class DownloadTransfer extends BroadcastReceiver {
         COMPLETIONS.observe(activity, queue -> {
             while (!queue.isEmpty()) {
                 Completion result = queue.removeFirst();
+                if (result.apk != null) { ApkInstaller.install(activity, result.apk); continue; }
                 AlertDialog.Builder dialog = new AlertDialog.Builder(activity, R.style.TermuxTerminalLinkDialog)
                     .setTitle(R.string.download_saved)
                     .setMessage(result.saved.isEmpty() ? result.folder : TextUtils.join("\n", result.saved))
@@ -177,10 +180,12 @@ public final class DownloadTransfer extends BroadcastReceiver {
     private static final class Completion {
         final String folder;
         final List<String> saved;
+        final String apk;
 
-        Completion(String folder, List<String> saved) {
+        Completion(String folder, List<String> saved, String apk) {
             this.folder = folder;
             this.saved = saved;
+            this.apk = apk;
         }
     }
 }
