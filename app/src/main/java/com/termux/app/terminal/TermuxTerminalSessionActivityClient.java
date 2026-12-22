@@ -24,8 +24,6 @@ import com.termux.app.display.ExternalDisplayController;
 import com.termux.shared.termux.terminal.TermuxTerminalSessionClientBase;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.app.TermuxService;
-import com.termux.app.home.RecentSessions;
-import com.termux.app.home.TermuxHomeView;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 import com.termux.shared.termux.terminal.io.BellHandler;
 import com.termux.shared.logger.Logger;
@@ -44,6 +42,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     private final TermuxActivity mActivity;
 
+    private final FinishedSessionCloser mFinishedSessionCloser;
+
     private static final int MAX_SESSIONS = 8;
 
     private SoundPool mBellSoundPool;
@@ -54,6 +54,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
 
     public TermuxTerminalSessionActivityClient(TermuxActivity activity) {
         this.mActivity = activity;
+        this.mFinishedSessionCloser = new FinishedSessionCloser(activity, this);
     }
 
     /**
@@ -174,25 +175,19 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
                 Logger.logVerbose(LOG_TAG, "The \"" + finishedSession.mSessionName + "\" session will be force finished automatically since result in pending.");
         }
 
-        if (mActivity.isVisible() && finishedSession != mActivity.getCurrentSession()) {
-            // Show toast for non-current sessions that exit.
-            // Verify that session was not removed before we got told about it finishing:
-            if (index >= 0)
-                mActivity.showToast(toToastTitle(finishedSession) + " - exited", true);
-        }
-
         if (mActivity.getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK)) {
             // On Android TV devices we need to use older behaviour because we may
             // not be able to have multiple launcher icons.
+            if (mActivity.isVisible() && finishedSession != mActivity.getCurrentSession() && index >= 0)
+                mActivity.showToast(toToastTitle(finishedSession) + " - exited", true);
             if (service.getTermuxSessionsSize() > 1 || isPluginExecutionCommandWithPendingResult) {
                 removeFinishedSession(finishedSession);
             }
-        } else {
-            // Once we have a separate launcher icon for the failsafe session, it
-            // should be safe to auto-close session on exit code '0' or '130'.
-            if (finishedSession.getExitStatus() == 0 || finishedSession.getExitStatus() == 130 || isPluginExecutionCommandWithPendingResult) {
-                removeFinishedSession(finishedSession);
-            }
+        } else if (isPluginExecutionCommandWithPendingResult) {
+            removeFinishedSession(finishedSession);
+        } else if (index >= 0) {
+            // TMX-82: close regardless of the exit code; SSH drops exit 255 and would otherwise linger.
+            mFinishedSessionCloser.onFinished(finishedSession);
         }
         termuxSessionListNotifyUpdated();
     }
@@ -391,11 +386,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             TermuxSession termuxSession = service.getTermuxSessionForTerminalSession(sessionToRename);
             if (termuxSession != null) {
                 termuxSession.getExecutionCommand().shellName = text;
-                if (TermuxHomeView.isLocalShell(termuxSession)) {
-                    String name = TermuxHomeView.sessionName(mActivity, sessionToRename,
-                        service.getIndexOfSession(sessionToRename) + 1);
-                    RecentSessions.renameLocalSession(mActivity, sessionToRename.mHandle, name);
-                }
             }
         }
     }

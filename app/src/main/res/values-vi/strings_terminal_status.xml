@@ -15,4 +15,6 @@
     <string name="terminal_status_scp_failed">%1$s\n\nXem lỗi trong phiên truyền tệp.</string>
     <string name="terminal_status_from_host">Từ %1$s đến %2$s</string>
     <string name="terminal_status_to_host">Đến %1$s · %2$s</string>
+    <string name="terminal_status_session_lost">%1$s: mất kết nối (%2$d)</string>
+    <string name="terminal_status_session_exited">%1$s: đã thoát</string>
 </resources>

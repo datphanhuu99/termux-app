@@ -15,4 +15,6 @@
     <string name="terminal_status_scp_failed">%1$s\n\nSee the terminal transfer session for the error.</string>
     <string name="terminal_status_from_host">From %1$s to %2$s</string>
     <string name="terminal_status_to_host">To %1$s · %2$s</string>
+    <string name="terminal_status_session_lost">%1$s: disconnected (%2$d)</string>
+    <string name="terminal_status_session_exited">%1$s: exited</string>
 </resources>
