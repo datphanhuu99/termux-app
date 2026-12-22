@@ -44,8 +44,8 @@ import com.termux.app.display.BlankScreen;
 import com.termux.app.display.ExternalDisplayController;
 import com.termux.app.display.ActivityDesktopHost;
 import com.termux.app.home.RecentSessions;
+import com.termux.app.home.SessionOpener;
 import com.termux.app.home.TermuxHomeView;
-import com.termux.app.ssh.SshCommandBuilder;
 import com.termux.app.ssh.SshHost;
 import com.termux.app.ssh.SshLauncher;
 import com.termux.app.terminal.QuickSessionSheet;
@@ -243,6 +243,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mPreparingSession;
     private Intent mPendingSshAction;
     private final TerminalAttachments attachments = new TerminalAttachments(this);
+    private final SessionOpener mSessionOpener = new SessionOpener(this);
     private final TerminalClipboard mClipboard =
         new TerminalClipboard(this, R.id.activity_termux_root_relative_layout);
 
@@ -541,7 +542,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mPendingSshAction != null) {
             Intent sshAction = mPendingSshAction;
             mPendingSshAction = null;
-            launchSshAction(sshAction);
+            mSessionOpener.launchSshAction(sshAction);
         } else if (mShowingHome) {
             renderHome();
         } else if (mIsVisible) {
@@ -651,48 +652,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     public void createLocalSession(boolean failsafe, String name) {
-        CrashReporter.action("Create local session");
-        prepareSession(() -> mTermuxTerminalSessionActivityClient.addNewSession(failsafe, name));
+        mSessionOpener.createLocalSession(failsafe, name);
     }
 
     public void openSshHost(SshHost host) {
-        TerminalSession live = TermuxHomeView.findRunningHost(mTermuxService, host);
-        if (live != null) {
-            openSession(live);
-        } else {
-            com.termux.app.ssh.SshSessionPicker.show(this, host, chosen -> {
-                TerminalSession existing = TermuxHomeView.findRunningHost(mTermuxService, chosen);
-                if (existing != null) openSession(existing);
-                else runSshSession("ssh:" + chosen.displayName() + sessionSuffix(host, chosen),
-                    SshCommandBuilder.connectScript(chosen));
-            });
-        }
-    }
-
-    private static String sessionSuffix(SshHost saved, SshHost chosen) {
-        return saved.sessionName.equals(chosen.sessionName) ? "" : " [" + chosen.sessionName + "]";
-    }
-
-    private void launchSshAction(Intent data) {
-        String name = data.getStringExtra(SshHostsActivity.EXTRA_SESSION_NAME);
-        String script = data.getStringExtra(SshHostsActivity.EXTRA_SESSION_SCRIPT);
-        if (name != null && script != null) runSshSession(name, script);
+        mSessionOpener.openSshHost(host);
     }
 
     public void runSshSession(String name, String script) {
-        CrashReporter.action("Start SSH session");
-        prepareSession(() -> {
-            if (!mTermuxTerminalSessionActivityClient.canAddSession()) return;
-            TerminalSession created = SshLauncher.createSession(mTermuxService, name, script);
-            if (created != null) {
-                openSession(created);
-            } else {
-                showToast(getString(R.string.error_home_ssh_start), true);
-            }
-        });
+        mSessionOpener.runSshSession(name, script);
     }
 
-    private void prepareSession(Runnable action) {
+    /** Run {@code action} once the bootstrap is installed and the service is still connected. */
+    public void prepareSession(Runnable action) {
         if (mTermuxService == null || mPreparingSession || isFinishing()) return;
         mPreparingSession = true;
         long started = android.os.SystemClock.elapsedRealtime();
@@ -717,10 +689,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The saved SSH host a terminal session is connected to, or null for local sessions. */
     @Nullable
     public SshHost getSshHost(@Nullable TerminalSession session) {
-        if (mTermuxService == null || session == null) return null;
-        com.termux.shared.termux.shell.command.runner.terminal.TermuxSession item =
-            mTermuxService.getTermuxSessionForTerminalSession(session);
-        return item == null ? null : com.termux.app.ssh.SshLauncher.sessionHost(this, item);
+        return mSessionOpener.sshHost(session);
     }
 
     public void openSettings() {
@@ -742,18 +711,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         tabs.clearSessionActivity(session);
         requestTerminalFocus();
         mTermuxTerminalSessionActivityClient.setCurrentStoredSession();
-        TermuxSession item = mTermuxService.getTermuxSessionForTerminalSession(session);
-        if (item != null) {
-            SshHost host = SshLauncher.sessionHost(this, item);
-            if (host != null) {
-                RecentSessions.record(this, new RecentSessions.Entry(session.mHandle, host.displayName(),
-                    SshLauncher.hostKey(host), false));
-            } else if (TermuxHomeView.isLocalShell(item)) {
-                RecentSessions.record(this, new RecentSessions.Entry(session.mHandle,
-                    TermuxHomeView.sessionName(this, session, mTermuxService.getIndexOfSession(session) + 1),
-                    "", item.getExecutionCommand().isFailsafe));
-            }
-        }
+        mSessionOpener.recordSelected(session);
         refreshQuickSessions();
     }
 
@@ -1369,7 +1327,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mTermuxService == null) {
                 mPendingSshAction = data;
             } else {
-                launchSshAction(data);
+                mSessionOpener.launchSshAction(data);
             }
             return;
         }
