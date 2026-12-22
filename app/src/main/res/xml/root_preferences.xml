@@ -112,6 +112,37 @@
             app:fragment="com.termux.app.fragments.settings.TermuxWidgetPreferencesFragment"/>
     </PreferenceCategory>
 
+    <PreferenceCategory
+        app:key="app"
+        app:layout="@layout/settings_preference_header"
+        app:title="@string/settings_app_group">
+
+        <Preference
+            app:key="app_lock"
+            app:layout="@layout/settings_preference_row"
+            app:icon="@drawable/ic_settings_security"
+            app:title="@string/app_lock_title"
+            app:summary="@string/settings_app_lock_summary"
+            app:persistent="false"
+            app:isPreferenceVisible="false"/>
+
+        <SwitchPreferenceCompat
+            app:key="command_suggestions"
+            app:layout="@layout/settings_preference_row"
+            app:icon="@drawable/ic_terminal_keyboard"
+            app:title="@string/settings_suggest_title"
+            app:summary="@string/settings_suggest_summary"
+            app:persistent="false"/>
+
+        <Preference
+            app:key="crash_logs"
+            app:layout="@layout/settings_preference_row"
+            app:icon="@drawable/ic_settings_info"
+            app:title="@string/crash_logs_title"
+            app:summary="@string/settings_crash_logs_summary"
+            app:persistent="false"/>
+    </PreferenceCategory>
+
     <Preference
         app:key="about"
         app:layout="@layout/settings_preference_row"

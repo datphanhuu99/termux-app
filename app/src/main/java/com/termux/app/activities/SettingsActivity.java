@@ -20,9 +20,12 @@ import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.PreferenceCategory;
 import androidx.preference.PreferenceGroupAdapter;
+import androidx.preference.SwitchPreferenceCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.R;
+import com.termux.app.crash.CrashLogs;
+import com.termux.app.suggest.SuggestionBar;
 import com.termux.app.files.DownloadFolder;
 import com.termux.app.files.FileBrowserActivity;
 import com.termux.app.remote.RemoteAndroidActivity;
@@ -45,6 +48,10 @@ import com.termux.shared.theme.NightMode;
 
 public class SettingsActivity extends AppCompatActivity
     implements PreferenceFragmentCompat.OnPreferenceStartFragmentCallback {
+
+    /** Result extra: an action that needs the terminal activity (e.g. app lock), run after Settings closes. */
+    public static final String EXTRA_TERMINAL_ACTION = "terminal_action";
+    public static final String ACTION_APP_LOCK = "app_lock";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -219,6 +226,7 @@ public class SettingsActivity extends AppCompatActivity
                     return true;
                 });
             }
+            configureAppPreferences(context);
             configureAboutPreference(context);
 
             new Thread() {
@@ -231,6 +239,36 @@ public class SettingsActivity extends AppCompatActivity
                     configureDonatePreference(context);
                 }
             }.start();
+        }
+
+        /** TMX-87: entries moved here from the terminal quick menu. */
+        private void configureAppPreferences(@NonNull Context context) {
+            Preference appLock = findPreference("app_lock");
+            // App lock state lives in the terminal activity, so only offer it when Settings was opened from there.
+            if (appLock != null && requireActivity().getCallingActivity() != null) {
+                appLock.setVisible(true);
+                appLock.setOnPreferenceClickListener(preference -> {
+                    requireActivity().setResult(android.app.Activity.RESULT_OK,
+                        new Intent().putExtra(EXTRA_TERMINAL_ACTION, ACTION_APP_LOCK));
+                    requireActivity().finish();
+                    return true;
+                });
+            }
+            SwitchPreferenceCompat suggestions = findPreference("command_suggestions");
+            if (suggestions != null) {
+                suggestions.setChecked(SuggestionBar.isEnabled(context));
+                suggestions.setOnPreferenceChangeListener((preference, value) -> {
+                    SuggestionBar.setEnabled(context, (Boolean) value);
+                    return true;
+                });
+            }
+            Preference crashLogs = findPreference("crash_logs");
+            if (crashLogs != null) {
+                crashLogs.setOnPreferenceClickListener(preference -> {
+                    CrashLogs.show(requireActivity());
+                    return true;
+                });
+            }
         }
 
         private void configureTermuxAPIPreference(@NonNull Context context) {

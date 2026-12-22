@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="terminal_menu_cast">Trình chiếu</string>
     <string name="terminal_menu_black_screen">Tắt màn hình</string>
-    <string name="terminal_menu_more_actions">Thao tác khác</string>
-    <string name="terminal_menu_no_sessions">Chưa có phiên</string>
-    <string name="terminal_menu_session_ended">Đã kết thúc</string>
-    <string name="terminal_menu_session_remote">Máy chủ từ xa</string>
     <string name="terminal_menu_session_activity">Có hoạt động mới</string>
     <string name="state_toggle_on">Đang bật</string>
     <string name="state_toggle_off">Đang tắt</string>
+    <string name="terminal_menu_open_sessions">Phiên đang mở</string>
+    <string name="terminal_menu_session_row">● %1$s · %2$s</string>
+    <string name="terminal_menu_server_row">○ %1$s · %2$s (trên máy chủ)</string>
+    <string name="terminal_menu_new_on_host">+ Phiên mới trên %1$s</string>
+    <string name="terminal_menu_new_local">+ Phiên cục bộ</string>
+    <string name="terminal_menu_ended_suffix">%1$s · đã kết thúc</string>
+    <string name="terminal_menu_local_row">● %1$s</string>
 </resources>

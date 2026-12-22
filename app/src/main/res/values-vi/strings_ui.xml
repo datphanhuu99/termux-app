@@ -27,17 +27,13 @@
     <string name="amux_tabs_active">Cửa sổ đang mở</string>
     <string name="amux_tabs_alert">Có hoạt động hoặc chuông</string>
     <string name="amux_tabs_active_alert">Cửa sổ đang mở, có hoạt động hoặc chuông</string>
-    <string name="quick_sessions_device">Trên máy này</string>
     <string name="quick_sessions_loading">Đang tải phiên từ xa…</string>
-    <string name="quick_sessions_no_remote">Không có phiên tmux hoặc amux</string>
     <string name="quick_sessions_remote_error">Không tải được phiên từ xa</string>
     <string name="quick_sessions_operation_error">Không cập nhật được phiên từ xa</string>
     <string name="quick_sessions_invalid_name">Nhập tên không có dấu chấm, dấu hai chấm hoặc ký tự điều khiển</string>
     <string name="quick_sessions_current">Phiên hiện tại</string>
-    <string name="quick_sessions_more_for">Thao tác cho %1$s</string>
     <string name="quick_sessions_close_for">Đóng %1$s</string>
     <string name="action_config_menu_sessions">Phiên</string>
-    <string name="action_config_menu_reload">Tải lại phím phụ</string>
     <string name="action_config_menu_extra_keys">Sửa phím phụ</string>
     <string name="summary_extra_keys_settings">Chọn, thêm, xoá và sắp xếp phím phụ của terminal</string>
     <string name="action_extra_keys_add_key">Thêm phím vào hàng %1$d</string>
@@ -64,7 +60,6 @@
     <string name="msg_extra_keys_save_failed">Không lưu được phím phụ</string>
     <string name="msg_extra_keys_saved">Đã lưu phím phụ</string>
     <string name="msg_extra_keys_reset">Đã xoá phím phụ tuỳ chỉnh</string>
-    <string name="action_config_menu_ssh_hosts">Máy chủ SSH</string>
     <string name="title_ssh_hosts">Máy chủ SSH</string>
     <string name="msg_ssh_hosts_hint">Chạm vào máy chủ để kết nối và mở amux (dự phòng tmux). Tự kết nối lại khi mất mạng. Chạm giữ để sửa / cài khoá / xoá. Chỉ dùng khoá SSH, không bao giờ lưu mật khẩu.</string>
     <string name="action_ssh_add_host">Thêm máy chủ</string>
@@ -209,10 +204,6 @@
     <string name="files_clip_bar">📋 %1$d mục từ %2$s</string>
     <string name="files_cross_host">Chưa hỗ trợ sao chép trực tiếp giữa hai máy chủ.</string>
     <string name="files_transfer">Truyền tệp</string>
-    <string name="suggest_turn_on">Hiện gợi ý lệnh</string>
-    <string name="suggest_turn_off">Ẩn gợi ý lệnh</string>
-    <string name="suggest_on">Đã bật gợi ý lệnh</string>
-    <string name="suggest_off">Đã tắt gợi ý lệnh</string>
     <string name="suggest_pinned">Đã ghim</string>
     <string name="suggest_unpinned">Đã bỏ ghim</string>
     <string name="action_external_display_touchpad">Bàn di chuột</string>

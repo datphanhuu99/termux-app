@@ -15,4 +15,9 @@
     <string name="settings_donate_summary">Support Termux development</string>
     <string name="settings_download_ask_summary">%1$s · %2$s</string>
     <string name="settings_download_dialog_title">%1$s\n%2$s</string>
+    <string name="settings_app_group">App</string>
+    <string name="settings_app_lock_summary">Ask for fingerprint or screen lock when returning</string>
+    <string name="settings_suggest_title">Command suggestions</string>
+    <string name="settings_suggest_summary">Show suggestions above the extra keys</string>
+    <string name="settings_crash_logs_summary">View and share saved error logs</string>
 </resources>

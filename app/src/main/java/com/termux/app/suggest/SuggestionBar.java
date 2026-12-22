@@ -99,14 +99,17 @@ public final class SuggestionBar {
 
     private SharedPreferences prefs() { return activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
 
-    public boolean isEnabled() { return prefs().getBoolean(ENABLED, true); }
+    public boolean isEnabled() { return isEnabled(activity); }
 
-    public void toggleEnabled() {
-        boolean on = !isEnabled();
-        prefs().edit().putBoolean(ENABLED, on).apply();
-        Toast.makeText(activity, on ? R.string.suggest_on : R.string.suggest_off, Toast.LENGTH_SHORT).show();
-        update();
+    /** Read by the Settings switch, which runs outside {@link com.termux.app.TermuxActivity}. */
+    public static boolean isEnabled(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(ENABLED, true);
     }
+
+    public static void setEnabled(Context context, boolean enabled) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(ENABLED, enabled).apply();
+    }
+
 
     /** Debounced; call on terminal text change or session switch. */
     public void update() {

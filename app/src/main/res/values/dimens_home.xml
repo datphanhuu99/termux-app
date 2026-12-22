@@ -9,4 +9,5 @@
     <dimen name="home_status_dot">10dp</dimen>
     <dimen name="home_status_dot_stroke">1.5dp</dimen>
     <dimen name="home_row_padding">12dp</dimen>
+    <dimen name="quick_menu_divider">1dp</dimen>
 </resources>

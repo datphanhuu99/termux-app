@@ -79,16 +79,11 @@ public class HomeLaunchTest {
             Dialog sheet = ShadowDialog.getLatestDialog();
             assertTrue(sheet.isShowing());
             ArrayList<View> rows = new ArrayList<>();
-            int status = second.isRunning() ? R.string.status_home_running : R.string.terminal_menu_session_ended;
-            String description = activity.getString(R.string.terminal_menu_session_description,
-                "Second shell", activity.getString(R.string.quick_sessions_device), activity.getString(status));
-            sheet.getWindow().getDecorView().findViewsWithText(rows, description,
-                View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+            sheet.getWindow().getDecorView().findViewsWithText(rows, "● Second shell", View.FIND_VIEWS_WITH_TEXT);
             assertEquals(1, rows.size());
             View sessionCard = rows.get(0);
             assertEquals(activity.getString(R.string.terminal_menu_session_activity),
                 ViewCompat.getStateDescription(sessionCard));
-            findHomeText(sessionCard, "● Second shell");
             assertTrue(sessionCard.performClick());
 
             assertSame(second, activity.getCurrentSession());

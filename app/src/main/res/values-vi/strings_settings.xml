@@ -14,4 +14,9 @@
     <string name="settings_termux_summary">Khởi động, gỡ lỗi và tuỳ chọn terminal</string>
     <string name="settings_about_summary">Phiên bản, thông tin thiết bị và liên kết</string>
     <string name="settings_donate_summary">Ủng hộ phát triển Termux</string>
+    <string name="settings_app_group">Ứng dụng</string>
+    <string name="settings_app_lock_summary">Hỏi vân tay hoặc khoá màn hình khi quay lại</string>
+    <string name="settings_suggest_title">Gợi ý lệnh</string>
+    <string name="settings_suggest_summary">Hiện gợi ý phía trên phím phụ</string>
+    <string name="settings_crash_logs_summary">Xem và chia sẻ nhật ký lỗi đã lưu</string>
 </resources>

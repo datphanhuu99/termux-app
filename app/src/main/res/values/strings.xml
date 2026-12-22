@@ -67,19 +67,13 @@
     <string name="amux_tabs_active">Active window</string>
     <string name="amux_tabs_alert">Activity or bell</string>
     <string name="amux_tabs_active_alert">Active window, activity or bell</string>
-    <string name="quick_sessions_device">On this device</string>
     <string name="quick_sessions_loading">Loading remote sessions…</string>
-    <string name="quick_sessions_no_remote">No tmux or amux sessions</string>
     <string name="quick_sessions_remote_error">Could not load remote sessions</string>
     <string name="quick_sessions_operation_error">Could not update the remote session</string>
     <string name="quick_sessions_invalid_name">Enter a name without periods, colons, or control characters</string>
-    <string name="quick_sessions_remote_name">%1$s · %2$s</string>
     <string name="quick_sessions_current">Current session</string>
-    <string name="quick_sessions_more">⋮</string>
-    <string name="quick_sessions_more_for">Actions for %1$s</string>
     <string name="quick_sessions_close_for">Close %1$s</string>
     <string name="action_config_menu_sessions">Sessions</string>
-    <string name="action_config_menu_reload">Reload extra keys</string>
     <string name="action_config_menu_extra_keys">Edit extra keys</string>
     <string name="summary_extra_keys_settings">Choose, add, remove and reorder terminal extra keys</string>
     <string name="action_extra_keys_add_key">Add key to row %1$d</string>
@@ -111,7 +105,6 @@
     </string-array>
     <string name="msg_extra_keys_saved">Extra keys saved</string>
     <string name="msg_extra_keys_reset">Custom extra keys removed</string>
-    <string name="action_config_menu_ssh_hosts">SSH hosts</string>
     <string name="title_ssh_hosts">SSH hosts</string>
     <string name="msg_ssh_hosts_hint">Tap a host to connect and attach amux (fallback tmux). Reconnects automatically if the network drops. Long-press for edit / install key / delete. Only SSH keys are used; passwords are never stored.</string>
     <string name="action_ssh_add_host">Add host</string>
@@ -396,10 +389,6 @@
         <item>Size</item>
         <item>Modified</item>
     </string-array>
-    <string name="suggest_turn_on">Show command suggestions</string>
-    <string name="suggest_turn_off">Hide command suggestions</string>
-    <string name="suggest_on">Command suggestions on</string>
-    <string name="suggest_off">Command suggestions off</string>
     <string name="suggest_pinned">Pinned</string>
     <string name="suggest_unpinned">Unpinned</string>
     <string name="crash_logs_title">Crash logs</string>
@@ -429,7 +418,6 @@
     <string name="download_saved">Download saved</string>
     <string name="download_open_folder">Open folder</string>
     <string name="download_move_copies">Transfers between devices copy files. Delete the source manually if needed.</string>
-    <string name="action_turn_off_keep_screen_on">Turn off keep screen on</string>
     <string name="keep_screen_on_while_casting">Keep screen on while casting</string>
     <string name="action_blank_screen">Blank screen</string>
     <string name="msg_blank_screen_exit">Hold two fingers for one second or press Back to exit.</string>

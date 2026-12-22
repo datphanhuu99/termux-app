@@ -220,6 +220,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static final String ARG_ACTIVITY_RECREATED = "activity_recreated";
 
     private static final int REQUEST_SSH_HOSTS = 900;
+    private static final int REQUEST_SETTINGS = 901;
 
     private static final String ARG_SHOWING_HOME = "showing_home";
     private static final String ARG_NAVIGATION_GESTURES = "navigation_gestures";
@@ -694,7 +695,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     public void openSettings() {
-        ActivityUtils.startActivity(this, new Intent(this, SettingsActivity.class));
+        startActivityForResult(new Intent(this, SettingsActivity.class), REQUEST_SETTINGS);
     }
 
     public void openSshHosts(boolean addHost) {
@@ -1029,7 +1030,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 updateKeepScreenOn();
                 mTerminalView.setSizeOwner(!presenting);
                 castButton.setContentDescription(getString(getExternalDisplayAction()));
-                if (mQuickSessions != null) mQuickSessions.refreshExternalDisplayAction();
                 int tint = presenting ? R.color.extra_keys_accent : R.color.terminal_home_text;
                 ImageViewCompat.setImageTintList(castButton, ColorStateList.valueOf(ContextCompat.getColor(TermuxActivity.this, tint)));
                 bar.setVisibility(presenting ? View.VISIBLE : View.GONE);
@@ -1321,6 +1321,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == TerminalAttachments.REQUEST_PICK) {
             attachments.result(resultCode, data);
+            return;
+        }
+        if (requestCode == REQUEST_SETTINGS) {
+            if (resultCode == RESULT_OK && data != null && SettingsActivity.ACTION_APP_LOCK.equals(
+                data.getStringExtra(SettingsActivity.EXTRA_TERMINAL_ACTION))) mAppLock.configure();
             return;
         }
         if (requestCode == REQUEST_SSH_HOSTS && resultCode == RESULT_OK && data != null) {
