@@ -5,6 +5,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.widget.ArrayAdapter;
 
+import androidx.core.util.Consumer;
+
 import com.termux.R;
 import com.termux.app.TermuxActivity;
 import com.termux.app.TermuxService;
@@ -59,7 +61,26 @@ final class HostSessionPicker {
         new HostSessionPicker(activity, host, launcher).start();
     }
 
+    /** TMX-86: start a new multiplexer session on the host under the first unused name, no dialog. */
+    static void createNew(TermuxActivity activity, SshHost host, Launcher launcher) {
+        HostSessionPicker picker = new HostSessionPicker(activity, host, launcher);
+        picker.collectOpen();
+        picker.loadRemote(sessions -> {
+            picker.applyRemote(sessions);
+            picker.choose(host.withSession(
+                HostPickerModel.suggestedNewName(host.sessionName, picker.mOpenNames, picker.mRemote)));
+        });
+    }
+
     private void start() {
+        collectOpen();
+        rebuild();
+        loadRemote(this::onRemoteLoaded);
+        if (mOpen.size() == 1) mHandler.postDelayed(this::showDialog, SKIP_WAIT_MS);
+        else showDialog();
+    }
+
+    private void collectOpen() {
         TermuxService service = mActivity.getTermuxService();
         List<SshHost> profile = Collections.singletonList(mHost);
         if (service != null) {
@@ -72,13 +93,9 @@ final class HostSessionPicker {
                 if (name != null) mOpenNames.add(name);
             }
         }
-        rebuild();
-        loadRemote();
-        if (mOpen.size() == 1) mHandler.postDelayed(this::showDialog, SKIP_WAIT_MS);
-        else showDialog();
     }
 
-    private void loadRemote() {
+    private void loadRemote(Consumer<List<RemoteMuxSession>> callback) {
         new Thread(() -> {
             List<RemoteMuxSession> sessions = null;
             try {
@@ -89,12 +106,22 @@ final class HostSessionPicker {
                 Thread.currentThread().interrupt();
             }
             List<RemoteMuxSession> result = sessions;
-            mHandler.post(() -> onRemoteLoaded(result));
+            mHandler.post(() -> callback.accept(result));
         }, "TermuxHostPicker").start();
     }
 
     private void onRemoteLoaded(List<RemoteMuxSession> sessions) {
         if (mDone) return;
+        applyRemote(sessions);
+        if (mDialog == null && HostPickerModel.skipPicker(mOpen.size(), mRemote, mOpenNames, mLastChosen)) {
+            mHandler.removeCallbacksAndMessages(null);
+            finish(() -> mActivity.openSession(mOpen.get(0)));
+            return;
+        }
+        rebuild();
+    }
+
+    private void applyRemote(List<RemoteMuxSession> sessions) {
         List<String> remote = null;
         if (sessions != null) {
             remote = new ArrayList<>();
@@ -108,12 +135,6 @@ final class HostSessionPicker {
         }
         mRemote = remote;
         mLoading = false;
-        if (mDialog == null && HostPickerModel.skipPicker(mOpen.size(), remote, mOpenNames, mLastChosen)) {
-            mHandler.removeCallbacksAndMessages(null);
-            finish(() -> mActivity.openSession(mOpen.get(0)));
-            return;
-        }
-        rebuild();
     }
 
     private void rebuild() {

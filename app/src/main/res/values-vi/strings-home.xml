@@ -4,7 +4,6 @@
     <string name="action_terminal_menu">Menu terminal</string>
     <string name="title_home_local_sessions">Phiên cục bộ</string>
     <string name="msg_home_loading_sessions">Đang tải phiên…</string>
-    <string name="status_home_running">Đang chạy</string>
     <string name="action_home_remote">Điều khiển</string>
     <string name="label_terminal_numbered_session">Phiên %1$d</string>
     <string name="error_home_ssh_start">Không mở được phiên SSH</string>
@@ -21,4 +20,5 @@
     <string name="label_home_link_separator">" · "</string>
     <string name="state_home_connected">Đã kết nối</string>
     <string name="state_home_not_connected">Chưa kết nối</string>
+    <string name="action_home_new_host_session">Phiên mới trên %1$s</string>
 </resources>

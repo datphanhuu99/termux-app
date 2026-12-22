@@ -656,6 +656,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mSessionOpener.openSshHost(host);
     }
 
+    public void newSshSession(SshHost host) {
+        mSessionOpener.newSshSession(host);
+    }
+
     public void runSshSession(String name, String script) {
         mSessionOpener.runSshSession(name, script);
     }

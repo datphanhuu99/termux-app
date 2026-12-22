@@ -31,12 +31,20 @@ public final class SessionOpener {
 
     /** TMX-83: let the user resume an open session, join another server session or start a new one. */
     public void openSshHost(SshHost host) {
-        HostSessionPicker.show(mActivity, host, chosen -> {
-            TerminalSession existing = TermuxHomeView.findRunningHost(mActivity.getTermuxService(), chosen);
-            if (existing != null) mActivity.openSession(existing);
-            else runSshSession("ssh:" + chosen.displayName() + sessionSuffix(host, chosen),
-                SshCommandBuilder.connectScript(chosen));
-        });
+        HostSessionPicker.show(mActivity, host, chosen -> connect(host, chosen));
+    }
+
+    /** TMX-86: the "+" on a host row / in the quick menu: a new session under an unused name. */
+    public void newSshSession(SshHost host) {
+        CrashReporter.action("New SSH session");
+        HostSessionPicker.createNew(mActivity, host, chosen -> connect(host, chosen));
+    }
+
+    private void connect(SshHost host, SshHost chosen) {
+        TerminalSession existing = TermuxHomeView.findRunningHost(mActivity.getTermuxService(), chosen);
+        if (existing != null) mActivity.openSession(existing);
+        else runSshSession("ssh:" + chosen.displayName() + sessionSuffix(host, chosen),
+            SshCommandBuilder.connectScript(chosen));
     }
 
     private static String sessionSuffix(SshHost saved, SshHost chosen) {

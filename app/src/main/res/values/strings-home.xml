@@ -4,7 +4,6 @@
     <string name="action_terminal_menu">Terminal menu</string>
     <string name="title_home_local_sessions">Local sessions</string>
     <string name="msg_home_loading_sessions">Loading sessions…</string>
-    <string name="status_home_running">Running</string>
     <string name="action_home_remote">Remote</string>
     <string name="label_terminal_numbered_session">Session %1$d</string>
     <string name="error_home_ssh_start">Could not start the SSH session</string>
@@ -21,4 +20,5 @@
     <string name="label_home_link_separator">" · "</string>
     <string name="state_home_connected">Connected</string>
     <string name="state_home_not_connected">Not connected</string>
+    <string name="action_home_new_host_session">New session on %1$s</string>
 </resources>

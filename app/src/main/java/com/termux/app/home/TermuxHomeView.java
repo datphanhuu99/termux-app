@@ -62,7 +62,7 @@ public final class TermuxHomeView extends LinearLayout {
         for (SshHost host : SshHostStore.load(activity)) {
             int open = openSessionCount(service, host);
             View row = row(open > 0, host.displayName(), address(host), open > 0 ? String.valueOf(open) : null,
-                () -> activity.openSshHost(host));
+                () -> activity.openSshHost(host), newSessionButton(activity, host));
             row.setOnLongClickListener(v -> {
                 showHostActions(activity, host);
                 return true;
@@ -81,7 +81,8 @@ public final class TermuxHomeView extends LinearLayout {
                 position++;
                 TerminalSession session = item.getTerminalSession();
                 if (!session.isRunning() || SshLauncher.isManagedSshSession(item)) continue;
-                row(true, sessionName(activity, session, position), null, null, () -> activity.openSession(session));
+                row(true, sessionName(activity, session, position), null, null, () -> activity.openSession(session),
+                    chevron());
             }
         }
         addRow(R.string.action_home_new_local_row, () -> activity.createLocalSession(false, null));
@@ -156,8 +157,31 @@ public final class TermuxHomeView extends LinearLayout {
         return link;
     }
 
-    /** One list row: status dot, title, optional secondary line, optional count, chevron. */
-    private View row(boolean active, String title, String detail, String count, Runnable action) {
+    /** TMX-86: "+" on a host row starts another session there straight away. */
+    private View newSessionButton(TermuxActivity activity, SshHost host) {
+        ImageButton add = new ImageButton(getContext());
+        add.setImageResource(R.drawable.ic_add);
+        add.setColorFilter(color(R.color.terminal_ui_accent));
+        add.setBackgroundResource(R.drawable.terminal_ui_text_button);
+        add.setContentDescription(getResources().getString(R.string.action_home_new_host_session, host.displayName()));
+        add.setOnClickListener(v -> activity.newSshSession(host));
+        int touch = dimen(R.dimen.terminal_ui_touch_target);
+        add.setLayoutParams(new LayoutParams(touch, touch));
+        return add;
+    }
+
+    private View chevron() {
+        ImageView chevron = new ImageView(getContext());
+        chevron.setImageResource(R.drawable.ic_home_chevron);
+        chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LayoutParams params = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+        params.setMarginStart(dimen(R.dimen.terminal_ui_gap));
+        chevron.setLayoutParams(params);
+        return chevron;
+    }
+
+    /** One list row: status dot, title, optional secondary line, optional count, trailing chevron or button. */
+    private View row(boolean active, String title, String detail, String count, Runnable action, View trailing) {
         LinearLayout row = rowContainer(action);
         ImageView dot = new ImageView(getContext());
         dot.setImageResource(active ? R.drawable.home_status_dot_on : R.drawable.home_status_dot_off);
@@ -182,12 +206,7 @@ public final class TermuxHomeView extends LinearLayout {
             params.setMarginStart(dimen(R.dimen.terminal_ui_gap));
             row.addView(number, params);
         }
-        ImageView chevron = new ImageView(getContext());
-        chevron.setImageResource(R.drawable.ic_home_chevron);
-        chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        LayoutParams chevronParams = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-        chevronParams.setMarginStart(dimen(R.dimen.terminal_ui_gap));
-        row.addView(chevron, chevronParams);
+        row.addView(trailing);
         return row;
     }
 
