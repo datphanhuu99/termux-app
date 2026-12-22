@@ -67,6 +67,14 @@ public final class RemoteMuxTabsSheet {
         if (open != null && (open.terminal != activity.getCurrentSession() || !open.terminal.isRunning())) dismiss();
     }
 
+    /** Resume a poll paused while the activity was stopped. */
+    public void onActivityVisible() {
+        if (open != null && open.paused) {
+            open.paused = false;
+            open.refresh();
+        }
+    }
+
     public void dismiss() {
         if (open != null) open.close();
     }
@@ -89,6 +97,7 @@ public final class RemoteMuxTabsSheet {
         private RemoteMuxSession target;
         private boolean resolved;
         private boolean selecting;
+        private boolean paused;
         private Future<?> request;
         private List<RemoteMuxWindow> windows = Collections.emptyList();
 
@@ -153,6 +162,11 @@ public final class RemoteMuxTabsSheet {
                 return;
             }
             if (selecting) return;
+            if (!activity.isVisible()) {
+                // Screen off/background: stop polling the host until the activity is visible again.
+                paused = true;
+                return;
+            }
             main.postDelayed(poll, REFRESH_MS);
             if (request != null) return;
             Context context = activity.getApplicationContext();

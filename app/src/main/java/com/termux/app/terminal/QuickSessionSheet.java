@@ -58,7 +58,9 @@ public final class QuickSessionSheet {
     private final Context theme;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final Runnable poll = () -> loadRemote(null);
+    /** Remote list poll; paused while the activity is stopped (screen off/background) to save SSH round trips. */
+    private final Runnable poll = this::pollRemote;
+    private boolean pollPaused;
     private final Map<String, Map<String, Long>> seenByHost = new HashMap<>();
 
     private Dialog dialog;
@@ -128,6 +130,7 @@ public final class QuickSessionSheet {
         behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
         sheet.setOnDismissListener(d -> {
             main.removeCallbacks(poll);
+            pollPaused = false;
             cancelRemoteProbe();
             if (dialog == sheet) {
                 dialog = null;
@@ -275,6 +278,18 @@ public final class QuickSessionSheet {
         if (castAction == null) return;
         int action = activity.getExternalDisplayAction();
         setActionState(castAction, false, action == R.string.action_stop_external_display, activity.getText(action));
+    }
+
+    private void pollRemote() {
+        if (activity.isVisible()) loadRemote(null);
+        else pollPaused = true;
+    }
+
+    /** Resume the remote poll paused by {@link #poll} once the activity is visible again. */
+    public void onActivityVisible() {
+        if (!pollPaused) return;
+        pollPaused = false;
+        loadRemote(null);
     }
 
     public void dismiss() {

@@ -392,6 +392,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mIsInvalidState) return;
 
         mIsVisible = true;
+        if (mQuickSessions != null) mQuickSessions.onActivityVisible();
+        if (mRemoteMuxTabs != null) mRemoteMuxTabs.onActivityVisible();
 
         if (mExternalDisplayController != null) mExternalDisplayController.onStart();
 
