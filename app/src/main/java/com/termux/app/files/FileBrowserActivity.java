@@ -4,36 +4,26 @@ import android.app.AlertDialog;
 import android.app.ProgressDialog;
 import android.content.Context;
 import android.content.Intent;
-import android.content.res.ColorStateList;
-import android.graphics.Color;
-import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
 import android.widget.Toast;
 import android.text.Editable;
-import android.text.InputType;
-import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.inputmethod.EditorInfo;
 import android.webkit.MimeTypeMap;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.FrameLayout;
-import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.widget.AppCompatEditText;
-import androidx.core.widget.TextViewCompat;
 
 import com.termux.R;
 import com.termux.app.crash.CrashReporter;
@@ -99,15 +89,15 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private Future<?> pendingSearch;
     private int searchRequest;
 
-    private LinearLayout breadcrumb;
+    private FileToolbar toolbar;
+    private FileBreadcrumb crumbs;
+    private FileSelectionBar selectionBar;
     private FileClipboardBar pasteBar;
     private TextView status;
     private View grantPermissionButton;
     private boolean allFilesPermissionBlocked;
-    private Button floatingAction;
     private EditText search;
     private ListView list;
-    private HorizontalScrollView crumbScroll, selectionScroll;
     private boolean directoryReady;
     private Adapter adapter;
     private ProgressDialog progress;
@@ -431,57 +421,37 @@ public final class FileBrowserActivity extends AppCompatActivity {
         root.setFocusableInTouchMode(true);
         root.setFitsSystemWindows(true);
 
-        LinearLayout top = bar();
-        // Always-visible way back to the terminal: Back only walks up folders.
-        Button close = button("✕", v -> finish(), false);
-        close.setContentDescription(getString(R.string.files_close));
-        top.addView(close);
-        TextView title = label(pickingRemoteFolder ? getString(R.string.share_upload_folder)
+        toolbar = new FileToolbar(this, new FileToolbar.Listener() {
+            @Override public void onBack() { goUpOrClose(); }
+            @Override public void onTitle(View anchor) {
+                FileMenus.machines(anchor, SshHostStore.load(FileBrowserActivity.this), backend.key(),
+                    FileBrowserActivity.this::switchHost);
+            }
+            @Override public void onSearch() { toggleSearch(); }
+            @Override public void onMenu(View anchor) { showMore(anchor); }
+        });
+        boolean switchable = browsing && !pickingFolder;
+        toolbar.setTitle(pickingRemoteFolder ? getString(R.string.share_upload_folder)
             : pickingFolder ? getString(R.string.download_folder)
-            : getString(R.string.files_title) + " · " + backend.label(), 18, R.color.terminal_ui_text);
-        title.setSingleLine();
-        title.setEllipsize(TextUtils.TruncateAt.END);
-        title.setTypeface(null, Typeface.BOLD);
-        top.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        top.addView(button(getString(R.string.files_up), v -> { if (!path.equals("/")) load(FileCommands.parent(path)); }, false));
-        if (!pickingRemoteFolder) top.addView(button(getString(R.string.files_more), v -> showMore(), false));
-        root.addView(top);
-        if (browsing && !pickingFolder) {
-            FileHostChips chips = new FileHostChips(this);
-            chips.show(SshHostStore.load(this), backend.key(), this::switchHost);
-            root.addView(chips);
-        }
+            : transferHost == null ? getString(R.string.desktop_this_device) : backend.label(), switchable);
+        toolbar.showSearch(!pickingFolder);
+        toolbar.showMenu(!pickingRemoteFolder);
+        root.addView(toolbar);
 
+        search = FileBrowserViews.searchField(this);
+        search.setVisibility(View.GONE);
         int gap = dimen(R.dimen.terminal_ui_gap);
         int padding = dimen(R.dimen.terminal_ui_padding);
-        search = new AppCompatEditText(this);
-        search.setSingleLine();
-        search.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        search.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        search.setTextSize(16);
-        search.setTextColor(c(R.color.terminal_ui_text));
-        search.setHintTextColor(c(R.color.terminal_ui_secondary));
-        search.setHint(R.string.files_search_hint);
-        search.setBackgroundResource(R.drawable.terminal_ui_pill);
-        search.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_file_browser_search, 0, 0, 0);
-        TextViewCompat.setCompoundDrawableTintList(search, ColorStateList.valueOf(c(R.color.terminal_ui_secondary)));
-        search.setCompoundDrawablePadding(gap);
-        search.setPaddingRelative(padding, 0, padding, 0);
-        search.setMinHeight(dimen(R.dimen.terminal_ui_touch_target));
         LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        searchParams.setMargins(padding, gap, padding, gap);
+        searchParams.setMargins(padding, 0, padding, gap);
         root.addView(search, searchParams);
 
-        crumbScroll = new HorizontalScrollView(this);
-        crumbScroll.setHorizontalScrollBarEnabled(false);
-        breadcrumb = new LinearLayout(this);
-        breadcrumb.setPaddingRelative(padding, 0, padding, 0);
-        crumbScroll.addView(breadcrumb);
-        root.addView(crumbScroll);
+        crumbs = new FileBreadcrumb(this);
+        root.addView(crumbs);
 
         status = label("", 13, R.color.terminal_home_secondary);
-        status.setPadding(dp(12), dp(4), dp(12), dp(4));
+        status.setPaddingRelative(padding, gap / 2, padding, gap / 2);
         root.addView(status);
         grantPermissionButton = button(getString(R.string.files_grant_permission), v -> StorageAccess.openAllFilesAccessSettings(this), false);
         grantPermissionButton.setVisibility(View.GONE);
@@ -491,10 +461,9 @@ public final class FileBrowserActivity extends AppCompatActivity {
         root.addView(grantPermissionButton, grantParams);
 
         list = new ListView(this);
-        list.setDivider(new ColorDrawable(Color.TRANSPARENT));
-        list.setDividerHeight(gap);
+        list.setDivider(new ColorDrawable(c(R.color.terminal_ui_card)));
+        list.setDividerHeight(dimen(R.dimen.quick_menu_divider));
         list.setDrawSelectorOnTop(true);
-        list.setPaddingRelative(padding, 0, padding, gap);
         list.setClipToPadding(false);
         adapter = new Adapter();
         list.setAdapter(adapter);
@@ -506,10 +475,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
             toggle(adapter.getItem(pos));
             return true;
         });
-        FrameLayout listContainer = new FrameLayout(this);
-        listContainer.addView(list, new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        root.addView(listContainer, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
 
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence text, int start, int count, int after) {}
@@ -520,34 +486,16 @@ public final class FileBrowserActivity extends AppCompatActivity {
             @Override public void afterTextChanged(Editable text) {}
         });
 
-        floatingAction = button(getString(R.string.files_new_folder), v -> {
-            if (directoryReady) newFolder();
-        }, false);
-        floatingAction.setVisibility(View.GONE);
-        floatingAction.setElevation(dimen(R.dimen.terminal_ui_floating_elevation));
-        floatingAction.setCompoundDrawablePadding(gap);
-        FrameLayout.LayoutParams actionParams = new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.BOTTOM | Gravity.END);
-        actionParams.setMarginEnd(padding);
-        actionParams.bottomMargin = gap;
-        listContainer.addView(floatingAction, actionParams);
-        floatingAction.addOnLayoutChangeListener((v, left, actionTop, right, bottom, oldLeft, oldTop, oldRight,
-            oldBottom) -> updateListPadding());
-
-        LinearLayout selectionBar = bar();
+        selectionBar = new FileSelectionBar(this);
         if (backend.isRemote()) {
-            selectionBar.addView(button(getString(R.string.files_download), v -> download(selectedPaths()), false));
+            selectionBar.addAction(R.drawable.ic_file_browser_download, R.string.files_download_short,
+                () -> download(selectedPaths()));
         }
-        selectionBar.addView(button(getString(R.string.files_copy), v -> setClip(false), false));
-        selectionBar.addView(button(getString(R.string.files_move), v -> setClip(true), false));
-        selectionBar.addView(button(getString(R.string.files_rename), v -> rename(), false));
-        selectionBar.addView(button(getString(R.string.files_delete), v -> confirmDelete(), true));
-        selectionScroll = new HorizontalScrollView(this);
-        selectionScroll.setHorizontalScrollBarEnabled(false);
-        selectionScroll.setVisibility(View.GONE);
-        selectionScroll.addView(selectionBar);
-        root.addView(selectionScroll);
+        selectionBar.addAction(R.drawable.ic_file_browser_copy, R.string.files_copy, () -> setClip(false));
+        selectionBar.addAction(R.drawable.ic_file_browser_move, R.string.files_move, () -> setClip(true));
+        selectionBar.addAction(R.drawable.ic_file_browser_rename, R.string.files_rename, this::rename);
+        selectionBar.addAction(R.drawable.ic_file_browser_delete, R.string.files_delete, this::confirmDelete);
+        root.addView(selectionBar);
 
         pasteBar = new FileClipboardBar(this, this::paste, () -> { FileClipboard.clear(); updatePasteBar(); });
         root.addView(pasteBar);
@@ -560,7 +508,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
                         finish();
                     } else acceptDownloadFolder(new File(path));
                 }, false);
-            stylePrimary(chooseFolderButton);
+            FileBrowserViews.stylePrimary(this, chooseFolderButton);
             LinearLayout.LayoutParams chooseParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             chooseParams.gravity = Gravity.END;
@@ -573,67 +521,29 @@ public final class FileBrowserActivity extends AppCompatActivity {
         root.requestFocus();
     }
 
-    private LinearLayout bar() { return FileBrowserViews.bar(this); }
+    /** Toolbar ←: one folder up; at the root (or in a picker/transfer flow) close the screen. */
+    private void goUpOrClose() {
+        if (folderFlow || pickingFolder || path.isEmpty() || path.equals("/")) { finish(); return; }
+        load(FileCommands.parent(path));
+    }
+
+    private void toggleSearch() {
+        boolean show = search.getVisibility() != View.VISIBLE;
+        search.setVisibility(show ? View.VISIBLE : View.GONE);
+        android.view.inputmethod.InputMethodManager ime = getSystemService(android.view.inputmethod.InputMethodManager.class);
+        if (show) {
+            search.requestFocus();
+            if (ime != null) ime.showSoftInput(search, 0);
+        } else {
+            search.setText("");
+            if (ime != null) ime.hideSoftInputFromWindow(search.getWindowToken(), 0);
+        }
+    }
 
     private TextView label(String text, int size, int color) { return FileBrowserViews.label(this, text, size, color); }
 
     private Button button(String text, View.OnClickListener l, boolean destructive) {
         return FileBrowserViews.button(this, text, l, destructive);
-    }
-
-    private void stylePrimary(Button button) { FileBrowserViews.stylePrimary(this, button); }
-
-    private void updateFloatingAction() {
-        boolean visible = directoryReady && !pickingRemoteFolder && selected.isEmpty();
-        floatingAction.setVisibility(visible ? View.VISIBLE : View.GONE);
-        updateListPadding();
-        if (!visible) return;
-        floatingAction.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_file_browser_new_folder, 0, 0, 0);
-        if (pickingFolder) {
-            floatingAction.setBackgroundResource(R.drawable.terminal_ui_pill);
-            floatingAction.setTextColor(c(R.color.terminal_ui_text));
-        } else {
-            stylePrimary(floatingAction);
-        }
-        TextViewCompat.setCompoundDrawableTintList(floatingAction,
-            ColorStateList.valueOf(floatingAction.getCurrentTextColor()));
-    }
-
-    private void updateListPadding() {
-        int gap = dimen(R.dimen.terminal_ui_gap);
-        int bottom = floatingAction.getVisibility() == View.VISIBLE
-            ? floatingAction.getHeight() + 2 * gap : gap;
-        if (list.getPaddingBottom() != bottom) {
-            list.setPaddingRelative(list.getPaddingStart(), list.getPaddingTop(), list.getPaddingEnd(), bottom);
-        }
-    }
-
-    private void renderBreadcrumb() {
-        breadcrumb.removeAllViews();
-        StringBuilder acc = new StringBuilder();
-        addCrumb("/", "/");
-        for (String part : path.split("/")) {
-            if (part.isEmpty()) continue;
-            acc.append('/').append(part);
-            addCrumb(part, acc.toString());
-        }
-        crumbScroll.post(() -> crumbScroll.scrollTo(
-            crumbScroll.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? 0 : breadcrumb.getWidth(), 0));
-    }
-
-    private void addCrumb(String text, String target) {
-        boolean current = target.equals(path);
-        Button chip = button(text, v -> load(target), false);
-        chip.setTextColor(c(current ? R.color.terminal_ui_accent : R.color.terminal_ui_secondary));
-        chip.setBackgroundResource(current ? R.drawable.terminal_ui_selected : R.drawable.terminal_ui_pill);
-        chip.setSelected(current);
-        chip.setSingleLine();
-        chip.setMaxWidth(dp(200));
-        chip.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.setMarginEnd(dimen(R.dimen.terminal_ui_gap));
-        breadcrumb.addView(chip, params);
     }
 
     private final class Adapter extends BaseAdapter {
@@ -789,7 +699,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
         entriesSortMode = requestedSort;
         selected.clear();
         applySearch();
-        renderBreadcrumb();
+        crumbs.show(path, this::load);
         rememberedPath = null;
         int scroll = pendingScroll > 0 && pendingScroll < visibleEntries.size() ? pendingScroll : 0;
         if (scroll > 0) list.setSelection(scroll);
@@ -875,42 +785,35 @@ public final class FileBrowserActivity extends AppCompatActivity {
         finish();
     }
 
-    private void showMore() {
+    private void showMore(View anchor) {
         if (pickingFolder) {
-            boolean shared = DownloadFolder.hasStoragePermission(this);
-            List<String> items = new ArrayList<>();
-            items.add(getString(R.string.files_new_folder));
-            items.add(getString(R.string.files_refresh));
-            items.add(getString(R.string.download_termux_home));
-            if (shared) items.add(getString(R.string.download_shared_storage));
-            new AlertDialog.Builder(this, R.style.TermuxTerminalLinkDialog)
-                .setItems(items.toArray(new String[0]), (dialog, which) -> {
-                    switch (which) {
-                        case 0: newFolder(); break;
-                        case 1: load(path); break;
-                        case 2: load(TermuxConstants.TERMUX_HOME_DIR_PATH); break;
-                        case 3: load(Environment.getExternalStorageDirectory().getAbsolutePath()); break;
-                    }
-                }).show();
+            List<String> items = new ArrayList<>(java.util.Arrays.asList(getString(R.string.files_new_folder),
+                getString(R.string.files_refresh), getString(R.string.download_termux_home)));
+            if (DownloadFolder.hasStoragePermission(this)) items.add(getString(R.string.download_shared_storage));
+            FileMenus.show(anchor, items, which -> {
+                if (which == 0) newFolder();
+                else if (which == 1) load(path);
+                else if (which == 2) load(TermuxConstants.TERMUX_HOME_DIR_PATH);
+                else load(Environment.getExternalStorageDirectory().getAbsolutePath());
+            });
             return;
         }
         List<String> items = new ArrayList<>(java.util.Arrays.asList(getString(R.string.files_new_folder),
-            getString(R.string.files_sort), getString(R.string.files_open_terminal), getString(R.string.files_refresh),
-            getString(showHidden ? R.string.files_hide_hidden : R.string.files_show_hidden)));
-        boolean local = transferHost == null;
-        if (local) {
+            getString(R.string.files_sort), getString(showHidden ? R.string.files_hide_hidden : R.string.files_show_hidden),
+            getString(R.string.files_open_terminal), getString(R.string.files_refresh)));
+        if (transferHost == null) {
             items.add(getString(R.string.download_shared_storage));
             items.add(getString(R.string.download_termux_home));
         }
-        new AlertDialog.Builder(this, R.style.TermuxTerminalLinkDialog).setItems(items.toArray(new String[0]), (d, w) -> {
-            if (w == 0) newFolder();
+        FileMenus.show(anchor, items, w -> {
+            if (w == 0) { if (directoryReady) newFolder(); }
             else if (w == 1) chooseSort();
-            else if (w == 2) openTerminalHere(path);
-            else if (w == 4) toggleHidden();
+            else if (w == 2) toggleHidden();
+            else if (w == 3) openTerminalHere(path);
+            else if (w == 4) load(path);
             else if (w == 5) openSharedStorage(true);
-            else if (w == 6) load(TermuxConstants.TERMUX_HOME_DIR_PATH);
-            else load(path);
-        }).show();
+            else load(TermuxConstants.TERMUX_HOME_DIR_PATH);
+        });
     }
 
     private void chooseSort() {
@@ -978,14 +881,11 @@ public final class FileBrowserActivity extends AppCompatActivity {
     }
 
     private void refreshSelection() {
-        selectionScroll.setVisibility(selected.isEmpty() ? View.GONE : View.VISIBLE);
-        if (!selected.isEmpty()) {
-            status.setText(getString(R.string.files_selected, selected.size()));
-        } else if (directoryReady) {
+        selectionBar.update(selected.size());
+        if (directoryReady) {
             int count = visibleEntries.size();
             status.setText(getResources().getQuantityString(R.plurals.files_count, count, count));
         }
-        updateFloatingAction();
         adapter.notifyDataSetChanged();
     }
 
@@ -1030,7 +930,6 @@ public final class FileBrowserActivity extends AppCompatActivity {
 
     private void updatePasteBar() {
         if (pasteBar == null) return;
-        updateFloatingAction();
         pasteBar.update(pickingFolder ? null : FileClipboard.get(), directoryReady);
     }
 

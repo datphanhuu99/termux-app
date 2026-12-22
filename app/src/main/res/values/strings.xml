@@ -357,7 +357,12 @@
     </string-array>
     <string name="files_title">Files</string>
     <string name="files_up">Up</string>
-    <string name="files_more">More</string>
+    <string name="files_back">Back</string>
+    <string name="files_switch_machine">Switch machine</string>
+    <string name="files_search">Search</string>
+    <string name="files_more_options">More options</string>
+    <string name="files_download_short">Download</string>
+    <string name="files_crumb_separator" translatable="false">›</string>
     <string name="files_copy">Copy</string>
     <string name="files_move">Move</string>
     <string name="files_rename">Rename</string>

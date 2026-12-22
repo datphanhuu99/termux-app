@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- TMX-90: compact Files screen (flat rows, one-line breadcrumb, icon+label actions). -->
+    <dimen name="files_row_height">56dp</dimen>
+    <dimen name="files_toolbar_height">56dp</dimen>
+    <dimen name="files_action_icon">22dp</dimen>
+    <dimen name="files_action_label">12sp</dimen>
+    <dimen name="files_crumb_padding">6dp</dimen>
+    <dimen name="files_host_max_width">220dp</dimen>
+</resources>

@@ -2,8 +2,8 @@ package com.termux.app.files;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.graphics.Typeface;
 import android.text.TextUtils;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -16,18 +16,20 @@ import com.termux.R;
 
 import java.util.Locale;
 
-/** One entry of the file list: type icon, name and size · date. */
+/** One flat entry of the file list (TMX-90): type icon, one-line name (middle ellipsis) and size · date. */
 final class FileRowView extends LinearLayout {
     private final ImageView icon;
     private final TextView name, metadata;
+
+    /** Short date of the secondary line ("15/12 23:42"). */
+    private static final String DATE_FORMAT = "dd/MM HH:mm";
 
     FileRowView(Context context) {
         super(context);
         setGravity(Gravity.CENTER_VERTICAL);
         int padding = FileBrowserViews.dimen(context, R.dimen.terminal_ui_padding);
-        int gap = FileBrowserViews.dimen(context, R.dimen.terminal_ui_gap);
-        setPaddingRelative(padding, gap, padding, gap);
-        setMinimumHeight(FileBrowserViews.dp(context, 64));
+        setPaddingRelative(padding, 0, padding, 0);
+        setMinimumHeight(FileBrowserViews.dimen(context, R.dimen.files_row_height));
 
         icon = new ImageView(context);
         icon.setImageTintList(ColorStateList.valueOf(FileBrowserViews.color(context, R.color.terminal_ui_secondary)));
@@ -39,22 +41,26 @@ final class FileRowView extends LinearLayout {
 
         LinearLayout details = new LinearLayout(context);
         details.setOrientation(VERTICAL);
-        name = FileBrowserViews.label(context, "", 16, R.color.terminal_ui_text);
-        name.setTypeface(null, Typeface.BOLD);
-        name.setMaxLines(2);
-        name.setEllipsize(TextUtils.TruncateAt.END);
+        name = FileBrowserViews.label(context, "", 15, R.color.terminal_ui_text);
+        name.setTextSize(TypedValue.COMPLEX_UNIT_PX, context.getResources().getDimension(R.dimen.home_text_body));
+        name.setSingleLine();
+        name.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         details.addView(name);
         metadata = FileBrowserViews.label(context, "", 13, R.color.terminal_ui_secondary);
+        metadata.setTextSize(TypedValue.COMPLEX_UNIT_PX, context.getResources().getDimension(R.dimen.home_text_secondary));
+        metadata.setSingleLine();
         details.addView(metadata);
         addView(details, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
     }
 
     void bind(FileCommands.Entry entry, boolean checked) {
         setActivated(checked);
-        setBackgroundResource(checked ? R.drawable.terminal_ui_selected_card : R.drawable.terminal_ui_card);
+        setBackgroundColor(checked ? FileBrowserViews.color(getContext(), R.color.terminal_ui_accent_translucent) : 0);
+        icon.setImageTintList(ColorStateList.valueOf(FileBrowserViews.color(getContext(),
+            checked || entry.dir ? R.color.terminal_ui_accent : R.color.terminal_ui_secondary)));
         icon.setImageResource(fileIcon(entry));
         name.setText(entry.name);
-        String date = android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", entry.mtime * 1000L).toString();
+        String date = android.text.format.DateFormat.format(DATE_FORMAT, entry.mtime * 1000L).toString();
         metadata.setText((entry.dir ? getContext().getString(R.string.files_folder) : FileCommands.humanSize(entry.size))
             + " · " + date);
     }

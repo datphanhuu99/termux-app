@@ -2,13 +2,18 @@ package com.termux.app.files;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
-import android.view.Gravity;
 import android.view.View;
+import android.util.TypedValue;
+import android.text.InputType;
+import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
-import android.widget.LinearLayout;
+import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.TextView;
 
 import androidx.appcompat.widget.AppCompatButton;
+import androidx.appcompat.widget.AppCompatEditText;
+import androidx.core.widget.TextViewCompat;
 import androidx.core.content.ContextCompat;
 
 import com.termux.R;
@@ -22,14 +27,6 @@ final class FileBrowserViews {
     static int dp(Context context, int v) { return Math.round(v * context.getResources().getDisplayMetrics().density); }
 
     static int dimen(Context context, int id) { return context.getResources().getDimensionPixelSize(id); }
-
-    static LinearLayout bar(Context context) {
-        LinearLayout bar = new LinearLayout(context);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(context, 12), dp(context, 6), dp(context, 6), dp(context, 6));
-        bar.setBackgroundColor(color(context, R.color.terminal_ui_surface));
-        return bar;
-    }
 
     static TextView label(Context context, String text, int size, int color) {
         TextView v = new TextView(context);
@@ -60,5 +57,48 @@ final class FileBrowserViews {
             new int[] {color(context, R.color.terminal_ui_secondary), color(context, R.color.terminal_ui_on_accent)}));
         int padding = dimen(context, R.dimen.terminal_ui_padding);
         button.setPaddingRelative(padding, 0, padding, 0);
+    }
+
+    /** Theme ripple for flat tappable views. */
+    static int selectableBackground(Context context) {
+        TypedValue value = new TypedValue();
+        context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, value, true);
+        return value.resourceId;
+    }
+
+    /** 48dp borderless icon button tinted with the text colour. */
+    static ImageButton iconButton(Context context, int icon, int description, View.OnClickListener l) {
+        ImageButton b = new ImageButton(context);
+        b.setImageResource(icon);
+        b.setImageTintList(ColorStateList.valueOf(color(context, R.color.terminal_ui_text)));
+        TypedValue value = new TypedValue();
+        context.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, value, true);
+        b.setBackgroundResource(value.resourceId);
+        b.setContentDescription(context.getString(description));
+        int touchTarget = dimen(context, R.dimen.terminal_ui_touch_target);
+        b.setMinimumWidth(touchTarget);
+        b.setMinimumHeight(touchTarget);
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    /** Pill-shaped "search by name" field. */
+    static EditText searchField(Context context) {
+        EditText search = new AppCompatEditText(context);
+        search.setSingleLine();
+        search.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        search.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        search.setTextSize(16);
+        search.setTextColor(color(context, R.color.terminal_ui_text));
+        search.setHintTextColor(color(context, R.color.terminal_ui_secondary));
+        search.setHint(R.string.files_search_hint);
+        search.setBackgroundResource(R.drawable.terminal_ui_pill);
+        search.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_file_browser_search, 0, 0, 0);
+        TextViewCompat.setCompoundDrawableTintList(search, ColorStateList.valueOf(color(context, R.color.terminal_ui_secondary)));
+        int padding = dimen(context, R.dimen.terminal_ui_padding);
+        search.setCompoundDrawablePadding(dimen(context, R.dimen.terminal_ui_gap));
+        search.setPaddingRelative(padding, 0, padding, 0);
+        search.setMinHeight(dimen(context, R.dimen.terminal_ui_touch_target));
+        return search;
     }
 }
