@@ -28,29 +28,17 @@ public class DefaultExtraKeysTest {
     }
 
     @Test
-    public void actualDefaultLayoutHasOneSettingsIconAndNoPageKeys() throws Exception {
-        int menus = 0;
-        for (ExtraKeyButton[] row : defaults().getMatrix()) {
+    public void actualDefaultLayoutHasTwoRowsNoGearAndNoPageKeys() throws Exception {
+        ExtraKeyButton[][] matrix = defaults().getMatrix();
+        assertEquals(2, matrix.length);
+        for (ExtraKeyButton[] row : matrix) {
             for (ExtraKeyButton key : row) {
                 assertNotEquals("PGUP", key.getKey());
                 assertNotEquals("PGDN", key.getKey());
-                if ("MENU".equals(key.getKey())) {
-                    menus++;
-                    assertEquals("⚙", key.getDisplay());
-                }
+                // TMX-84: the terminal menu button already opens these actions.
+                assertNotEquals("MENU", key.getKey());
             }
         }
-        assertEquals(1, menus);
-    }
-
-    @Test
-    public void settingsIconHasAnAccessibleActionName() throws Exception {
-        ExtraKeysView view = new ExtraKeysView(new ContextThemeWrapper(
-            RuntimeEnvironment.getApplication(), com.google.android.material.R.style.Theme_MaterialComponents), null);
-        view.reload(defaults(), 100);
-        Button menu = (Button) view.getChildAt(6);
-        assertEquals("⚙", menu.getText().toString());
-        assertEquals("Open configuration menu", menu.getContentDescription());
     }
 
     @Test

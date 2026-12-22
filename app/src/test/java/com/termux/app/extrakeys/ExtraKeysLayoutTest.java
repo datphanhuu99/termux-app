@@ -17,9 +17,10 @@ public class ExtraKeysLayoutTest {
     }
 
     @Test
-    public void defaultHasMenuAndNoPageKeys() {
+    public void defaultHasNoGearAndNoPageKeys() {
         String enc = ExtraKeysLayout.encode(ExtraKeysLayout.DEFAULT_ROWS);
-        assertTrue(enc.contains("MENU"));
+        assertEquals(2, ExtraKeysLayout.DEFAULT_ROWS.size());
+        assertFalse(enc.contains("MENU"));
         assertFalse(enc.contains("PGUP"));
         assertFalse(enc.contains("PGDN"));
     }
@@ -41,16 +42,6 @@ public class ExtraKeysLayoutTest {
     public void emptyRowsAndKeysDropped() {
         List<List<String>> r = rows(Arrays.asList(" ", "A"), new ArrayList<>(), Arrays.asList("B"));
         assertEquals(rows(Arrays.asList("A"), Arrays.asList("B")), ExtraKeysLayout.decode(ExtraKeysLayout.encode(r)));
-    }
-
-    @Test
-    public void ensureMenuKeyAppendsWhenMissing() {
-        List<List<String>> r = ExtraKeysLayout.ensureMenuKey(rows(Arrays.asList("ESC")));
-        assertEquals(Arrays.asList("ESC", "MENU"), r.get(0));
-        List<List<String>> e = ExtraKeysLayout.ensureMenuKey(new ArrayList<>());
-        assertEquals(Arrays.asList("MENU"), e.get(0));
-        List<List<String>> has = rows(Arrays.asList("A"), Arrays.asList("MENU"));
-        assertEquals(has, ExtraKeysLayout.ensureMenuKey(has));
     }
 
     @Test

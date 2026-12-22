@@ -124,27 +124,16 @@ public class ExtraKeysSettingsActivity extends AppCompatActivity {
     }
 
     private JSONArray serialize(boolean saving) {
+        // TMX-84: no forced MENU key; the terminal menu button always opens the config actions.
         JSONArray rows = new JSONArray();
-        boolean hasMenu = false;
         for (List<Object> row : mRows) {
             if (saving && row.isEmpty()) continue;
             JSONArray keys = new JSONArray();
-            for (Object key : row) {
-                keys.put(key);
-                if (isMenu(key)) hasMenu = true;
-            }
+            for (Object key : row) keys.put(key);
             rows.put(keys);
         }
-        if (saving && !hasMenu) {
-            if (rows.length() == 0) rows.put(new JSONArray());
-            rows.optJSONArray(0).put(ExtraKeysLayout.MENU_KEY);
-        }
+        if (saving && rows.length() == 0) rows.put(new JSONArray());
         return rows;
-    }
-
-    private static boolean isMenu(Object key) {
-        return ExtraKeysLayout.MENU_KEY.equals(key) || key instanceof JSONObject
-            && ExtraKeysLayout.MENU_KEY.equals(((JSONObject) key).optString(ExtraKeyButton.KEY_KEY_NAME));
     }
 
     private void finishIfStored(boolean stored, int message) {

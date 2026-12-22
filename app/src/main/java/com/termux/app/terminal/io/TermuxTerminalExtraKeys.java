@@ -155,12 +155,17 @@ public class TermuxTerminalExtraKeys extends TerminalExtraKeys {
         button.setAlpha(available ? 1f : 0.38f);
     }
 
+    /** Icon glyphs fill ~3/4 of their box; this makes them as tall as capital letters plus a bit. */
+    private static final float ICON_TO_TEXT_SCALE = 1.3f;
+
     private void setActionIcon(ExtraKeyButton buttonInfo, MaterialButton button, int icon) {
         if (buttonInfo.hasCustomDisplay()) return;
         button.setText("");
         button.setIconResource(icon);
         button.setIconTint(button.getTextColors());
         button.setIconPadding(0);
+        // TMX-84: match the optical size of the text keys instead of the 24dp intrinsic size.
+        button.setIconSize(Math.round(button.getTextSize() * ICON_TO_TEXT_SCALE));
         button.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
     }
 

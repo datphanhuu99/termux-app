@@ -112,7 +112,7 @@ public class ExtraKeysSettingsTest {
         assertTrue(saved.contains("PGUP"));
         assertTrue(saved.contains("CTRL"));
         assertTrue(saved.contains("KEYBOARD"));
-        assertTrue(saved.contains("MENU"));
+        assertFalse(saved.contains("MENU"));
         assertTrue(saved.contains("ATTACH"));
         assertTrue(saved.contains("GESTURE"));
         controller.pause().stop().destroy();
@@ -130,13 +130,13 @@ public class ExtraKeysSettingsTest {
     }
 
     @Test
-    public void saveIsAvailableToNewActivityAndKeepsMenu() {
+    public void legacyLayoutLoadsWithoutAddingTheGearKey() {
         RuntimeEnvironment.getApplication().getSharedPreferences("termux_extra_keys_layout", 0)
             .edit().putString("layout", "F1\tPGUP").commit();
         ActivityController<ExtraKeysSettingsActivity> controller =
             Robolectric.buildActivity(ExtraKeysSettingsActivity.class).setup();
         assertNotNull(button(controller.get().getWindow().getDecorView(), "PGUP"));
-        assertNotNull(button(controller.get().getWindow().getDecorView(), "MENU"));
+        assertNull(button(controller.get().getWindow().getDecorView(), "MENU"));
         controller.pause().stop().destroy();
     }
 
@@ -184,5 +184,20 @@ public class ExtraKeysSettingsTest {
 
         assertTrue(ExtraKeysLayoutStore.save(context, new JSONArray("[['F1'], ['F2']]")));
         assertEquals("[[\"F1\"],[\"F2\"]]", ExtraKeysLayoutStore.getEncoded(context));
+    }
+
+    @Test
+    public void gearKeyIsRemovedOnceFromSavedLayouts() throws Exception {
+        Context context = RuntimeEnvironment.getApplication();
+        context.getSharedPreferences("termux_extra_keys_layout", 0).edit()
+            .putString("layout_json", "[['F1','MENU'], [{key:'MENU', popup:'F3'}, 'F2']]")
+            .putBoolean("toolbar_actions_migrated", true).putBoolean("screen_tabs_keys_migrated", true).commit();
+        JSONArray rows = new JSONArray(ExtraKeysLayoutStore.getEncoded(context));
+        assertEquals("[\"F1\"]", rows.getJSONArray(0).toString());
+        assertEquals(2, rows.getJSONArray(1).length());
+
+        // A user who adds the key back keeps it.
+        assertTrue(ExtraKeysLayoutStore.save(context, new JSONArray("[['F1','MENU']]")));
+        assertEquals("[[\"F1\",\"MENU\"]]", ExtraKeysLayoutStore.getEncoded(context));
     }
 }

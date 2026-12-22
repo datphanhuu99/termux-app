@@ -18,7 +18,7 @@ public final class ExtraKeysLayout {
     public static final String TABS_KEY = "TABS";
 
     public static final List<List<String>> DEFAULT_ROWS = Collections.unmodifiableList(Arrays.asList(
-        Collections.unmodifiableList(Arrays.asList("ESC", "/", "-", "HOME", "UP", "END", MENU_KEY, ATTACH_KEY, KEEP_SCREEN_KEY)),
+        Collections.unmodifiableList(Arrays.asList("ESC", "/", "-", "HOME", "UP", "END", ATTACH_KEY, KEEP_SCREEN_KEY)),
         Collections.unmodifiableList(Arrays.asList("TAB", "CTRL", "ALT", "LEFT", "DOWN", "RIGHT", "KEYBOARD", GESTURE_KEY, TABS_KEY))));
 
     /** Keys offered in the picker. Any other text is also accepted as a literal key. */
@@ -74,15 +74,6 @@ public final class ExtraKeysLayout {
             if (!row.isEmpty()) rows.add(row);
         }
         return rows.isEmpty() ? null : rows;
-    }
-
-    /** Make sure the MENU key exists so the user can always get back to the config menu. */
-    public static List<List<String>> ensureMenuKey(List<List<String>> rows) {
-        List<List<String>> out = copyOf(rows);
-        for (List<String> r : out) if (r.contains(MENU_KEY)) return out;
-        if (out.isEmpty()) out.add(new ArrayList<>());
-        out.get(0).add(MENU_KEY);
-        return out;
     }
 
     /** Convert to the JSON-ish format accepted by ExtraKeysInfo / termux.properties. */
