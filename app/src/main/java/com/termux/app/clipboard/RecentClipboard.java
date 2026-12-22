@@ -1,4 +1,4 @@
-package com.termux.app;
+package com.termux.app.clipboard;
 
 import java.util.ArrayList;
 import java.util.List;

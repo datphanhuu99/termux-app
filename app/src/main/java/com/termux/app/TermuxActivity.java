@@ -35,13 +35,14 @@ import android.widget.Toast;
 import com.termux.R;
 import com.termux.app.crash.CrashReporter;
 import com.termux.app.api.file.FileReceiverActivity;
+import com.termux.app.clipboard.TerminalClipboard;
+import com.termux.app.terminal.SessionEdgeSwipe;
 import com.termux.app.activities.SshHostsActivity;
 import com.termux.app.attachment.TerminalAttachments;
 import com.termux.app.lock.AppLock;
 import com.termux.app.display.BlankScreen;
 import com.termux.app.display.ExternalDisplayController;
-import com.termux.app.display.DesktopHost;
-import com.termux.app.ssh.SshHostStore;
+import com.termux.app.display.ActivityDesktopHost;
 import com.termux.app.home.RecentSessions;
 import com.termux.app.home.TermuxHomeView;
 import com.termux.app.ssh.SshCommandBuilder;
@@ -62,7 +63,6 @@ import com.termux.shared.android.PermissionUtils;
 import com.termux.shared.view.KeyboardUtils;
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession;
 import com.termux.shared.data.DataUtils;
-import com.termux.shared.interact.ShareUtils;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.TermuxConstants.TERMUX_APP.TERMUX_ACTIVITY;
 import com.termux.app.activities.HelpActivity;
@@ -92,9 +92,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.widget.ImageViewCompat;
 import androidx.viewpager.widget.ViewPager;
 
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 
 /**
  * A terminal emulator activity.
@@ -106,7 +104,7 @@ import java.util.List;
  * </ul>
  * about memory leaks.
  */
-public final class TermuxActivity extends AppCompatActivity implements ServiceConnection, DesktopHost, com.termux.app.display.DesktopFileHost {
+public final class TermuxActivity extends AppCompatActivity implements ServiceConnection {
 
     /**
      * The connection to the {@link TermuxService}. Requested in {@link #onCreate(Bundle)} with a call to
@@ -217,7 +215,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static final int CONTEXT_MENU_REPORT_ID = 9;
     private static final int CONTEXT_MENU_RECENT_CLIPBOARD_ID = 12;
     private static final int CONTEXT_MENU_EXTERNAL_DISPLAY_ID = 13;
-    private static final RecentClipboard RECENT_CLIPBOARD = new RecentClipboard();
 
     private static final String ARG_TERMINAL_TOOLBAR_TEXT_INPUT = "terminal_toolbar_text_input";
     private static final String ARG_ACTIVITY_RECREATED = "activity_recreated";
@@ -234,10 +231,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private QuickSessionSheet mQuickSessions;
     private RemoteMuxTabsSheet mRemoteMuxTabs;
     private boolean mKeyboardTogglePending;
-    private boolean mSessionEdgeCandidate;
-    private boolean mSessionEdgeConsumed;
-    private float mSessionEdgeX;
-    private float mSessionEdgeY;
+    private SessionEdgeSwipe mSessionEdgeSwipe;
     private static final long SESSION_TAB_ACTIVITY_DELAY_MS = 120;
     private boolean mSessionTabActivityRefreshPending;
     private final Runnable mRefreshSessionTabActivity = () -> {
@@ -249,6 +243,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mPreparingSession;
     private Intent mPendingSshAction;
     private final TerminalAttachments attachments = new TerminalAttachments(this);
+    private final TerminalClipboard mClipboard =
+        new TerminalClipboard(this, R.id.activity_termux_root_relative_layout);
 
     private TerminalStatusBar mTerminalStatusBar;
     private final AppLock mAppLock = new AppLock(this, this::stopExternalDisplay);
@@ -860,55 +856,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
         if (dispatchCastMouseEvent(event)) return true;
-        if (mBlankScreen != null && mBlankScreen.onTouchEvent(event, this::cancelBlankScreenTouch)) return true;
-        int action = event.getActionMasked();
-        if (action == MotionEvent.ACTION_DOWN) {
-            if (mExternalDisplayController != null) mExternalDisplayController.cancelMouseInput();
-            mSessionEdgeConsumed = false;
-            mSessionEdgeCandidate = false;
-            if (!isScreenBlank() && mQuickSessions != null && mTermuxService != null && !mShowingHome && !mAppLock.isLocked()
-                && (mExternalDisplayController == null || !mExternalDisplayController.isTouchpadEnabled())
-                && !mTerminalView.isSelectingText()) {
-                int[] location = new int[2];
-                mTerminalView.getLocationOnScreen(location);
-                WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(mTerminalView);
-                int gestureInset = insets == null ? 0 : insets.getInsets(WindowInsetsCompat.Type.systemGestures()).right;
-                float right = location[0] + mTerminalView.getWidth() - gestureInset;
-                mSessionEdgeX = event.getRawX();
-                mSessionEdgeY = event.getRawY();
-                mSessionEdgeCandidate = mSessionEdgeX <= right && mSessionEdgeX >= right - sessionGestureDp(24)
-                    && mSessionEdgeY >= location[1] && mSessionEdgeY < location[1] + mTerminalView.getHeight();
-            }
-        } else if (mSessionEdgeConsumed) {
-            return true;
-        } else if (mSessionEdgeCandidate && action == MotionEvent.ACTION_MOVE) {
-            float inward = mSessionEdgeX - event.getRawX();
-            float vertical = Math.abs(event.getRawY() - mSessionEdgeY);
-            if (vertical > sessionGestureDp(20) && vertical > inward) {
-                mSessionEdgeCandidate = false;
-            } else if (inward >= sessionGestureDp(52) && inward > 2 * vertical) {
-                mSessionEdgeCandidate = false;
-                mSessionEdgeConsumed = true;
-                MotionEvent cancel = MotionEvent.obtain(event);
-                cancel.setAction(MotionEvent.ACTION_CANCEL);
-                super.dispatchTouchEvent(cancel);
-                cancel.recycle();
-                mQuickSessions.show();
-                return true;
-            }
-        } else if (action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_CANCEL
-            || action == MotionEvent.ACTION_UP) {
-            mSessionEdgeCandidate = false;
-        }
+        if (mBlankScreen != null && mBlankScreen.onTouchEvent(event, this::superDispatchTouchEvent)) return true;
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN && mExternalDisplayController != null)
+            mExternalDisplayController.cancelMouseInput();
+        if (mSessionEdgeSwipe != null && mSessionEdgeSwipe.onTouchEvent(event, this::canStartSessionEdgeSwipe,
+            this::superDispatchTouchEvent, () -> mQuickSessions.show())) return true;
         return super.dispatchTouchEvent(event);
     }
 
-    private void cancelBlankScreenTouch(MotionEvent event) {
-        super.dispatchTouchEvent(event);
+    private boolean canStartSessionEdgeSwipe() {
+        return !isScreenBlank() && mQuickSessions != null && mTermuxService != null && !mShowingHome
+            && !mAppLock.isLocked()
+            && (mExternalDisplayController == null || !mExternalDisplayController.isTouchpadEnabled())
+            && !mTerminalView.isSelectingText();
     }
 
-    private float sessionGestureDp(int dp) {
-        return dp * getResources().getDisplayMetrics().density;
+    private void superDispatchTouchEvent(MotionEvent event) {
+        super.dispatchTouchEvent(event);
     }
 
     public void scheduleSessionTabActivityRefresh() {
@@ -989,6 +953,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         // Set termux terminal view
         mTerminalView = findViewById(R.id.terminal_view);
+        mSessionEdgeSwipe = new SessionEdgeSwipe(mTerminalView);
         mTerminalView.setTerminalViewClient(mTermuxTerminalViewClient);
 
         if (mTermuxTerminalViewClient != null)
@@ -1000,8 +965,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     mTerminalView.onScreenUpdated();
             });
 
-        mExternalDisplayController.setDesktopHost(this);
-        mExternalDisplayController.setDesktopFileHost(this);
+        ActivityDesktopHost desktopHost = new ActivityDesktopHost(this);
+        mExternalDisplayController.setDesktopHost(desktopHost);
+        mExternalDisplayController.setDesktopFileHost(desktopHost);
         if (mTermuxTerminalSessionActivityClient != null)
             mTermuxTerminalSessionActivityClient.onCreate();
     }
@@ -1208,93 +1174,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         menu.add(Menu.NONE, CONTEXT_MENU_REPORT_ID, Menu.NONE, R.string.action_report_issue);
     }
 
-    private void copyTerminalText(String text, String toast, boolean showCount) {
-        if (text == null) return;
-        String clipboardText = DataUtils.getTruncatedCommandOutput(text,
-            DataUtils.TRANSACTION_SIZE_LIMIT_IN_BYTES, true, false, false);
-        RECENT_CLIPBOARD.record(clipboardText);
-        if (writeClipboard(clipboardText)) {
-            if (toast != null && !toast.isEmpty()) Toast.makeText(this, toast, Toast.LENGTH_SHORT).show();
-            else if (showCount) Toast.makeText(this,
-                getString(R.string.msg_osc52_copied, clipboardText.length()), Toast.LENGTH_SHORT).show();
-        } else {
-            offerManualCopy(clipboardText);
-        }
-    }
-
-    /** OSC 52 copy: same as {@link #copyTerminalText(String, String)} plus a short "copied (n chars)" toast. */
+    /** OSC 52 copy: copies plus a short "copied (n chars)" toast. */
     public void copyTerminalTextFromOsc52(String text) {
-        copyTerminalText(text, null, true);
+        mClipboard.copy(text, null, true);
     }
 
     public void copyTerminalText(String text, String toast) {
-        copyTerminalText(text, toast, false);
-    }
-
-    /**
-     * setPrimaryClip then read it back: some ROMs (ColorOS) silently drop background/automatic
-     * writes or throw. Returns false if the write is known not to have landed.
-     */
-    private boolean writeClipboard(String text) {
-        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-        if (cm == null) return false;
-        try {
-            cm.setPrimaryClip(android.content.ClipData.newPlainText(null, text));
-        } catch (RuntimeException e) {
-            Logger.logStackTraceWithMessage(LOG_TAG, "setPrimaryClip failed", e);
-            return false;
-        }
-        boolean canRead = hasWindowFocus();
-        CharSequence back = null;
-        if (canRead) {
-            try {
-                android.content.ClipData clip = cm.getPrimaryClip();
-                if (clip != null && clip.getItemCount() > 0) back = clip.getItemAt(0).coerceToText(this);
-            } catch (RuntimeException ignored) {}
-        }
-        return RecentClipboard.landed(text, back, canRead);
-    }
-
-    /** Copy was blocked: let the user retry with a real tap (user gesture) and explain once how to allow it. */
-    private void offerManualCopy(String text) {
-        View anchor = findViewById(R.id.activity_termux_root_relative_layout);
-        if (anchor == null) return;
-        com.google.android.material.snackbar.Snackbar bar = com.google.android.material.snackbar.Snackbar
-            .make(anchor, R.string.msg_clipboard_blocked, com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
-            .setAction(R.string.action_tap_to_copy, v -> {
-                if (writeClipboard(text)) Toast.makeText(this,
-                    getString(R.string.msg_osc52_copied, text.length()), Toast.LENGTH_SHORT).show();
-                else Toast.makeText(this, R.string.msg_clipboard_still_blocked, Toast.LENGTH_LONG).show();
-            });
-        bar.show();
-        android.content.SharedPreferences prefs = getSharedPreferences("clipboard_hint", MODE_PRIVATE);
-        if (!prefs.getBoolean("shown", false)) {
-            prefs.edit().putBoolean("shown", true).apply();
-            new androidx.appcompat.app.AlertDialog.Builder(this)
-                .setMessage(R.string.msg_clipboard_blocked_hint)
-                .setPositiveButton(android.R.string.ok, null)
-                .show();
-        }
+        mClipboard.copy(text, toast, false);
     }
 
     public void showRecentClipboard() {
-        List<String> entries = RECENT_CLIPBOARD.snapshot();
-        AlertDialog.Builder dialog = new AlertDialog.Builder(this, R.style.TermuxTerminalLinkDialog)
-            .setTitle(R.string.recent_clipboard_title)
-            .setNegativeButton(android.R.string.cancel, null);
-        if (entries.isEmpty()) {
-            dialog.setMessage(R.string.recent_clipboard_empty);
-        } else {
-            CharSequence[] previews = new CharSequence[entries.size()];
-            for (int i = 0; i < entries.size(); i++) {
-                String text = entries.get(i);
-                int end = text.offsetByCodePoints(0, Math.min(100, text.codePointCount(0, text.length())));
-                previews[i] = text.substring(0, end).replace('\n', ' ').replace('\r', ' ')
-                    + (end < text.length() ? "…" : "");
-            }
-            dialog.setItems(previews, (ignored, index) -> copyTerminalText(entries.get(index), null));
-        }
-        dialog.show();
+        mClipboard.showRecent();
     }
 
     /** Hook system menu to show context menu instead. */
@@ -1543,67 +1433,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
 
-
-    @Override public List<String> getSessionTitles() {
-        List<String> titles = new ArrayList<>();
-        if (mTermuxService != null) {
-            List<TermuxSession> sessions = mTermuxService.getTermuxSessions();
-            for (int i = 0; i < sessions.size(); i++) titles.add(TermuxHomeView.sessionName(this, sessions.get(i).getTerminalSession(), i + 1));
-        }
-        return titles;
-    }
-
-    @Override public int getCurrentSessionIndex() {
-        return mTermuxService == null ? -1 : mTermuxService.getIndexOfSession(getCurrentSession());
-    }
-
-    @Override public void selectSession(int index) {
-        if (mTermuxService == null) return;
-        List<TermuxSession> sessions = mTermuxService.getTermuxSessions();
-        if (index >= 0 && index < sessions.size()) mTermuxTerminalSessionActivityClient.setCurrentSession(sessions.get(index).getTerminalSession());
-    }
-
-    @Override public Object getSessionHandle(int index) {
-        if (mTermuxService == null) return null;
-        List<TermuxSession> sessions = mTermuxService.getTermuxSessions();
-        return index >= 0 && index < sessions.size() ? sessions.get(index).getTerminalSession() : null;
-    }
-
-    @Override public void selectSessionHandle(Object handle) {
-        if (mTermuxService == null || !(handle instanceof TerminalSession)) return;
-        if (mTermuxService.getIndexOfSession((TerminalSession) handle) < 0) return;
-        mTermuxTerminalSessionActivityClient.setCurrentSession((TerminalSession) handle);
-    }
-
-    @Override public List<SshHost> getSshHosts() { return SshHostStore.load(this); }
-
-    @Override public void askText(int title, String initial, java.util.function.Consumer<String> ok) {
-        EditText input = new EditText(this);
-        input.setSingleLine(true); input.setText(initial); input.setSelection(input.length());
-        AlertDialog dialog = new AlertDialog.Builder(this, R.style.TermuxTerminalLinkDialog)
-            .setTitle(title).setView(input).setPositiveButton(android.R.string.ok, null)
-            .setNegativeButton(android.R.string.cancel, null).create();
-        dialog.show();
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String value = input.getText().toString().trim();
-            if (!com.termux.app.files.FileCommands.validName(value)) { input.setError(getString(R.string.files_invalid_name)); return; }
-            dialog.dismiss(); ok.accept(value);
-        });
-    }
-    @Override public void openDownload(SshHost host, List<String> paths) {
-        startActivity(com.termux.app.files.FileBrowserActivity.downloadIntent(this, host, paths));
-    }
-    @Override public boolean runUpload(SshHost host, List<String> paths, String dir) {
-        return SshLauncher.runTransfer(this, com.termux.app.ssh.RemoteFileBackend.uploadScript(host, paths, dir)
-            + "printf '%s\\n' " + SshCommandBuilder.shellQuote(getString(R.string.desktop_file_transfer_close))
-            + "; read -r _\n", null, java.util.UUID.randomUUID().toString(),
-            getString(R.string.terminal_status_to_host, host.displayName(), dir), true);
-    }
-    @Override public void toast(String msg) { Toast.makeText(this, msg, Toast.LENGTH_SHORT).show(); }
-
-    @Override public void onDesktopItemPlaceholder(String what) {
-        Toast.makeText(this, getString(R.string.desktop_coming_soon, what), Toast.LENGTH_SHORT).show();
-    }
 
     public void termuxSessionListNotifyUpdated() {
         if (mExternalDisplayController != null) mExternalDisplayController.onSessionsChanged();
