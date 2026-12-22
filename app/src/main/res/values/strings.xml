@@ -454,4 +454,16 @@
     <string name="msg_clipboard_blocked_hint">The system blocked Termux from writing to the clipboard, so copied text stays inside the app. On ColorOS/Oppo open Settings → Privacy → Permission manager (or App management → Termux → Permissions) and allow Clipboard / "Read and write clipboard" for Termux. Until then, tap "Tap to copy" when it appears.</string>
     <string name="extra_key_keep_screen">Keep screen on</string>
     <string name="extra_key_tabs">amux tabs</string>
+    <!-- TMX-89 -->
+    <plurals name="files_conflict_title">
+        <item quantity="one">%d item already exists in this folder</item>
+        <item quantity="other">%d items already exist in this folder</item>
+    </plurals>
+    <string name="files_conflict_keep_both">Keep both</string>
+    <string name="files_conflict_overwrite">Overwrite</string>
+    <string name="files_conflict_skip">Skip</string>
+    <string name="files_show_hidden">Show hidden files</string>
+    <string name="files_hide_hidden">Hide hidden files</string>
+    <string name="files_folder">Folder</string>
+    <string name="files_image_error">Could not open the image.</string>
 </resources>

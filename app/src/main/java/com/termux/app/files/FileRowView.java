@@ -55,7 +55,8 @@ final class FileRowView extends LinearLayout {
         icon.setImageResource(fileIcon(entry));
         name.setText(entry.name);
         String date = android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", entry.mtime * 1000L).toString();
-        metadata.setText(FileCommands.humanSize(entry.size) + " · " + date);
+        metadata.setText((entry.dir ? getContext().getString(R.string.files_folder) : FileCommands.humanSize(entry.size))
+            + " · " + date);
     }
 
     private static int fileIcon(FileCommands.Entry entry) {

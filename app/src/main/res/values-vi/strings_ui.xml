@@ -252,4 +252,15 @@
     </string-array>
     <string name="extra_key_keep_screen">Giữ màn hình sáng</string>
     <string name="extra_key_tabs">Tab amux</string>
+    <!-- TMX-89 -->
+    <plurals name="files_conflict_title">
+        <item quantity="other">%d mục đã có trong thư mục này</item>
+    </plurals>
+    <string name="files_conflict_keep_both">Giữ cả hai</string>
+    <string name="files_conflict_overwrite">Ghi đè</string>
+    <string name="files_conflict_skip">Bỏ qua</string>
+    <string name="files_show_hidden">Hiện file ẩn</string>
+    <string name="files_hide_hidden">Ẩn file ẩn</string>
+    <string name="files_folder">Thư mục</string>
+    <string name="files_image_error">Không mở được ảnh.</string>
 </resources>

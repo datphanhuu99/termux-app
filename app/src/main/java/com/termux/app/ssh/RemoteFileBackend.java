@@ -2,7 +2,9 @@ package com.termux.app.ssh;
 
 import android.content.Context;
 
+import com.termux.app.files.ConflictPlan;
 import com.termux.app.files.FileBackend;
+import com.termux.app.files.FileCommands;
 import com.termux.shared.termux.TermuxConstants;
 
 import java.io.File;
@@ -77,5 +79,19 @@ public final class RemoteFileBackend extends FileBackend {
             .append("\nthen\n  echo '[files] upload done'\nelse\n  status=$?\n")
             .append("  echo \"[files] upload failed (exit $status)\" >&2\n")
             .append("  echo 'Press Enter to close.'; read -r _\n  exit \"$status\"\nfi\n").toString();
+    }
+
+    /** One scp per item so each lands on its resolved name (TMX-89: no silent overwrite). */
+    public static String uploadItemsScript(SshHost host, List<ConflictPlan.Item> items, String remoteDir) {
+        String dir = remoteDir.isEmpty() ? "." : remoteDir;
+        StringBuilder sb = new StringBuilder("failed=0\n");
+        for (ConflictPlan.Item item : items) {
+            sb.append(SshCommandBuilder.scpUploadCommand(host, true)).append(" -- ").append(shellQuote(item.source))
+                .append(' ').append(shellQuote(SshCommandBuilder.scpTargetPrefix(host) + FileCommands.child(dir, item.name)))
+                .append(" || failed=$?\n");
+        }
+        return sb.append("if [ \"$failed\" = 0 ]; then\n  echo '[files] upload done'\nelse\n")
+            .append("  echo \"[files] upload failed (exit $failed)\" >&2\n")
+            .append("  echo 'Press Enter to close.'; read -r _\n  exit \"$failed\"\nfi\n").toString();
     }
 }

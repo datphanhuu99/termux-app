@@ -92,6 +92,8 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private List<FileCommands.Entry> visibleEntries = Collections.emptyList();
     private final Set<String> selected = new HashSet<>();
     private int sortMode = FileCommands.SORT_NAME;
+    private boolean showHidden = true;
+    private BrowserPrefs viewPrefs;
     private int entriesSortMode = FileCommands.SORT_NAME;
     private final ExecutorService searchExecutor = Executors.newSingleThreadExecutor();
     private Future<?> pendingSearch;
@@ -165,6 +167,9 @@ public final class FileBrowserActivity extends AppCompatActivity {
         browsing = !folderFlow && !getIntent().getBooleanExtra(EXTRA_PICK_REMOTE_FOLDER, false);
         transferHost = initialHost(state);
         backend = folderFlow || transferHost == null ? new FileBackend(this) : new RemoteFileBackend(this, transferHost);
+        viewPrefs = new BrowserPrefs(this);
+        sortMode = viewPrefs.sortMode();
+        showHidden = viewPrefs.showHidden();
         String initial = getIntent().getStringExtra(EXTRA_LOCAL_PATH);
         path = state == null ? (initial == null ? "" : initial) : state.getString(STATE_PATH, "");
         if (browsing) {
@@ -797,6 +802,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
         if (!selected.isEmpty()) { toggle(e); return; }
         String full = FileCommands.child(path, e.name);
         if (e.dir) { load(full); return; }
+        if (preview(e, full)) return;
         boolean apk = ApkInstaller.isApk(e.name);
         if (apk && !backend.isRemote()) { ApkInstaller.install(this, full); return; }
         List<String> actions = new ArrayList<>();
@@ -814,6 +820,21 @@ public final class FileBrowserActivity extends AppCompatActivity {
                 else if (backend.isRemote()) download(Collections.singletonList(full));
                 else share(full);
             }).show();
+    }
+
+    /** TMX-89: text and images open in-app; returns false for other types. */
+    private boolean preview(FileCommands.Entry e, String full) {
+        FilePreview.Kind kind = FilePreview.kind(e.name, e.size, backend.isRemote());
+        if (kind == FilePreview.Kind.TEXT) {
+            exec(FilePreview.readText(full), r -> { if (r.ok()) FileDialogs.showText(this, e.name, r.out); });
+        } else if (kind == FilePreview.Kind.IMAGE && !backend.isRemote()) {
+            ImagePreview.show(this, new File(full));
+        } else if (kind == FilePreview.Kind.IMAGE) {
+            exec(FilePreview.readBase64(full), r -> {
+                if (r.ok()) ImagePreview.show(this, ImagePreview.cacheRemote(this, e.name, r.out));
+            });
+        }
+        return kind != FilePreview.Kind.NONE;
     }
 
     private void view(String full, String name) {
@@ -874,7 +895,8 @@ public final class FileBrowserActivity extends AppCompatActivity {
             return;
         }
         List<String> items = new ArrayList<>(java.util.Arrays.asList(getString(R.string.files_new_folder),
-            getString(R.string.files_sort), getString(R.string.files_open_terminal), getString(R.string.files_refresh)));
+            getString(R.string.files_sort), getString(R.string.files_open_terminal), getString(R.string.files_refresh),
+            getString(showHidden ? R.string.files_hide_hidden : R.string.files_show_hidden)));
         boolean local = transferHost == null;
         if (local) {
             items.add(getString(R.string.download_shared_storage));
@@ -884,8 +906,9 @@ public final class FileBrowserActivity extends AppCompatActivity {
             if (w == 0) newFolder();
             else if (w == 1) chooseSort();
             else if (w == 2) openTerminalHere(path);
-            else if (w == 4) openSharedStorage(true);
-            else if (w == 5) load(TermuxConstants.TERMUX_HOME_DIR_PATH);
+            else if (w == 4) toggleHidden();
+            else if (w == 5) openSharedStorage(true);
+            else if (w == 6) load(TermuxConstants.TERMUX_HOME_DIR_PATH);
             else load(path);
         }).show();
     }
@@ -893,8 +916,15 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private void chooseSort() {
         FileDialogs.chooseSort(this, sortMode, w -> {
             sortMode = w;
+            viewPrefs.setSortMode(w);
             applySearch();
         });
+    }
+
+    private void toggleHidden() {
+        showHidden = !showHidden;
+        viewPrefs.setShowHidden(showHidden);
+        applySearch();
     }
 
     private void askName(int title, String initial, java.util.function.Consumer<String> ok) {
@@ -921,7 +951,8 @@ public final class FileBrowserActivity extends AppCompatActivity {
         String query = search.getText().toString();
         int requestedSort = sortMode;
         boolean needsSort = entriesSortMode != requestedSort;
-        if (entries.isEmpty() || (query.isEmpty() && !needsSort)) {
+        boolean hidden = showHidden;
+        if (entries.isEmpty() || (query.isEmpty() && !needsSort && hidden)) {
             visibleEntries = entries;
             refreshSelection();
             return;
@@ -930,9 +961,9 @@ public final class FileBrowserActivity extends AppCompatActivity {
         pendingSearch = searchExecutor.submit(() -> {
             List<FileCommands.Entry> sorted = needsSort ? new ArrayList<>(snapshot) : snapshot;
             if (needsSort) FileCommands.sort(sorted, requestedSort);
-            List<FileCommands.Entry> matches = FileCommands.filterByName(sorted, query);
+            List<FileCommands.Entry> matches = FileCommands.filter(sorted, query, hidden);
             Set<String> matchingNames = new HashSet<>();
-            if (!query.isEmpty()) {
+            if (!query.isEmpty() || !hidden) {
                 for (FileCommands.Entry entry : matches) matchingNames.add(entry.name);
             }
             runOnUiThread(() -> {
@@ -940,7 +971,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
                 entries = sorted;
                 entriesSortMode = requestedSort;
                 visibleEntries = matches;
-                if (!query.isEmpty()) selected.retainAll(matchingNames);
+                if (!query.isEmpty() || !hidden) selected.retainAll(matchingNames);
                 refreshSelection();
             });
         });
@@ -983,10 +1014,18 @@ public final class FileBrowserActivity extends AppCompatActivity {
     }
 
     private void setClip(boolean move) {
-        FileClipboard.set(new FileClipboard.Clip(backend, selectedPaths(), move));
+        Set<String> dirs = new HashSet<>();
+        for (FileCommands.Entry e : entries) if (e.dir && selected.contains(e.name)) dirs.add(FileCommands.child(path, e.name));
+        FileClipboard.set(new FileClipboard.Clip(backend, selectedPaths(), move, dirs));
         selected.clear();
         refreshSelection();
         updatePasteBar();
+    }
+
+    private Set<String> currentNames() {
+        Set<String> names = new HashSet<>();
+        for (FileCommands.Entry e : entries) names.add(e.name);
+        return names;
     }
 
     private void updatePasteBar() {
@@ -999,29 +1038,42 @@ public final class FileBrowserActivity extends AppCompatActivity {
         FileClipboard.Clip clip = FileClipboard.get();
         if (clip == null || !directoryReady) return;
         PastePlan.Kind kind = PastePlan.decide(clip.backendKey, clip.remote, backend.key(), backend.isRemote());
-        if (kind == PastePlan.Kind.SAME_MACHINE) {
-            String script = clip.move ? FileCommands.move(clip.paths, path) : FileCommands.copy(clip.paths, path);
-            exec(script, r -> {
-                if (r.ok() && FileClipboard.get() == clip) FileClipboard.clear();
-            }, r -> {
-                updatePasteBar();
-                load(path);
-            });
-            return;
-        }
-        // Between machines: scp in a terminal session so progress is visible.
         if (kind == PastePlan.Kind.DOWNLOAD) {
+            // Between machines: scp in a terminal session so progress is visible; downloads auto-number.
             if (clip.move) Toast.makeText(this, R.string.download_move_copies, Toast.LENGTH_LONG).show();
             startActivity(downloadIntent(this, clip.host, clip.paths).putExtra(EXTRA_CLIP_ID, clip.id));
             return;
         }
         if (kind == PastePlan.Kind.CROSS_HOST) { showError(getString(R.string.files_cross_host)); return; }
+        String dest = path;
+        ConflictDialog.plan(this, clip, currentNames(), dest, items -> {
+            if (kind == PastePlan.Kind.SAME_MACHINE) pasteHere(clip, items, dest);
+            else upload(clip, items, dest, false);
+        });
+    }
+
+    private void pasteHere(FileClipboard.Clip clip, List<ConflictPlan.Item> items, String dest) {
+        exec(FileCommands.paste(items, dest, clip.move), r -> {
+            if (r.ok() && FileClipboard.get() == clip) FileClipboard.clear();
+        }, r -> {
+            updatePasteBar();
+            load(path);
+        });
+    }
+
+    private void upload(FileClipboard.Clip clip, List<ConflictPlan.Item> items, String dest, boolean cleared) {
+        List<String> replaced = new ArrayList<>();
+        for (ConflictPlan.Item item : items) if (item.replace) replaced.add(FileCommands.child(dest, item.name));
+        if (!cleared && !replaced.isEmpty()) {
+            exec(FileCommands.delete(replaced), r -> { if (r.ok()) upload(clip, items, dest, true); });
+            return;
+        }
         SshHost host = ((RemoteFileBackend) backend).host();
-        String script = RemoteFileBackend.uploadScript(host, clip.paths, path);
+        String script = RemoteFileBackend.uploadItemsScript(host, items, dest);
         if (clip.move) script += "echo '[files] move between machines copies only; delete the source manually if needed'\n";
         if (!SshLauncher.runTransfer(this,
             script + "echo 'Press Enter to close.'; read -r _\n", null, UUID.randomUUID().toString(),
-            getString(R.string.terminal_status_to_host, host.displayName(), path), true)) return;
+            getString(R.string.terminal_status_to_host, host.displayName(), dest), true)) return;
         FileClipboard.clear();
         updatePasteBar();
     }

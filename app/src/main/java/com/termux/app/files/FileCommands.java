@@ -72,11 +72,15 @@ public final class FileCommands {
             : c.compare(a, b) != 0 ? c.compare(a, b) : byName.compare(a, b));
     }
 
-    static List<Entry> filterByName(List<Entry> entries, String query) {
-        if (query.isEmpty()) return entries;
+    static List<Entry> filterByName(List<Entry> entries, String query) { return filter(entries, query, true); }
+
+    /** Name search plus the TMX-89 "show hidden files" toggle (dot-files). */
+    static List<Entry> filter(List<Entry> entries, String query, boolean showHidden) {
+        if (query.isEmpty() && showHidden) return entries;
         String needle = query.toLowerCase(Locale.ROOT);
         List<Entry> matches = new ArrayList<>();
         for (Entry entry : entries) {
+            if (!showHidden && entry.name.startsWith(".")) continue;
             if (entry.name.toLowerCase(Locale.ROOT).contains(needle)) matches.add(entry);
         }
         return matches;
@@ -100,6 +104,20 @@ public final class FileCommands {
     public static String delete(List<String> paths) { return "rm -rf --" + quoted(paths); }
     public static String copy(List<String> paths, String dest) { return "cp -r --" + quoted(paths) + " " + shellQuote(dest + "/"); }
     public static String move(List<String> paths, String dest) { return "mv --" + quoted(paths) + " " + shellQuote(dest + "/"); }
+    /** Copy/move each item to its resolved name; replaced targets are removed first. Continues past failures. */
+    public static String paste(List<ConflictPlan.Item> items, String dest, boolean move) {
+        StringBuilder sb = new StringBuilder("rc=0\n");
+        for (ConflictPlan.Item item : items) {
+            String target = shellQuote(child(dest, item.name));
+            sb.append("{ ");
+            if (item.replace) sb.append("rm -rf -- ").append(target).append(" && ");
+            else sb.append("[ ! -e ").append(target).append(" ] && ");
+            sb.append(move ? "mv -- " : "cp -r -- ").append(shellQuote(item.source)).append(' ').append(target)
+                .append("; } || rc=1\n");
+        }
+        return sb.append("exit $rc\n").toString();
+    }
+
     public static String mkdir(String path) { return "mkdir -p -- " + shellQuote(path); }
 
     public static String rename(String from, String to) {

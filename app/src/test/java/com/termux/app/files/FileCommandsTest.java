@@ -18,6 +18,9 @@ public class FileCommandsTest {
         assertEquals(Arrays.asList(first, second), FileCommands.filterByName(entries, "sRc"));
         assertEquals(entries, FileCommands.filterByName(entries, ""));
         assertTrue(FileCommands.filterByName(entries, "missing").isEmpty());
+        List<FileCommands.Entry> withDot = Arrays.asList(first, new FileCommands.Entry(".hidden", false, 0, 0));
+        assertEquals(Arrays.asList(first), FileCommands.filter(withDot, "", false));
+        assertEquals(withDot, FileCommands.filter(withDot, "", true));
     }
 
     @Test public void listHomeWhenEmpty() {
@@ -77,5 +80,16 @@ public class FileCommandsTest {
         assertEquals("512 B", FileCommands.humanSize(512));
         assertEquals("1.5 KB", FileCommands.humanSize(1536));
         assertEquals("20 MB", FileCommands.humanSize(20L * 1024 * 1024));
+    }
+
+    @Test public void pasteScriptUsesResolvedNames() {
+        List<ConflictPlan.Item> items = ConflictPlan.resolve(Arrays.asList("/a/x.txt", "/a/y"),
+            java.util.Collections.emptySet(), Arrays.asList("x.txt", "y"), "/t", false, ConflictPlan.Choice.KEEP_BOTH);
+        String script = FileCommands.paste(items, "/t", false);
+        assertTrue(script.contains("cp -r -- '/a/x.txt' '/t/x (1).txt'"));
+        assertTrue(script.contains("cp -r -- '/a/y' '/t/y (1)'"));
+        List<ConflictPlan.Item> over = ConflictPlan.resolve(Arrays.asList("/a/y"), java.util.Collections.emptySet(),
+            Arrays.asList("y"), "/t", true, ConflictPlan.Choice.OVERWRITE);
+        assertTrue(FileCommands.paste(over, "/t", true).contains("rm -rf -- '/t/y' && mv -- '/a/y' '/t/y'"));
     }
 }
