@@ -23,6 +23,8 @@
     <dimen name="terminal_ui_touch_target">48dp</dimen>
     <dimen name="terminal_ui_icon_size">24dp</dimen>
     <dimen name="terminal_ui_floating_elevation">6dp</dimen>
+    <dimen name="terminal_ui_dialog_radius">28dp</dimen>
+    <dimen name="terminal_ui_dialog_inset">16dp</dimen>
 
     <style name="Theme.TermuxApp.TerminalSheet" parent="Theme.Material3.Dark.BottomSheetDialog">
         <item name="bottomSheetStyle">@style/Widget.TermuxApp.TerminalSheet</item>

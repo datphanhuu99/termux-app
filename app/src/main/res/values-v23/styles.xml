@@ -3,8 +3,16 @@
 
     <!-- android:colorBackgroundFloating needs API 23. -->
     <style name="TermuxTerminalLinkDialog" parent="@android:style/Theme.Material.Dialog.Alert">
-        <item name="android:colorBackgroundFloating">#1e1e2e</item>
-        <item name="android:colorAccent">#89b4fa</item>
+        <item name="android:colorBackgroundFloating">@color/terminal_ui_card</item>
+        <item name="android:colorAccent">@color/terminal_ui_accent</item>
+        <item name="android:windowBackground">@drawable/terminal_ui_dialog</item>
+        <item name="android:textColorPrimary">@color/terminal_ui_text</item>
+        <item name="android:textColorSecondary">@color/terminal_ui_secondary</item>
+        <item name="android:textColorAlertDialogListItem">@color/terminal_ui_text</item>
+        <!-- TMX-90: in AppCompat activities the framework dialog's <Button>s are inflated as MaterialButton,
+             which takes its text colour from colorOnPrimary (= dialog surface) -> invisible. Pin it. -->
+        <item name="materialButtonStyle">@style/TermuxDialogButton</item>
+        <item name="android:buttonBarButtonStyle">@style/TermuxDialogButton.Framework</item>
     </style>
 
 </resources>

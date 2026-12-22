@@ -7,7 +7,27 @@
     </style>
 
     <style name="TermuxTerminalLinkDialog" parent="@android:style/Theme.Material.Dialog.Alert">
-        <item name="android:colorAccent">#89b4fa</item>
+        <item name="android:colorAccent">@color/terminal_ui_accent</item>
+        <item name="android:windowBackground">@drawable/terminal_ui_dialog</item>
+        <item name="android:textColorPrimary">@color/terminal_ui_text</item>
+        <item name="android:textColorSecondary">@color/terminal_ui_secondary</item>
+        <item name="android:textColorAlertDialogListItem">@color/terminal_ui_text</item>
+        <!-- TMX-90: in AppCompat activities the framework dialog's <Button>s are inflated as MaterialButton,
+             which takes its text colour from colorOnPrimary (= dialog surface) -> invisible. Pin it. -->
+        <item name="materialButtonStyle">@style/TermuxDialogButton</item>
+        <item name="android:buttonBarButtonStyle">@style/TermuxDialogButton.Framework</item>
+    </style>
+
+    <style name="TermuxDialogButton" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
+        <item name="android:textColor">@color/terminal_ui_accent</item>
+        <item name="backgroundTint">@android:color/transparent</item>
+        <item name="rippleColor">@color/terminal_ui_ripple</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+
+    <style name="TermuxDialogButton.Framework" parent="@android:style/Widget.Material.Button.Borderless.Colored">
+        <item name="android:textColor">@color/terminal_ui_accent</item>
+        <item name="android:textAllCaps">false</item>
     </style>
 
     <style name="TermuxActivity.ButtonBarStyle.Light" parent="@style/Widget.MaterialComponents.Button.TextButton">
