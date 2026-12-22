@@ -9,7 +9,6 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.widget.Toast;
@@ -27,17 +26,13 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.widget.AppCompatButton;
 import androidx.appcompat.widget.AppCompatEditText;
-import androidx.core.content.ContextCompat;
 import androidx.core.widget.TextViewCompat;
 
 import com.termux.R;
@@ -242,13 +237,9 @@ public final class FileBrowserActivity extends AppCompatActivity {
         try {
             boolean shared = DownloadFolder.isShared(folder);
             if ((shared || choose) && !DownloadFolder.hasStoragePermission(this)) {
-                if (requestPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                if (requestPermission) {
                     permissionPending = true;
-                    if (PermissionUtils.isLegacyExternalStoragePossible(this) || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-                        if (PermissionUtils.requestLegacyStorageExternalPermission(this,
-                            PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION)) return;
-                    } else if (PermissionUtils.requestManageStorageExternalPermission(this,
-                        PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) == null) return;
+                    if (StorageAccess.request(this)) return;
                     permissionPending = false;
                 }
                 folder = DownloadFolder.fallback();
@@ -280,13 +271,9 @@ public final class FileBrowserActivity extends AppCompatActivity {
             load(Environment.getExternalStorageDirectory().getAbsolutePath());
             return;
         }
-        if (requestPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        if (requestPermission) {
             localStoragePending = true;
-            if (PermissionUtils.isLegacyExternalStoragePossible(this) || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-                if (PermissionUtils.requestLegacyStorageExternalPermission(this,
-                    PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION)) return;
-            } else if (PermissionUtils.requestManageStorageExternalPermission(this,
-                PermissionUtils.REQUEST_GRANT_STORAGE_PERMISSION) == null) return;
+            if (StorageAccess.request(this)) return;
             localStoragePending = false;
         }
         String storage = Environment.getExternalStorageDirectory().getAbsolutePath();
@@ -296,22 +283,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
     }
 
     private boolean needsAllFilesPermission(String target) {
-        if (transferHost != null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R || target == null) return false;
-        if (!(target.startsWith("/storage") || target.startsWith("/sdcard"))) return false;
-        return !Environment.isExternalStorageManager();
-    }
-
-    private void openAllFilesAccessSettings() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return;
-        Intent intent = new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-            Uri.parse("package:" + getPackageName()));
-        if (intent.resolveActivity(getPackageManager()) == null)
-            intent = new Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
-        try {
-            startActivity(intent);
-        } catch (android.content.ActivityNotFoundException e) {
-            Toast.makeText(this, R.string.files_storage_permission_needed, Toast.LENGTH_LONG).show();
-        }
+        return StorageAccess.needsAllFilesPermission(transferHost != null, target);
     }
 
     private boolean consumeLocalStorageResult(int requestCode) {
@@ -402,11 +374,11 @@ public final class FileBrowserActivity extends AppCompatActivity {
 
     // ---------- UI ----------
 
-    private int c(int id) { return ContextCompat.getColor(this, id); }
+    private int c(int id) { return FileBrowserViews.color(this, id); }
 
-    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+    private int dp(int v) { return FileBrowserViews.dp(this, v); }
 
-    private int dimen(int id) { return getResources().getDimensionPixelSize(id); }
+    private int dimen(int id) { return FileBrowserViews.dimen(this, id); }
 
     private void buildUi() {
         LinearLayout root = new LinearLayout(this);
@@ -462,7 +434,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
         status = label("", 13, R.color.terminal_home_secondary);
         status.setPadding(dp(12), dp(4), dp(12), dp(4));
         root.addView(status);
-        grantPermissionButton = button(getString(R.string.files_grant_permission), v -> openAllFilesAccessSettings(), false);
+        grantPermissionButton = button(getString(R.string.files_grant_permission), v -> StorageAccess.openAllFilesAccessSettings(this), false);
         grantPermissionButton.setVisibility(View.GONE);
         LinearLayout.LayoutParams grantParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -560,44 +532,15 @@ public final class FileBrowserActivity extends AppCompatActivity {
         root.requestFocus();
     }
 
-    private LinearLayout bar() {
-        LinearLayout bar = new LinearLayout(this);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(12), dp(6), dp(6), dp(6));
-        bar.setBackgroundColor(c(R.color.terminal_ui_surface));
-        return bar;
-    }
+    private LinearLayout bar() { return FileBrowserViews.bar(this); }
 
-    private TextView label(String text, int size, int color) {
-        TextView v = new TextView(this);
-        v.setText(text);
-        v.setTextSize(size);
-        v.setTextColor(c(color));
-        return v;
-    }
+    private TextView label(String text, int size, int color) { return FileBrowserViews.label(this, text, size, color); }
 
     private Button button(String text, View.OnClickListener l, boolean destructive) {
-        Button b = new AppCompatButton(this, null, android.R.attr.borderlessButtonStyle);
-        b.setText(text);
-        b.setAllCaps(false);
-        b.setTextColor(c(destructive ? R.color.terminal_ui_text : R.color.terminal_ui_accent));
-        int touchTarget = dimen(R.dimen.terminal_ui_touch_target);
-        b.setMinWidth(touchTarget);
-        b.setMinimumWidth(touchTarget);
-        b.setMinHeight(touchTarget);
-        b.setPadding(dp(10), 0, dp(10), 0);
-        b.setOnClickListener(l);
-        return b;
+        return FileBrowserViews.button(this, text, l, destructive);
     }
 
-    private void stylePrimary(Button button) {
-        button.setBackgroundResource(R.drawable.terminal_ui_primary);
-        button.setTextColor(new ColorStateList(
-            new int[][] {new int[] {-android.R.attr.state_enabled}, new int[] {}},
-            new int[] {c(R.color.terminal_ui_secondary), c(R.color.terminal_ui_on_accent)}));
-        int padding = dimen(R.dimen.terminal_ui_padding);
-        button.setPaddingRelative(padding, 0, padding, 0);
-    }
+    private void stylePrimary(Button button) { FileBrowserViews.stylePrimary(this, button); }
 
     private boolean canUpload() {
         return !pickingFolder && backend.isRemote() && FileClipboard.get() != null && !FileClipboard.get().remote;
@@ -667,75 +610,10 @@ public final class FileBrowserActivity extends AppCompatActivity {
 
         @Override
         public View getView(int i, View convert, ViewGroup parent) {
-            FileRow row = convert == null ? new FileRow() : (FileRow) convert;
-            row.bind(getItem(i));
+            FileRowView row = convert == null ? new FileRowView(FileBrowserActivity.this) : (FileRowView) convert;
+            FileCommands.Entry entry = getItem(i);
+            row.bind(entry, selected.contains(entry.name));
             return row;
-        }
-    }
-
-    private final class FileRow extends LinearLayout {
-        private final ImageView icon;
-        private final TextView name, metadata;
-
-        FileRow() {
-            super(FileBrowserActivity.this);
-            setGravity(Gravity.CENTER_VERTICAL);
-            int padding = dimen(R.dimen.terminal_ui_padding);
-            int gap = dimen(R.dimen.terminal_ui_gap);
-            setPaddingRelative(padding, gap, padding, gap);
-            setMinimumHeight(dp(64));
-
-            icon = new ImageView(FileBrowserActivity.this);
-            icon.setImageTintList(ColorStateList.valueOf(c(R.color.terminal_ui_secondary)));
-            icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            int iconSize = dimen(R.dimen.terminal_ui_icon_size);
-            LayoutParams iconParams = new LayoutParams(iconSize, iconSize);
-            iconParams.setMarginEnd(padding);
-            addView(icon, iconParams);
-
-            LinearLayout details = new LinearLayout(FileBrowserActivity.this);
-            details.setOrientation(VERTICAL);
-            name = label("", 16, R.color.terminal_ui_text);
-            name.setTypeface(null, Typeface.BOLD);
-            name.setMaxLines(2);
-            name.setEllipsize(TextUtils.TruncateAt.END);
-            details.addView(name);
-            metadata = label("", 13, R.color.terminal_ui_secondary);
-            details.addView(metadata);
-            addView(details, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-        }
-
-        void bind(FileCommands.Entry entry) {
-            boolean checked = selected.contains(entry.name);
-            setActivated(checked);
-            setBackgroundResource(checked ? R.drawable.terminal_ui_selected_card : R.drawable.terminal_ui_card);
-            icon.setImageResource(fileIcon(entry));
-            name.setText(entry.name);
-            String date = android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", entry.mtime * 1000L).toString();
-            metadata.setText(FileCommands.humanSize(entry.size) + " · " + date);
-        }
-    }
-
-    private static int fileIcon(FileCommands.Entry entry) {
-        if (entry.dir) return R.drawable.ic_file_browser_folder;
-        int dot = entry.name.lastIndexOf('.');
-        String extension = dot < 0 ? "" : entry.name.substring(dot + 1).toLowerCase(Locale.ROOT);
-        String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
-        if (mime != null && mime.startsWith("image/")) return R.drawable.ic_file_browser_image;
-        switch (extension) {
-            case "heic": case "heif": case "avif": case "svg":
-                return R.drawable.ic_file_browser_image;
-            case "zip": case "tar": case "gz": case "tgz": case "xz": case "bz2": case "zst":
-            case "7z": case "rar": case "jar": case "apk": case "deb": case "rpm":
-                return R.drawable.ic_file_browser_archive;
-            case "sh": case "bash": case "zsh": case "fish": case "py": case "js": case "jsx":
-            case "ts": case "tsx": case "java": case "kt": case "kts": case "go": case "rs":
-            case "c": case "cpp": case "h": case "hpp": case "rb": case "php": case "lua":
-            case "swift": case "cs": case "sql": case "html": case "css": case "json":
-            case "xml": case "yaml": case "yml": case "toml":
-                return R.drawable.ic_file_browser_code;
-            default:
-                return R.drawable.ic_file_browser_file;
         }
     }
 
@@ -907,17 +785,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
 
     private void view(String full, String name) {
         exec(FileCommands.read(full), r -> {
-            if (!r.ok()) return;
-            TextView text = label(r.out, 12, R.color.terminal_home_text);
-            text.setTypeface(Typeface.MONOSPACE);
-            text.setTextIsSelectable(true);
-            text.setPadding(dp(16), dp(8), dp(16), dp(8));
-            HorizontalScrollView h = new HorizontalScrollView(this);
-            h.addView(text);
-            ScrollView s = new ScrollView(this);
-            s.addView(h);
-            new AlertDialog.Builder(this, R.style.TermuxTerminalLinkDialog).setTitle(name).setView(s)
-                .setPositiveButton(android.R.string.ok, null).show();
+            if (r.ok()) FileDialogs.showText(this, name, r.out);
         });
     }
 
@@ -990,31 +858,14 @@ public final class FileBrowserActivity extends AppCompatActivity {
     }
 
     private void chooseSort() {
-        String[] items = getResources().getStringArray(R.array.files_sort_modes);
-        new AlertDialog.Builder(this, R.style.TermuxTerminalLinkDialog).setTitle(R.string.files_sort)
-            .setSingleChoiceItems(items, sortMode, (d, w) -> {
-                sortMode = w;
-                applySearch();
-                d.dismiss();
-            }).show();
+        FileDialogs.chooseSort(this, sortMode, w -> {
+            sortMode = w;
+            applySearch();
+        });
     }
 
     private void askName(int title, String initial, java.util.function.Consumer<String> ok) {
-        EditText input = new EditText(this);
-        input.setSingleLine(true);
-        input.setInputType(InputType.TYPE_CLASS_TEXT);
-        input.setText(initial);
-        input.setSelection(input.length());
-        AlertDialog d = new AlertDialog.Builder(this, R.style.TermuxTerminalLinkDialog).setTitle(title)
-            .setPositiveButton(android.R.string.ok, null).setNegativeButton(android.R.string.cancel, null).create();
-        d.setView(input, dp(24), 0, dp(24), 0);
-        d.show();
-        d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String name = input.getText().toString().trim();
-            if (!FileCommands.validName(name)) { input.setError(getString(R.string.files_invalid_name)); return; }
-            d.dismiss();
-            ok.accept(name);
-        });
+        FileDialogs.askName(this, title, initial, ok);
     }
 
     private void newFolder() {
