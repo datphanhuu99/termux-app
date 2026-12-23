@@ -1,0 +1,6 @@
+# Copy thành app/bootstrap.properties khi đã có bootstrap DTerm (prefix /data/data/com.dterm.app)
+# đặt ở app/src/main/cpp/bootstrap-<arch>.zip. Giá trị: sha256 của từng zip.
+#aarch64=
+#arm=
+#i686=
+#x86_64=

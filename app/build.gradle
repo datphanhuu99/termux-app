@@ -135,10 +135,10 @@ android {
         variant.outputs.all { output ->
             if (variant.buildType.name == "debug") {
                 def abi = output.getFilter(com.android.build.OutputFile.ABI)
-                outputFileName = new File("termux-app_" + (apkVersionTag ? apkVersionTag : project.ext.packageVariant + "-" + "debug") + "_" + (abi ? abi : "universal") + ".apk")
+                outputFileName = new File("dterm_" + (apkVersionTag ? apkVersionTag : project.ext.packageVariant + "-" + "debug") + "_" + (abi ? abi : "universal") + ".apk")
             } else if (variant.buildType.name == "release") {
                 def abi = output.getFilter(com.android.build.OutputFile.ABI)
-                outputFileName = new File("termux-app_" + (apkVersionTag ? apkVersionTag : project.ext.packageVariant + "-" + "release") + "_" + (abi ? abi : "universal") + ".apk")
+                outputFileName = new File("dterm_" + (apkVersionTag ? apkVersionTag : project.ext.packageVariant + "-" + "release") + "_" + (abi ? abi : "universal") + ".apk")
             }
         }
     }
@@ -212,14 +212,50 @@ def downloadBootstrap(String arch, String expectedChecksum, String version) {
 
 clean {
     doLast {
+        if (dtermBootstrapChecksums() != null) return
         def tree = fileTree(new File(projectDir, 'src/main/cpp'))
         tree.include 'bootstrap-*.zip'
         tree.each { it.delete() }
     }
 }
 
+// DTerm bootstrap: zip dựng lại cho prefix /data/data/com.dterm.app, đặt sẵn ở
+// src/main/cpp/bootstrap-<arch>.zip. Checksum sha256 khai báo trong app/bootstrap.properties
+// (key: aarch64, arm, i686, x86_64) hoặc gradle property -Pdterm.bootstrap.<arch>=<sha256>.
+// Khi đã cấu hình đủ 4 arch thì không tải bootstrap Termux upstream (prefix com.termux).
+def dtermBootstrapChecksums() {
+    def props = new Properties()
+    def file = new File(projectDir, "bootstrap.properties")
+    if (file.exists()) file.withInputStream { props.load(it) }
+    def result = [:]
+    for (arch in ["aarch64", "arm", "i686", "x86_64"]) {
+        def value = project.findProperty("dterm.bootstrap." + arch) ?: props.getProperty(arch)
+        if (!value) return null
+        result[arch] = value.trim().toLowerCase()
+    }
+    return result
+}
+
+def verifyLocalBootstrap(String arch, String expectedChecksum) {
+    def file = new File(projectDir, "src/main/cpp/bootstrap-" + arch + ".zip")
+    if (!file.exists()) throw new GradleException("DTerm bootstrap missing: " + file)
+    def digest = java.security.MessageDigest.getInstance("SHA-256")
+    file.eachByte(8192) { buf, n -> digest.update(buf, 0, n) }
+    def checksum = new BigInteger(1, digest.digest()).toString(16).padLeft(64, "0")
+    if (checksum != expectedChecksum)
+        throw new GradleException("Wrong checksum for DTerm bootstrap " + file + ": expected: " + expectedChecksum + ", actual: " + checksum)
+}
+
 task downloadBootstraps() {
     doLast {
+        def dtermChecksums = dtermBootstrapChecksums()
+        if (dtermChecksums != null) {
+            dtermChecksums.each { arch, checksum -> verifyLocalBootstrap(arch, checksum) }
+            logger.quiet("Using local DTerm bootstraps (src/main/cpp/bootstrap-*.zip)")
+            return
+        }
+        logger.warn("WARNING: DTerm bootstrap not configured (app/bootstrap.properties); using upstream Termux " +
+            "bootstrap built for /data/data/com.termux which will NOT work at runtime under com.dterm.app")
         def packageVariant = project.ext.packageVariant
         if (packageVariant == "apt-android-7") {
             def version = "2026.02.12-r1" + "%2B" + "apt.android-7"
