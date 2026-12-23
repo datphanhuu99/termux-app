@@ -6,4 +6,6 @@
     <color name="terminal_home_card">#29293b</color>
     <color name="terminal_home_text">#e6e6ef</color>
     <color name="terminal_home_secondary">#b5b5c7</color>
+    <color name="dterm_launcher_background">#1e1e2e</color>
+    <color name="dterm_launcher_foreground">#89b4fa</color>
 </resources>
