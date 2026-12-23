@@ -14,7 +14,7 @@ import androidx.core.widget.TextViewCompat;
 
 import com.termux.R;
 
-/** TMX-91: ← closes the screen (system Back / breadcrumb go up). [←] [machine ▾] ……… [🔍] [⋮] top bar of the Files screen. */
+/** TMX-90/91: [←] [machine ▾] ……… [🔍] [⋮] [✕] top bar of the Files screen. */
 final class FileToolbar extends LinearLayout {
 
     interface Listener {
@@ -22,6 +22,7 @@ final class FileToolbar extends LinearLayout {
         void onTitle(View anchor);
         void onSearch();
         void onMenu(View anchor);
+        void onClose();
     }
 
     private final TextView title;
@@ -58,6 +59,9 @@ final class FileToolbar extends LinearLayout {
         menuButton = FileBrowserViews.iconButton(context, R.drawable.ic_terminal_menu, R.string.files_more_options,
             v -> listener.onMenu(v));
         addView(menuButton);
+        // TMX-91: always-available exit; ← only walks up and can stall on an unreadable folder.
+        addView(FileBrowserViews.iconButton(context, R.drawable.ic_file_browser_close, R.string.files_close,
+            v -> listener.onClose()));
     }
 
     /** @param switchable the title is the machine dropdown (plain browsing); otherwise a plain label. */

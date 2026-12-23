@@ -357,7 +357,7 @@
     </string-array>
     <string name="files_title">Files</string>
     <string name="files_up">Up</string>
-    <string name="files_back">Close</string>
+    <string name="files_back">Back</string>
     <string name="files_switch_machine">Switch machine</string>
     <string name="files_search">Search</string>
     <string name="files_more_options">More options</string>

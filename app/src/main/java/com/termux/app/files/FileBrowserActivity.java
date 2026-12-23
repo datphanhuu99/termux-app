@@ -422,13 +422,14 @@ public final class FileBrowserActivity extends AppCompatActivity {
         root.setFitsSystemWindows(true);
 
         toolbar = new FileToolbar(this, new FileToolbar.Listener() {
-            @Override public void onBack() { finish(); }
+            @Override public void onBack() { goUpOrClose(); }
             @Override public void onTitle(View anchor) {
                 FileMenus.machines(anchor, SshHostStore.load(FileBrowserActivity.this), backend.key(),
                     FileBrowserActivity.this::switchHost);
             }
             @Override public void onSearch() { toggleSearch(); }
             @Override public void onMenu(View anchor) { showMore(anchor); }
+            @Override public void onClose() { finish(); }
         });
         boolean switchable = browsing && !pickingFolder;
         toolbar.setTitle(pickingRemoteFolder ? getString(R.string.share_upload_folder)
@@ -519,6 +520,12 @@ public final class FileBrowserActivity extends AppCompatActivity {
         browserContent = root;
         setContentView(root);
         root.requestFocus();
+    }
+
+    /** Toolbar ←: one folder up; at the root (or in a picker/transfer flow) close the screen. */
+    private void goUpOrClose() {
+        if (folderFlow || pickingFolder || path.isEmpty() || path.equals("/")) { finish(); return; }
+        load(FileCommands.parent(path));
     }
 
     private void toggleSearch() {
