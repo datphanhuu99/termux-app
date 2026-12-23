@@ -24,6 +24,7 @@ import androidx.preference.SwitchPreferenceCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.R;
+import com.termux.app.about.LicensesDialog;
 import com.termux.app.crash.CrashLogs;
 import com.termux.app.suggest.SuggestionBar;
 import com.termux.app.files.DownloadFolder;
@@ -34,8 +35,6 @@ import com.termux.shared.activities.ReportActivity;
 import com.termux.shared.file.FileUtils;
 import com.termux.shared.models.ReportInfo;
 import com.termux.app.models.UserAction;
-import com.termux.shared.interact.ShareUtils;
-import com.termux.shared.android.PackageUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAPIAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxFloatAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxTaskerAppSharedPreferences;
@@ -228,6 +227,7 @@ public class SettingsActivity extends AppCompatActivity
             }
             configureAppPreferences(context);
             configureAboutPreference(context);
+            LicensesDialog.bind(findPreference("licenses"));
 
             new Thread() {
                 @Override
@@ -236,7 +236,6 @@ public class SettingsActivity extends AppCompatActivity
                     configureTermuxFloatPreference(context);
                     configureTermuxTaskerPreference(context);
                     configureTermuxWidgetPreference(context);
-                    configureDonatePreference(context);
                 }
             }.start();
         }
@@ -335,24 +334,6 @@ public class SettingsActivity extends AppCompatActivity
                     }.start();
 
                     return true;
-                });
-            }
-        }
-
-        private void configureDonatePreference(@NonNull Context context) {
-            Preference donatePreference = findPreference("donate");
-            if (donatePreference != null) {
-                String signingCertificateSHA256Digest = PackageUtils.getSigningCertificateSHA256DigestForPackage(context);
-                if (signingCertificateSHA256Digest == null) return;
-                String apkRelease = TermuxUtils.getAPKRelease(signingCertificateSHA256Digest);
-                if (TermuxConstants.APK_RELEASE_GOOGLE_PLAYSTORE.equals(apkRelease)) return;
-
-                mainHandler.post(() -> {
-                    donatePreference.setOnPreferenceClickListener(preference -> {
-                        ShareUtils.openUrl(context, TermuxConstants.TERMUX_DONATE_URL);
-                        return true;
-                    });
-                    donatePreference.setVisible(true);
                 });
             }
         }

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="share_upload_title">Share to Termux</string>
+    <string name="share_upload_title">Share to DTerm</string>
     <string name="share_upload_host">SSH host</string>
-    <string name="share_upload_no_hosts">Add an SSH host in Termux to upload shared files.</string>
+    <string name="share_upload_no_hosts">Add an SSH host in DTerm to upload shared files.</string>
     <string name="share_upload_folder">Remote folder</string>
     <string name="share_upload_browse">Browse</string>
     <string name="share_upload_send">Upload</string>

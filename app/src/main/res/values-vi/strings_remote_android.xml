@@ -30,9 +30,9 @@
     <string name="remote_android_invalid_code">Nhập mã 6 chữ số hiển thị trên máy đích.</string>
     <string name="remote_android_pair_success">Ghép đôi thành công. Thêm hoặc sửa thiết bị với IP và port ở màn Gỡ lỗi không dây chính, rồi bấm Kết nối. Port ghép đôi có thể khác port kết nối.</string>
     <string name="remote_android_pair_failed">Ghép đôi ADB thất bại. Kiểm tra địa chỉ và mã còn hiệu lực rồi thử lại.</string>
-    <string name="remote_android_missing">Cần ADB để kết nối, ghép đôi hoặc xem màn hình. Cài gói android-tools của Termux để tiếp tục.</string>
+    <string name="remote_android_missing">Cần ADB để kết nối, ghép đôi hoặc xem màn hình. Cài gói android-tools của DTerm để tiếp tục.</string>
     <string name="remote_android_install">Cài android-tools</string>
-    <string name="remote_android_install_message">Chạy pkg install -y android-tools trong một phiên Termux. Quay lại Điều khiển Android từ xa khi cài xong.</string>
+    <string name="remote_android_install_message">Chạy pkg install -y android-tools trong một phiên DTerm. Quay lại Điều khiển Android từ xa khi cài xong.</string>
     <string name="remote_android_working">Đang chạy ADB…</string>
     <string name="remote_android_command_failed">Lệnh ADB thất bại.\n\n%1$s</string>
     <string name="remote_android_view">Xem màn hình</string>

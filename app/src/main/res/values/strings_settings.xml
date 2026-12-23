@@ -8,11 +8,10 @@
     <string name="settings_casting">Casting preferences</string>
     <string name="settings_casting_summary">Choose whether the phone screen stays on while casting</string>
     <string name="settings_app_permissions">App permissions</string>
-    <string name="settings_permissions_summary">Review Termux permissions in Android settings</string>
+    <string name="settings_permissions_summary">Review DTerm permissions in Android settings</string>
     <string name="settings_terminal_view_summary">Adjust terminal spacing, highlighting and display options</string>
     <string name="settings_termux_summary">Startup, debugging and terminal preferences</string>
     <string name="settings_about_summary">App version, device information and links</string>
-    <string name="settings_donate_summary">Support Termux development</string>
     <string name="settings_download_ask_summary">%1$s · %2$s</string>
     <string name="settings_download_dialog_title">%1$s\n%2$s</string>
     <string name="settings_app_group">App</string>

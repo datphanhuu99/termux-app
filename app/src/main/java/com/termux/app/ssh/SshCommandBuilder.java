@@ -168,7 +168,7 @@ public final class SshCommandBuilder {
         String cleanup = "remote 10 " + shellQuote("rm -f -- \"$stage/file\"; rmdir -- \"$stage\"")
             + " >/dev/null 2>&1 || true";
         return "set -e\n"
-            + "command -v scp >/dev/null || { echo 'Install OpenSSH in Termux (pkg install openssh)' >&2; exit 1; }\n"
+            + "command -v scp >/dev/null || { echo 'Install OpenSSH in DTerm (pkg install openssh)' >&2; exit 1; }\n"
             + "stage=$(timeout -k 2 25 " + ssh + shellQuote(prepare) + ")\n"
             + "case \"$stage\" in /*/.termux-share.*|/.termux-share.*) ;; *) echo 'Invalid remote staging path' >&2; exit 1;; esac\n"
             + "case \"$stage\" in *[[:cntrl:]]*) echo 'Invalid remote staging path' >&2; exit 1;; esac\n"

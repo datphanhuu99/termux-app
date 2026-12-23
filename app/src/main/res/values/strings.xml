@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 
 <!DOCTYPE resources [
-    <!ENTITY TERMUX_PACKAGE_NAME "com.termux">
-    <!ENTITY TERMUX_APP_NAME "Termux">
+    <!ENTITY TERMUX_PACKAGE_NAME "com.dterm.app">
+    <!ENTITY TERMUX_APP_NAME "DTerm">
     <!ENTITY TERMUX_API_APP_NAME "Termux:API">
     <!ENTITY TERMUX_BOOT_APP_NAME "Termux:Boot">
     <!ENTITY TERMUX_FLOAT_APP_NAME "Termux:Float">
@@ -321,7 +321,6 @@
     <string name="about_preference_title">About</string>
 
     <!-- Donate Preference -->
-    <string name="donate_preference_title">Donate</string>
 
     <string name="terminal_link_open">Open</string>
     <string name="terminal_link_copy">Copy</string>
@@ -333,7 +332,7 @@
     <string name="terminal_auto_copy_title">Auto-copy selection</string>
     <string name="terminal_auto_copy_summary">Copy text when you finish selecting it in the terminal.</string>
     <string name="recent_clipboard_title">Recent clipboard</string>
-    <string name="recent_clipboard_empty">No text copied in Termux yet.</string>
+    <string name="recent_clipboard_empty">No text copied in DTerm yet.</string>
     <string name="attachment_pick">Attach file</string>
     <string name="attachment_folder">Local attachment folder</string>
     <string name="attachment_invalid_folder">Enter an absolute path or a path starting with ~/.</string>
@@ -347,7 +346,7 @@
     <string name="attachment_failed">Could not attach the file. Check file access or the SSH connection.</string>
     <string name="attachment_path_copied">Attachment path copied to clipboard.</string>
     <string name="app_lock_title">App lock</string>
-    <string name="app_lock_locked">Termux is locked. Tap to unlock.</string>
+    <string name="app_lock_locked">DTerm is locked. Tap to unlock.</string>
     <string-array name="app_lock_timeouts">
         <item>Off</item>
         <item>Immediately</item>
@@ -373,7 +372,7 @@
     <string name="files_install">Install</string>
     <string name="files_download_install">Download and install</string>
     <string name="apk_install_permission_title">Allow installing apps</string>
-    <string name="apk_install_permission_message">Android needs permission for Termux to install APKs. Turn on \"Allow from this source\", then come back to continue.</string>
+    <string name="apk_install_permission_message">Android needs permission for DTerm to install APKs. Turn on \"Allow from this source\", then come back to continue.</string>
     <string name="apk_install_open_settings">Open settings</string>
     <string name="apk_install_permission_denied">Install permission not granted</string>
     <string name="apk_install_failed">Could not open the package installer</string>
@@ -421,9 +420,9 @@
     <string name="download_choose_folder">Choose folder</string>
     <string name="download_reset">Reset to default</string>
     <string name="download_use_folder">Use this folder</string>
-    <string name="download_termux_home">Termux home</string>
+    <string name="download_termux_home">DTerm home</string>
     <string name="download_shared_storage">Shared storage</string>
-    <string name="files_storage_permission_needed">Allow \"All files access\" for Termux to browse phone storage. Showing Termux home.</string>
+    <string name="files_storage_permission_needed">Allow \"All files access\" for DTerm to browse phone storage. Showing DTerm home.</string>
     <string name="download_permission_fallback">Storage permission denied. Using %1$s</string>
     <string name="download_folder_fallback">Cannot write to %1$s. Using %2$s</string>
     <string name="download_failed">Download failed</string>
@@ -455,8 +454,8 @@
     <string name="msg_osc52_copied">Copied (%1$d chars)</string>
     <string name="msg_clipboard_blocked">Clipboard write was blocked by the system</string>
     <string name="action_tap_to_copy">Tap to copy</string>
-    <string name="msg_clipboard_still_blocked">Still blocked. Allow clipboard access for Termux in system privacy settings.</string>
-    <string name="msg_clipboard_blocked_hint">The system blocked Termux from writing to the clipboard, so copied text stays inside the app. On ColorOS/Oppo open Settings → Privacy → Permission manager (or App management → Termux → Permissions) and allow Clipboard / "Read and write clipboard" for Termux. Until then, tap "Tap to copy" when it appears.</string>
+    <string name="msg_clipboard_still_blocked">Still blocked. Allow clipboard access for DTerm in system privacy settings.</string>
+    <string name="msg_clipboard_blocked_hint">The system blocked DTerm from writing to the clipboard, so copied text stays inside the app. On ColorOS/Oppo open Settings → Privacy → Permission manager (or App management → DTerm → Permissions) and allow Clipboard / "Read and write clipboard" for DTerm. Until then, tap "Tap to copy" when it appears.</string>
     <string name="extra_key_keep_screen">Keep screen on</string>
     <string name="extra_key_tabs">amux tabs</string>
     <!-- TMX-89 -->

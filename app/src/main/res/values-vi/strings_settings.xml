@@ -9,11 +9,10 @@
     <string name="settings_casting">Trình chiếu</string>
     <string name="settings_casting_summary">Chọn có giữ màn hình điện thoại sáng khi trình chiếu không</string>
     <string name="settings_app_permissions">Quyền ứng dụng</string>
-    <string name="settings_permissions_summary">Xem quyền của Termux trong cài đặt Android</string>
+    <string name="settings_permissions_summary">Xem quyền của DTerm trong cài đặt Android</string>
     <string name="settings_terminal_view_summary">Khoảng cách, tô màu và hiển thị terminal</string>
     <string name="settings_termux_summary">Khởi động, gỡ lỗi và tuỳ chọn terminal</string>
     <string name="settings_about_summary">Phiên bản, thông tin thiết bị và liên kết</string>
-    <string name="settings_donate_summary">Ủng hộ phát triển Termux</string>
     <string name="settings_app_group">Ứng dụng</string>
     <string name="settings_app_lock_summary">Hỏi vân tay hoặc khoá màn hình khi quay lại</string>
     <string name="settings_suggest_title">Gợi ý lệnh</string>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_licenses_title">Licenses &amp; source</string>
+    <string name="settings_licenses_summary">GPLv3, based on Termux, third-party notices</string>
+    <string name="licenses_open_source">Open source code</string>
+    <string name="licenses_message">DTerm is based on Termux (%1$s), released under GPLv3.\n\nSource code: %2$s\n\nThis program comes with ABSOLUTELY NO WARRANTY. You may redistribute and modify it under the terms of the GNU General Public License version 3 only.\n\nThird-party notices:\n• Termux app, terminal-emulator, terminal-view, termux-shared — GPLv3 / Apache 2.0 (see LICENSE.md in source)\n• Termux packages bootstrap — licensed per package (https://github.com/termux/termux-packages)\n• AndroidX, Material Components, Guava — Apache License 2.0\n• Markwon — Apache License 2.0</string>
+</resources>

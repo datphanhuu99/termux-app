@@ -10,4 +10,5 @@
     <dimen name="home_status_dot_stroke">1.5dp</dimen>
     <dimen name="home_row_padding">12dp</dimen>
     <dimen name="quick_menu_divider">1dp</dimen>
+    <dimen name="licenses_dialog_padding">24dp</dimen>
 </resources>

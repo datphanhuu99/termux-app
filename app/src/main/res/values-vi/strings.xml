@@ -22,7 +22,7 @@
     <string name="download_choose_folder">Chọn thư mục</string>
     <string name="download_reset">Đặt lại mặc định</string>
     <string name="download_use_folder">Dùng thư mục này</string>
-    <string name="download_termux_home">Thư mục chính của Termux</string>
+    <string name="download_termux_home">Thư mục chính của DTerm</string>
     <string name="download_shared_storage">Bộ nhớ dùng chung</string>
     <string name="download_permission_fallback">Quyền truy cập bộ nhớ bị từ chối. Dùng %1$s</string>
     <string name="download_folder_fallback">Không thể ghi vào %1$s. Dùng %2$s</string>
@@ -38,6 +38,6 @@
     <string name="msg_osc52_copied">Đã copy (%1$d ký tự)</string>
     <string name="msg_clipboard_blocked">Hệ thống chặn ghi clipboard</string>
     <string name="action_tap_to_copy">Chạm để copy</string>
-    <string name="msg_clipboard_still_blocked">Vẫn bị chặn. Hãy cho phép Termux truy cập clipboard trong cài đặt quyền riêng tư.</string>
-    <string name="msg_clipboard_blocked_hint">Hệ thống đã chặn Termux ghi vào clipboard nên nội dung chỉ dán được trong app. Trên ColorOS/Oppo: Cài đặt → Quyền riêng tư → Trình quản lý quyền (hoặc Quản lý ứng dụng → Termux → Quyền) và cho phép Clipboard / "Đọc và ghi bộ nhớ tạm" cho Termux. Trong lúc chờ, chạm "Chạm để copy" khi nó hiện ra.</string>
+    <string name="msg_clipboard_still_blocked">Vẫn bị chặn. Hãy cho phép DTerm truy cập clipboard trong cài đặt quyền riêng tư.</string>
+    <string name="msg_clipboard_blocked_hint">Hệ thống đã chặn DTerm ghi vào clipboard nên nội dung chỉ dán được trong app. Trên ColorOS/Oppo: Cài đặt → Quyền riêng tư → Trình quản lý quyền (hoặc Quản lý ứng dụng → DTerm → Quyền) và cho phép Clipboard / "Đọc và ghi bộ nhớ tạm" cho DTerm. Trong lúc chờ, chạm "Chạm để copy" khi nó hiện ra.</string>
 </resources>

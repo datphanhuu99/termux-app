@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_licenses_title">Giấy phép &amp; mã nguồn</string>
+    <string name="settings_licenses_summary">GPLv3, dựa trên Termux, thông báo bên thứ ba</string>
+    <string name="licenses_open_source">Mở mã nguồn</string>
+    <string name="licenses_message">DTerm dựa trên Termux (%1$s), phát hành theo GPLv3.\n\nMã nguồn: %2$s\n\nChương trình KHÔNG có bất kỳ bảo hành nào. Bạn được phân phối lại và sửa đổi theo Giấy phép Công cộng GNU phiên bản 3 (chỉ GPLv3).\n\nThông báo bên thứ ba:\n• Termux app, terminal-emulator, terminal-view, termux-shared — GPLv3 / Apache 2.0 (xem LICENSE.md trong mã nguồn)\n• Bootstrap gói Termux — giấy phép theo từng gói (https://github.com/termux/termux-packages)\n• AndroidX, Material Components, Guava — Apache License 2.0\n• Markwon — Apache License 2.0</string>
+</resources>

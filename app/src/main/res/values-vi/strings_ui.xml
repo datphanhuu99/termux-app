@@ -115,7 +115,7 @@
     <string name="action_open_settings">Cài đặt</string>
     <string name="action_report_issue">Báo lỗi</string>
     <string name="msg_generating_report">Đang tạo báo cáo</string>
-    <string name="msg_add_termux_debug_info">Thêm thông tin gỡ lỗi Termux vào báo cáo?</string>
+    <string name="msg_add_termux_debug_info">Thêm thông tin gỡ lỗi DTerm vào báo cáo?</string>
     <string name="error_styling_not_installed">Chưa cài ứng dụng Termux:Styling.</string>
     <string name="action_styling_install">Cài đặt</string>
     <string name="notification_action_exit">Thoát</string>
@@ -124,8 +124,8 @@
     <string name="title_file_received">Lưu tệp vào ~/downloads/</string>
     <string name="action_file_received_edit">Sửa</string>
     <string name="action_file_received_open_directory">Mở thư mục</string>
-    <string name="title_activity_termux_settings">Cài đặt Termux</string>
-    <string name="termux_preferences_summary">Tuỳ chọn của ứng dụng Termux</string>
+    <string name="title_activity_termux_settings">Cài đặt DTerm</string>
+    <string name="termux_preferences_summary">Tuỳ chọn của ứng dụng DTerm</string>
     <string name="termux_debugging_preferences_title">Gỡ lỗi</string>
     <string name="termux_debugging_preferences_summary">Tuỳ chọn gỡ lỗi</string>
     <string name="termux_logging_header">Ghi log</string>
@@ -155,7 +155,6 @@
     <string name="termux_terminal_view_terminal_margin_adjustment_off">Không tự chỉnh lề terminal.</string>
     <string name="termux_terminal_view_terminal_margin_adjustment_on">Tự chỉnh lề terminal, giúp bàn phím ảo không che phím phụ/terminal.</string>
     <string name="about_preference_title">Giới thiệu</string>
-    <string name="donate_preference_title">Ủng hộ</string>
     <string name="terminal_link_open">Mở</string>
     <string name="terminal_link_copy">Sao chép</string>
     <string name="terminal_link_share">Chia sẻ</string>
@@ -164,7 +163,7 @@
     <string name="terminal_auto_copy_title">Tự sao chép vùng chọn</string>
     <string name="terminal_auto_copy_summary">Sao chép văn bản ngay khi chọn xong trong terminal.</string>
     <string name="recent_clipboard_title">Clipboard gần đây</string>
-    <string name="recent_clipboard_empty">Chưa sao chép văn bản nào trong Termux.</string>
+    <string name="recent_clipboard_empty">Chưa sao chép văn bản nào trong DTerm.</string>
     <string name="attachment_pick">Đính kèm tệp</string>
     <string name="attachment_folder">Thư mục đính kèm</string>
     <string name="attachment_invalid_folder">Nhập đường dẫn tuyệt đối hoặc bắt đầu bằng ~/.</string>
@@ -178,7 +177,7 @@
     <string name="attachment_failed">Không đính kèm được tệp. Kiểm tra quyền truy cập tệp hoặc kết nối SSH.</string>
     <string name="attachment_path_copied">Đã sao chép đường dẫn tệp đính kèm.</string>
     <string name="app_lock_title">Khoá ứng dụng</string>
-    <string name="app_lock_locked">Termux đang khoá. Chạm để mở.</string>
+    <string name="app_lock_locked">DTerm đang khoá. Chạm để mở.</string>
     <string name="files_title">Tệp</string>
     <string name="files_up">Lên</string>
     <string name="files_back">Quay lại</string>
@@ -196,7 +195,7 @@
     <string name="files_install">Cài đặt</string>
     <string name="files_download_install">Tải về và cài</string>
     <string name="apk_install_permission_title">Cho phép cài ứng dụng</string>
-    <string name="apk_install_permission_message">Android cần quyền để Termux cài APK. Bật \"Cho phép từ nguồn này\" rồi quay lại để tiếp tục.</string>
+    <string name="apk_install_permission_message">Android cần quyền để DTerm cài APK. Bật \"Cho phép từ nguồn này\" rồi quay lại để tiếp tục.</string>
     <string name="apk_install_open_settings">Mở cài đặt</string>
     <string name="apk_install_permission_denied">Chưa được cấp quyền cài đặt</string>
     <string name="apk_install_failed">Không mở được trình cài đặt</string>
@@ -218,7 +217,7 @@
     <string name="suggest_pinned">Đã ghim</string>
     <string name="suggest_unpinned">Đã bỏ ghim</string>
     <string name="action_external_display_touchpad">Bàn di chuột</string>
-    <string name="files_storage_permission_needed">Cho Termux quyền \"Truy cập mọi tệp\" để duyệt bộ nhớ máy. Đang hiện thư mục chính Termux.</string>
+    <string name="files_storage_permission_needed">Cho DTerm quyền \"Truy cập mọi tệp\" để duyệt bộ nhớ máy. Đang hiện thư mục chính DTerm.</string>
     <string name="terminal_session_new_output">Có nội dung mới</string>
     <string name="cast_mode_title">Khi trình chiếu</string>
     <string name="cast_desktop">Màn hình làm việc</string>

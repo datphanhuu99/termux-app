@@ -2,8 +2,8 @@
     <string name="terminal_status_cast">Casting</string>
     <string name="terminal_status_cast_failed">Cast unavailable</string>
     <string name="terminal_status_cast_error_detail">The connection to the external display could not be started.</string>
-    <string name="terminal_status_screen_detail">Termux keeps this screen on while it is in the foreground.</string>
-    <string name="terminal_status_screen_cast_detail">Termux keeps this screen on while casting in the foreground.</string>
+    <string name="terminal_status_screen_detail">DTerm keeps this screen on while it is in the foreground.</string>
+    <string name="terminal_status_screen_cast_detail">DTerm keeps this screen on while casting in the foreground.</string>
     <string name="terminal_status_downloading">Downloading</string>
     <string name="terminal_status_uploading">Uploading</string>
     <string name="terminal_status_copying">Copying</string>

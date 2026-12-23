@@ -2,8 +2,8 @@
     <string name="terminal_status_cast">Đang trình chiếu</string>
     <string name="terminal_status_cast_failed">Không thể trình chiếu</string>
     <string name="terminal_status_cast_error_detail">Không thể bắt đầu kết nối với màn hình ngoài.</string>
-    <string name="terminal_status_screen_detail">Termux giữ màn hình sáng khi ứng dụng ở phía trước.</string>
-    <string name="terminal_status_screen_cast_detail">Termux giữ màn hình sáng khi trình chiếu và ứng dụng ở phía trước.</string>
+    <string name="terminal_status_screen_detail">DTerm giữ màn hình sáng khi ứng dụng ở phía trước.</string>
+    <string name="terminal_status_screen_cast_detail">DTerm giữ màn hình sáng khi trình chiếu và ứng dụng ở phía trước.</string>
     <string name="terminal_status_downloading">Đang tải xuống</string>
     <string name="terminal_status_uploading">Đang tải lên</string>
     <string name="terminal_status_copying">Đang sao chép</string>
