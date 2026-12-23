@@ -14,7 +14,7 @@ import androidx.core.widget.TextViewCompat;
 
 import com.termux.R;
 
-/** TMX-90: [←] [machine ▾] ……… [🔍] [⋮] top bar of the Files screen. */
+/** TMX-91: ← closes the screen (system Back / breadcrumb go up). [←] [machine ▾] ……… [🔍] [⋮] top bar of the Files screen. */
 final class FileToolbar extends LinearLayout {
 
     interface Listener {

@@ -181,7 +181,7 @@
     <string name="app_lock_locked">Termux đang khoá. Chạm để mở.</string>
     <string name="files_title">Tệp</string>
     <string name="files_up">Lên</string>
-    <string name="files_back">Quay lại</string>
+    <string name="files_back">Đóng</string>
     <string name="files_switch_machine">Đổi máy</string>
     <string name="files_search">Tìm</string>
     <string name="files_more_options">Tuỳ chọn khác</string>
