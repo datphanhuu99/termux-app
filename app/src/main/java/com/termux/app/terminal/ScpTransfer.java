@@ -13,9 +13,9 @@ import java.util.Map;
 
 /** Tracks only the interactive scp sessions launched by the file browser, on the main thread. */
 public final class ScpTransfer {
-    public static final String EXTRA_ID = "com.termux.scp_transfer.id";
-    public static final String EXTRA_DETAIL = "com.termux.scp_transfer.detail";
-    public static final String EXTRA_UPLOAD = "com.termux.scp_transfer.upload";
+    public static final String EXTRA_ID = "com.dterm.app.scp_transfer.id";
+    public static final String EXTRA_DETAIL = "com.dterm.app.scp_transfer.detail";
+    public static final String EXTRA_UPLOAD = "com.dterm.app.scp_transfer.upload";
 
     private final Map<TerminalSession, Transfer> sessions = new HashMap<>();
 

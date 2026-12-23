@@ -9,4 +9,4 @@ serial=${ANDROID_SERIAL:-$(adb devices | awk 'NR>1 && $2=="device" {print $1; ex
 [ -n "$serial" ] || { echo "Không thấy điện thoại: cắm USB hoặc adb connect <ip>:<port>" >&2; exit 1; }
 echo "Cài $apk lên $serial"
 adb -s "$serial" install -r "$apk"
-adb -s "$serial" shell am start -n com.termux/.app.TermuxActivity >/dev/null
+adb -s "$serial" shell am start -n com.dterm.app/com.termux.app.TermuxActivity >/dev/null

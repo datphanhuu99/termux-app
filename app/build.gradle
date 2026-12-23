@@ -41,6 +41,9 @@ android {
     }
 
     defaultConfig {
+        // DTerm: runtime package khác "com.termux" để cài song song với Termux/bản fork cũ.
+        // namespace giữ "com.termux" vì mã nguồn Java (R, BuildConfig) vẫn ở package com.termux.
+        applicationId "com.dterm.app"
         minSdkVersion project.properties.minSdkVersion.toInteger()
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
         versionCode 118
@@ -51,8 +54,8 @@ android {
 
         buildConfigField "String", "TERMUX_PACKAGE_VARIANT", "\"" + project.ext.packageVariant + "\"" // Used by TermuxApplication class
 
-        manifestPlaceholders.TERMUX_PACKAGE_NAME = "com.termux"
-        manifestPlaceholders.TERMUX_APP_NAME = "Termux"
+        manifestPlaceholders.TERMUX_PACKAGE_NAME = "com.dterm.app"
+        manifestPlaceholders.TERMUX_APP_NAME = "DTerm"
         manifestPlaceholders.TERMUX_API_APP_NAME = "Termux:API"
         manifestPlaceholders.TERMUX_BOOT_APP_NAME = "Termux:Boot"
         manifestPlaceholders.TERMUX_FLOAT_APP_NAME = "Termux:Float"
