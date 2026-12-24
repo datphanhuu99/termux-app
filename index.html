@@ -3,31 +3,56 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>termux-app (fork) — Phan Huu Dat</title>
+<meta name="color-scheme" content="light dark">
+<script>try{var t=localStorage.getItem('theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}</script>
+<title>termux-app | Phan Huu Dat</title>
 <meta name="description" content="Fork of Termux, the Android terminal and Linux environment, with experimental Vietnamese input for Gboard.">
+<meta property="og:title" content="termux-app"><meta property="og:description" content="Fork of Termux, the Android terminal and Linux environment, with experimental Vietnamese input for Gboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="style.css">
+<style>:root{--acc-l:#0f766e;--acc-d:#2dd4bf}</style>
 </head>
-<body class="detail oss">
-<div class="wrap">
-<a class="back" href="https://datphanhuu99.github.io/portfolio/">← Phan Huu Dat · Portfolio</a>
-
-<header>
-  <h1>termux-app (fork)</h1>
-  <p class="tagline">Fork of Termux, the Android terminal and Linux environment, with experimental Vietnamese input for Gboard.</p>
-  <nav><a class="primary" href="https://github.com/datphanhuu99/termux-app">View on GitHub ↗</a></nav>
-  <ul class="tags"><li>Android</li><li>Java</li><li>Termux</li><li>Fork</li></ul>
-</header>
-
-
-<h2><span class="n">01</span> / Features</h2><ul class="grid"><li><h3>Termux base</h3><p>Android terminal emulator and Linux environment, as in upstream.</p></li><li><h3>Vietnamese / Gboard input</h3><p>Opt-in experimental mode, off by default: lets Gboard compose accents correctly. Enable it in Settings, Termux, Terminal I/O.</p></li></ul>
-<h2><span class="n">02</span> / Build</h2><pre><code>git clone https://github.com/datphanhuu99/termux-app
-# build the APK with Docker (see docs/docker-build.md)
-docker compose run --rm builder release</code></pre>
-<p class="note">Fork: all credit for Termux goes to the upstream project at termux.dev.</p>
-
-<footer><span>Open source · <a href="https://github.com/datphanhuu99/termux-app">github.com/datphanhuu99/termux-app</a></span><span><a href="https://datphanhuu99.github.io/portfolio/#open-source">More projects →</a></span></footer>
+<body>
+<header class="top"><div class="wrap"><nav>
+<a class="brand" href="#"><b>T</b><span>termux-app</span></a>
+<div class="nav-r">
+<a class="hm" href="#features">Features</a><a class="hm" href="#install">Build</a>
+<a class="ico" href="https://github.com/datphanhuu99/termux-app" aria-label="termux-app on GitHub" title="GitHub"><svg width="19" height="19" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
+<button class="ico theme" type="button" aria-label="Switch theme"><svg class="moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z"/></svg><svg class="sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg></button>
+<a class="btn sm" href="#install">Build</a>
+</div></nav></div></header>
+<main>
+<div class="glow"></div>
+<div class="wrap hero">
+<div>
+<span class="eyebrow"><i></i>Fork of Termux</span>
+<h1>Termux, taught to type <em>Vietnamese</em></h1>
+<p class="lede">Fork of Termux, the Android terminal and Linux environment, with experimental Vietnamese input for Gboard.</p>
+<div class="cta"><a class="btn" href="https://github.com/datphanhuu99/termux-app"><svg width="19" height="19" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg> View on GitHub</a><a class="btn ghost" href="#install">Build</a></div>
+<div class="bar"><code>git clone https://github.com/datphanhuu99/termux-app</code><button class="copy" type="button" data-copy="git clone https://github.com/datphanhuu99/termux-app">Copy</button></div>
+<ul class="tags"><li>Android</li><li>Java</li><li>Termux</li><li>Fork</li></ul>
 </div>
+<div class="visual"><div class="term m-term"><div class="tb"><i></i><i></i><i></i><span>termux ~</span></div><pre><span class="g">~ $</span> pkg install openssh
+<span class="d">Reading package lists... Done</span>
+<span class="g">~ $</span> echo "Xin chào, Việt Nam"
+Xin chào, Việt Nam
+<span class="g">~ $</span> <span class="cur"></span></pre></div></div>
+</div>
+<section class="block" id="features"><div class="wrap">
+<div class="sh"><span class="k">Features</span><h2>What it does</h2></div>
+<ul class="grid two"><li class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/></svg></div><h3>Termux base</h3><p>Android terminal emulator and Linux environment, as in upstream.</p></li><li class="card"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg></div><h3>Vietnamese / Gboard input</h3><p>Opt-in experimental mode, off by default: lets Gboard compose accents correctly. Enable it in Settings, Termux, Terminal I/O.</p></li></ul>
+</div></section>
+<section class="block" id="install"><div class="wrap">
+<div class="sh"><span class="k">Build</span><h2>Build</h2><p>Build the APK in Docker.</p></div>
+<div class="term"><div class="tb"><i></i><i></i><i></i><span style="margin-left:auto"></span><button class="copy" type="button" data-copy="#">Copy</button></div><pre>git clone https://github.com/datphanhuu99/termux-app
+<span class="c"># build the APK with Docker (see docs/docker-build.md)</span>
+docker compose run --rm builder release</pre></div>
+<p class="note">Fork: all credit for Termux goes to the upstream project at <a href="https://termux.dev">termux.dev</a>.</p>
+</div></section>
+<section class="final"><div class="wrap"><h2>Take a look at the source</h2><p>Open source on GitHub. Issues and ideas are welcome.</p><div class="cta"><a class="btn" href="https://github.com/datphanhuu99/termux-app"><svg width="19" height="19" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg> github.com/datphanhuu99/termux-app</a></div></div></section>
+</main>
+<footer><div class="wrap"><span>Open source by <a href="https://datphanhuu99.github.io/portfolio/">Phan Huu Dat</a></span><span><a href="https://datphanhuu99.github.io/portfolio/#open-source">More projects</a> · <a href="https://github.com/datphanhuu99/termux-app">GitHub</a></span></div></footer>
+<script src="site.js"></script>
 </body>
 </html>
