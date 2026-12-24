@@ -495,4 +495,13 @@
     <string name="msi_error_sudo">sudo asks for a password. On the laptop run: sudo ./install-cli.sh in ~/projects/tools/linux/MSI-Dragon-Center-for-Linux (it adds a passwordless sudo rule for msi-dc).</string>
     <string name="msi_error_generic">Error: %1$s</string>
     <string name="msi_error_generic_hint">Error: %1$s\n%2$s</string>
+    <string name="label_ssh_use_key">Use SSH key (install on the server)</string>
+    <string name="action_ssh_setup_key">Install SSH key on this server</string>
+    <string name="title_ssh_key">SSH key</string>
+    <string name="settings_ssh_key_summary">Create, copy or share the public key</string>
+    <string name="msg_ssh_key_missing">No SSH key yet.</string>
+    <string name="msg_ssh_key_info">Fingerprint:\n%1$s\n\nPublic key:\n%2$s</string>
+    <string name="action_ssh_key_create">Create key</string>
+    <string name="action_ssh_key_copy">Copy public key</string>
+    <string name="action_ssh_key_share">Share</string>
 </resources>

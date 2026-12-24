@@ -118,6 +118,14 @@
         app:title="@string/settings_app_group">
 
         <Preference
+            app:key="ssh_key"
+            app:layout="@layout/settings_preference_row"
+            app:icon="@drawable/ic_settings_security"
+            app:title="@string/title_ssh_key"
+            app:summary="@string/settings_ssh_key_summary"
+            app:persistent="false"/>
+
+        <Preference
             app:key="app_lock"
             app:layout="@layout/settings_preference_row"
             app:icon="@drawable/ic_settings_security"

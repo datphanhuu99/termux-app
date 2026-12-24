@@ -107,12 +107,12 @@ public final class SshCommandBuilder {
                 : "exit \"$rc\"\n");
     }
 
-    /** Generate an ed25519 key if missing (ssh-keygen asks for an optional passphrase) and print the public key. */
+    /** Generate an ed25519 key if missing (empty passphrase: keeps one-tap setup simple, the key never leaves the app sandbox) and print the public key. */
     public static String generateKeyScript() {
         return ENSURE_SSH
             + "mkdir -p ~/.ssh && chmod 700 ~/.ssh\n"
             + "if [ -f " + DEFAULT_KEY + " ]; then echo '[ssh] key already exists: " + DEFAULT_KEY + "';\n"
-            + "else ssh-keygen -t ed25519 -f " + DEFAULT_KEY + " -C \"termux@$(getprop ro.product.model 2>/dev/null | tr -d ' ')\" || exit 1; fi\n"
+            + "else ssh-keygen -t ed25519 -N \"\" -f " + DEFAULT_KEY + " -C \"dterm@$(getprop ro.product.model 2>/dev/null | tr -d ' ')\" || exit 1; fi\n"
             + "echo; echo 'Public key (also available via \"Copy public key\"):'; cat " + DEFAULT_KEY + ".pub\n"
             + "echo; echo 'Press Enter to close.'; read -r _\n";
     }
@@ -126,6 +126,31 @@ public final class SshCommandBuilder {
             + " 'umask 077; mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys' < " + pub
             + " && echo '[ssh] key installed' || echo '[ssh] failed to install key'\n"
             + "echo 'Press Enter to close.'; read -r _\n";
+    }
+
+    /**
+     * Key auth setup for one host: create the default key when missing (no passphrase, to keep setup to one
+     * password prompt), install the public key (password typed once), then verify with a key-only login.
+     */
+    public static String setupKeyScript(SshHost h) {
+        boolean own = h.identityFile.isEmpty() || h.identityFile.equals(DEFAULT_KEY);
+        String priv = own ? DEFAULT_KEY : identityArg(h.identityFile);
+        String keygen = own
+            ? "if [ ! -f " + priv + " ]; then ssh-keygen -t ed25519 -N \"\" -f " + priv
+                + " -C \"dterm@$(getprop ro.product.model 2>/dev/null | tr -d ' ')\" || exit 1; fi\n"
+            : "";
+        String target = shellQuote(sshTarget(h));
+        return ENSURE_SSH
+            + "mkdir -p ~/.ssh && chmod 700 ~/.ssh\n"
+            + keygen
+            + "[ -f " + priv + ".pub ] || { echo '[ssh] Không tìm thấy khoá công khai'; read -r _; exit 1; }\n"
+            + "echo '[ssh] Nhập mật khẩu máy chủ một lần để cài khoá...'\n"
+            + "if ssh -p " + h.port + " " + target
+            + " 'umask 077; mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys' < " + priv + ".pub"
+            + " && ssh -o BatchMode=yes -o PreferredAuthentications=publickey " + sshOptions(h) + " " + target + " true;\n"
+            + "then echo '[ssh] Thành công: đã cài khoá SSH, lần sau không cần mật khẩu.'; ok=0\n"
+            + "else echo '[ssh] Thất bại: không cài được khoá SSH.'; ok=1; fi\n"
+            + "echo 'Nhấn Enter để đóng.'; read -r _; exit \"$ok\"\n";
     }
 
     /** scp/sftp use -P for the port; reuse the other ssh options. */

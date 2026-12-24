@@ -81,6 +81,21 @@ public class SshTest {
     }
 
     @Test
+    public void setupKeyGeneratesInstallsAndVerifies() {
+        String s = SshCommandBuilder.setupKeyScript(host());
+        assertTrue(s.contains("ssh-keygen -t ed25519 -N \"\""));
+        assertTrue(s.contains("dterm@"));
+        assertTrue(s.contains("authorized_keys"));
+        assertTrue(s.contains("BatchMode=yes"));
+    }
+
+    @Test
+    public void fingerprintOfMalformedKeyIsNull() {
+        assertEquals(null, SshKeyInfo.fingerprint("ssh-ed25519"));
+        assertTrue(SshKeyInfo.fingerprint("ssh-ed25519 AAAA c").startsWith("SHA256:"));
+    }
+
+    @Test
     public void installKeyUsesPublicKey() {
         String s = SshCommandBuilder.installKeyScript(host());
         assertTrue(s.contains("~/'.ssh/id_ed25519.pub'"));

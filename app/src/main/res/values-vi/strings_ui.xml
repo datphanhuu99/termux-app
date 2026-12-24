@@ -291,4 +291,13 @@
     <string name="msi_error_sudo">sudo đang đòi mật khẩu. Trên laptop chạy: sudo ./install-cli.sh trong ~/projects/tools/linux/MSI-Dragon-Center-for-Linux (script thêm quy tắc sudo không mật khẩu cho msi-dc).</string>
     <string name="msi_error_generic">Lỗi: %1$s</string>
     <string name="msi_error_generic_hint">Lỗi: %1$s\n%2$s</string>
+    <string name="label_ssh_use_key">Dùng khoá SSH (tự cài vào máy chủ)</string>
+    <string name="action_ssh_setup_key">Cài khoá SSH vào máy này</string>
+    <string name="title_ssh_key">Khoá SSH</string>
+    <string name="settings_ssh_key_summary">Tạo, chép hoặc chia sẻ khoá công khai</string>
+    <string name="msg_ssh_key_missing">Chưa có khoá SSH.</string>
+    <string name="msg_ssh_key_info">Dấu vân tay:\n%1$s\n\nKhoá công khai:\n%2$s</string>
+    <string name="action_ssh_key_create">Tạo khoá</string>
+    <string name="action_ssh_key_copy">Chép khoá công khai</string>
+    <string name="action_ssh_key_share">Chia sẻ</string>
 </resources>

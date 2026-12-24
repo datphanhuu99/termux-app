@@ -114,13 +114,15 @@ public final class TermuxHomeView extends LinearLayout {
     private void showHostActions(TermuxActivity activity, SshHost host) {
         String[] items = {getResources().getString(R.string.action_ssh_edit),
             getResources().getString(R.string.action_ssh_delete),
-            getResources().getString(R.string.action_ssh_msi)};
+            getResources().getString(R.string.action_ssh_msi),
+            getResources().getString(R.string.action_ssh_setup_key)};
         new AlertDialog.Builder(activity, R.style.TermuxTerminalLinkDialog)
             .setTitle(host.displayName())
             .setItems(items, (d, which) -> {
                 if (which == 0) SshHostEditor.show(activity, host, h -> render(activity), null);
                 else if (which == 1) deleteHost(activity, host);
-                else com.termux.app.msi.MsiActivity.open(activity, host);
+                else if (which == 2) com.termux.app.msi.MsiActivity.open(activity, host);
+                else com.termux.app.ssh.SshKeySetup.install(activity, host);
             })
             .show();
     }

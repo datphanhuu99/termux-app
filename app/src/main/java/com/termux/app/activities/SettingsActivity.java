@@ -253,6 +253,13 @@ public class SettingsActivity extends AppCompatActivity
                     return true;
                 });
             }
+            Preference sshKey = findPreference("ssh_key");
+            if (sshKey != null) {
+                sshKey.setOnPreferenceClickListener(preference -> {
+                    com.termux.app.ssh.SshKeyDialog.show(requireActivity());
+                    return true;
+                });
+            }
             SwitchPreferenceCompat suggestions = findPreference("command_suggestions");
             if (suggestions != null) {
                 suggestions.setChecked(SuggestionBar.isEnabled(context));

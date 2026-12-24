@@ -3,6 +3,7 @@ package com.termux.app.ssh;
 import android.content.Context;
 import android.text.InputType;
 import android.text.TextUtils;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -51,6 +52,12 @@ public final class SshHostEditor {
         EditText session = field(form, R.string.label_ssh_session,
             old == null ? SshHost.DEFAULT_SESSION : old.sessionName, InputType.TYPE_CLASS_TEXT);
 
+        CheckBox setupKey = new CheckBox(ctx);
+        setupKey.setText(R.string.label_ssh_use_key);
+        // Default on only for a new host without its own identity file (TMX-98).
+        setupKey.setChecked(old == null && key.getText().length() == 0);
+        form.addView(setupKey);
+
         ScrollView scroll = new ScrollView(ctx);
         scroll.addView(form);
         boolean[] saved = {false};
@@ -77,6 +84,7 @@ public final class SshHostEditor {
             saved[0] = true;
             dialog.dismiss();
             if (onSaved != null) onSaved.onSaved(h);
+            if (setupKey.isChecked()) SshKeySetup.install(context, h);
         }));
         dialog.setOnDismissListener(d -> { if (!saved[0] && onCancel != null) onCancel.run(); });
         dialog.show();
