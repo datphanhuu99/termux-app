@@ -117,13 +117,17 @@ public final class SshCommandBuilder {
             + "echo; echo 'Press Enter to close.'; read -r _\n";
     }
 
+    /** Remote command (shell-quoted): append the key read from stdin unless already present, so repeated setups do not pile up duplicates. */
+    private static final String AUTHORIZE_REMOTE = shellQuote("umask 077; mkdir -p ~/.ssh && k=$(cat) && "
+        + "{ grep -qxF -- \"$k\" ~/.ssh/authorized_keys 2>/dev/null || printf '%s\\n' \"$k\" >> ~/.ssh/authorized_keys; }");
+
     /** Append the local public key to the host's authorized_keys (password typed once, never stored). */
     public static String installKeyScript(SshHost h) {
         String pub = h.identityFile.isEmpty() ? DEFAULT_KEY + ".pub" : identityArg(h.identityFile + ".pub");
         return ENSURE_SSH
             + "[ -f " + pub + " ] || { echo '[ssh] public key not found, generate a key first'; read -r _; exit 1; }\n"
             + "ssh -p " + h.port + " " + shellQuote(sshTarget(h))
-            + " 'umask 077; mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys' < " + pub
+            + " " + AUTHORIZE_REMOTE + " < " + pub
             + " && echo '[ssh] key installed' || echo '[ssh] failed to install key'\n"
             + "echo 'Press Enter to close.'; read -r _\n";
     }
@@ -146,7 +150,7 @@ public final class SshCommandBuilder {
             + "[ -f " + priv + ".pub ] || { echo '[ssh] Không tìm thấy khoá công khai'; read -r _; exit 1; }\n"
             + "echo '[ssh] Nhập mật khẩu máy chủ một lần để cài khoá...'\n"
             + "if ssh -p " + h.port + " " + target
-            + " 'umask 077; mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys' < " + priv + ".pub"
+            + " " + AUTHORIZE_REMOTE + " < " + priv + ".pub"
             + " && ssh -o BatchMode=yes -o PreferredAuthentications=publickey " + sshOptions(h) + " " + target + " true;\n"
             + "then echo '[ssh] Thành công: đã cài khoá SSH, lần sau không cần mật khẩu.'; ok=0\n"
             + "else echo '[ssh] Thất bại: không cài được khoá SSH.'; ok=1; fi\n"
