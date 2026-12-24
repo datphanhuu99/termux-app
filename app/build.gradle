@@ -63,6 +63,9 @@ android {
         manifestPlaceholders.TERMUX_TASKER_APP_NAME = "Termux:Tasker"
         manifestPlaceholders.TERMUX_WIDGET_APP_NAME = "Termux:Widget"
 
+        // DTerm: chỉ đóng gói ABI có bootstrap DTerm (khi bootstrap.properties khai báo một phần).
+        ndk { abiFilters(*dtermAbis()) }
+
         externalNativeBuild {
             ndkBuild {
                 cFlags "-std=c11", "-Wall", "-Wextra", "-Werror", "-Os", "-fno-stack-protector", "-Wl,--gc-sections"
@@ -74,7 +77,7 @@ android {
                 enable ((gradle.startParameter.taskNames.any { it.contains("Debug") } && splitAPKsForDebugBuilds == "1") ||
                     (gradle.startParameter.taskNames.any { it.contains("Release") } && splitAPKsForReleaseBuilds == "1"))
                 reset ()
-                include 'x86', 'x86_64', 'armeabi-v7a', 'arm64-v8a'
+                include(*dtermAbis())
                 universalApk true
             }
         }
@@ -222,7 +225,15 @@ clean {
 // DTerm bootstrap: zip dựng lại cho prefix /data/data/com.dterm.app, đặt sẵn ở
 // src/main/cpp/bootstrap-<arch>.zip. Checksum sha256 khai báo trong app/bootstrap.properties
 // (key: aarch64, arm, i686, x86_64) hoặc gradle property -Pdterm.bootstrap.<arch>=<sha256>.
-// Khi đã cấu hình đủ 4 arch thì không tải bootstrap Termux upstream (prefix com.termux).
+// Khi có ít nhất 1 arch thì chỉ dùng zip local cho các arch đó, APK chỉ chứa ABI tương ứng
+// (không bao giờ nhúng bootstrap com.termux). Không khai báo arch nào: tải upstream như cũ.
+def dtermAbis() {
+    def abiOf = ["aarch64": "arm64-v8a", "arm": "armeabi-v7a", "i686": "x86", "x86_64": "x86_64"]
+    def checksums = dtermBootstrapChecksums()
+    if (checksums == null) return ['x86', 'x86_64', 'armeabi-v7a', 'arm64-v8a']
+    return checksums.keySet().collect { abiOf[it] }
+}
+
 def dtermBootstrapChecksums() {
     def props = new Properties()
     def file = new File(projectDir, "bootstrap.properties")
@@ -230,10 +241,9 @@ def dtermBootstrapChecksums() {
     def result = [:]
     for (arch in ["aarch64", "arm", "i686", "x86_64"]) {
         def value = project.findProperty("dterm.bootstrap." + arch) ?: props.getProperty(arch)
-        if (!value) return null
-        result[arch] = value.trim().toLowerCase()
+        if (value) result[arch] = value.trim().toLowerCase()
     }
-    return result
+    return result.isEmpty() ? null : result
 }
 
 def verifyLocalBootstrap(String arch, String expectedChecksum) {
