@@ -113,12 +113,14 @@ public final class TermuxHomeView extends LinearLayout {
     /** Long-press on a host replaces the old "manage hosts" screen entry. */
     private void showHostActions(TermuxActivity activity, SshHost host) {
         String[] items = {getResources().getString(R.string.action_ssh_edit),
-            getResources().getString(R.string.action_ssh_delete)};
+            getResources().getString(R.string.action_ssh_delete),
+            getResources().getString(R.string.action_ssh_msi)};
         new AlertDialog.Builder(activity, R.style.TermuxTerminalLinkDialog)
             .setTitle(host.displayName())
             .setItems(items, (d, which) -> {
                 if (which == 0) SshHostEditor.show(activity, host, h -> render(activity), null);
-                else deleteHost(activity, host);
+                else if (which == 1) deleteHost(activity, host);
+                else com.termux.app.msi.MsiActivity.open(activity, host);
             })
             .show();
     }

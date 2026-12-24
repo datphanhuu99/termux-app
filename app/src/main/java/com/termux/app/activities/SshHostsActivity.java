@@ -173,7 +173,7 @@ public class SshHostsActivity extends AppCompatActivity {
         String[] items = {getString(R.string.action_ssh_connect), getString(R.string.action_ssh_edit),
             getString(R.string.action_ssh_install_key), getString(R.string.action_ssh_delete),
             getString(R.string.action_ssh_download), getString(R.string.action_ssh_upload),
-            getString(R.string.action_ssh_sftp)};
+            getString(R.string.action_ssh_sftp), getString(R.string.action_ssh_msi)};
         new MaterialAlertDialogBuilder(this).setTitle(h.displayName()).setItems(items, (d, which) -> {
             switch (which) {
                 case 0: connect(h); break;
@@ -205,6 +205,9 @@ public class SshHostsActivity extends AppCompatActivity {
                     break;
                 case 6:
                     startActivity(FileBrowserActivity.sftpIntent(this, h));
+                    break;
+                case 7:
+                    com.termux.app.msi.MsiActivity.open(this, h);
                     break;
             }
         }).show();

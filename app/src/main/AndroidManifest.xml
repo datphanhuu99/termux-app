@@ -125,6 +125,12 @@
             android:theme="@style/Theme.TermuxApp.Settings" />
 
         <activity
+            android:name=".app.msi.MsiActivity"
+            android:exported="false"
+            android:label="@string/msi_title"
+            android:theme="@style/Theme.TermuxApp.ExtraKeys" />
+
+        <activity
             android:name=".app.remote.RemoteAndroidActivity"
             android:exported="false"
             android:label="@string/remote_android_title"

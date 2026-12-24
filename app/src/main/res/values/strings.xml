@@ -474,4 +474,25 @@
     <string name="files_hide_hidden">Hide hidden files</string>
     <string name="files_folder">Folder</string>
     <string name="files_image_error">Could not open the image.</string>
+    <string name="action_ssh_msi">Fans &amp; battery (MSI)</string>
+    <string name="msi_title">Fans &amp; battery (MSI)</string>
+    <string name="msi_title_host">MSI · %1$s</string>
+    <string name="msi_connecting">Connecting to %1$s…</string>
+    <string name="msi_cpu_card">CPU\n%1$d °C · %2$d RPM</string>
+    <string name="msi_gpu_card">GPU\n%1$d °C · %2$d RPM</string>
+    <string name="msi_mode">Fan mode</string>
+    <string name="msi_mode_auto">Auto</string>
+    <string name="msi_mode_basic">Basic</string>
+    <string name="msi_mode_advanced">Advanced</string>
+    <string name="msi_mode_cooler">Cooler Boost</string>
+    <string name="msi_profiles">Profiles</string>
+    <string name="msi_battery">Battery charge limit</string>
+    <string name="msi_battery_limit">Stop charging at %1$d%%</string>
+    <string name="msi_battery_apply">Apply</string>
+    <string name="msi_status_ok">Connected</string>
+    <string name="msi_status_battery">Connected · battery %1$d%%</string>
+    <string name="msi_error_missing">msi-dc is not installed on this laptop. On the laptop run: cd ~/projects/tools/linux/MSI-Dragon-Center-for-Linux &amp;&amp; sudo ./install-cli.sh</string>
+    <string name="msi_error_sudo">sudo asks for a password. On the laptop run: sudo ./install-cli.sh in ~/projects/tools/linux/MSI-Dragon-Center-for-Linux (it adds a passwordless sudo rule for msi-dc).</string>
+    <string name="msi_error_generic">Error: %1$s</string>
+    <string name="msi_error_generic_hint">Error: %1$s\n%2$s</string>
 </resources>

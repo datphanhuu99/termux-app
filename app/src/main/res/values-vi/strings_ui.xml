@@ -270,4 +270,25 @@
     <string name="files_hide_hidden">Ẩn file ẩn</string>
     <string name="files_folder">Thư mục</string>
     <string name="files_image_error">Không mở được ảnh.</string>
+    <string name="action_ssh_msi">Quạt &amp; pin (MSI)</string>
+    <string name="msi_title">Quạt &amp; pin (MSI)</string>
+    <string name="msi_title_host">MSI · %1$s</string>
+    <string name="msi_connecting">Đang kết nối tới %1$s…</string>
+    <string name="msi_cpu_card">CPU\n%1$d °C · %2$d RPM</string>
+    <string name="msi_gpu_card">GPU\n%1$d °C · %2$d RPM</string>
+    <string name="msi_mode">Chế độ quạt</string>
+    <string name="msi_mode_auto">Tự động</string>
+    <string name="msi_mode_basic">Cơ bản</string>
+    <string name="msi_mode_advanced">Nâng cao</string>
+    <string name="msi_mode_cooler">Cooler Boost</string>
+    <string name="msi_profiles">Hồ sơ</string>
+    <string name="msi_battery">Giới hạn sạc pin</string>
+    <string name="msi_battery_limit">Dừng sạc ở %1$d%%</string>
+    <string name="msi_battery_apply">Áp dụng</string>
+    <string name="msi_status_ok">Đã kết nối</string>
+    <string name="msi_status_battery">Đã kết nối · pin %1$d%%</string>
+    <string name="msi_error_missing">Laptop chưa cài msi-dc. Trên laptop chạy: cd ~/projects/tools/linux/MSI-Dragon-Center-for-Linux &amp;&amp; sudo ./install-cli.sh</string>
+    <string name="msi_error_sudo">sudo đang đòi mật khẩu. Trên laptop chạy: sudo ./install-cli.sh trong ~/projects/tools/linux/MSI-Dragon-Center-for-Linux (script thêm quy tắc sudo không mật khẩu cho msi-dc).</string>
+    <string name="msi_error_generic">Lỗi: %1$s</string>
+    <string name="msi_error_generic_hint">Lỗi: %1$s\n%2$s</string>
 </resources>
