@@ -53,7 +53,8 @@ public final class TerminalStatus {
     }
 
     static void pendingError(String key, int title, String detail) {
-        publish(key, new TerminalStatus(title, -1, detail, true, false, 0, null));
+        // Still dismissible: the follow-up publisher may never run (session killed, app restarted).
+        publish(key, new TerminalStatus(title, -1, detail, true, true, 0, null));
     }
 
     public static void clear(String key) {
