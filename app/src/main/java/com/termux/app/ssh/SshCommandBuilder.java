@@ -58,6 +58,22 @@ public final class SshCommandBuilder {
         return shellQuote(path);
     }
 
+    /** TMX-104: state shared with {@link SshIdleController} (pause marker, script pid, wake FIFO). */
+    static final String IDLE_STATE =
+        "sdir=\"$PREFIX/tmp/" + SshIdleController.STATE_DIR_NAME + "\"; mkdir -p \"$sdir\"\n"
+        + "pidf=\"$sdir/$$" + SshIdleController.PID_SUFFIX + "\"; wake=\"$sdir/$$" + SshIdleController.WAKE_SUFFIX + "\"\n"
+        + "rm -f \"$wake\"; mkfifo \"$wake\" 2>/dev/null\n"
+        + "echo $$ > \"$pidf\"\n"
+        + "trap 'rm -f \"$wake\" \"$pidf\"' EXIT\n";
+
+    /** While the app is in the background, block on the FIFO (no polling) until it is visible again. */
+    static final String IDLE_WAIT =
+        "  if [ -e \"$sdir/paused\" ]; then\n"
+        + "    echo '[ssh] app in background: disconnected, reconnects when you return'\n"
+        + "    if [ -p \"$wake\" ]; then read -r _ < \"$wake\"; else sleep 30; fi\n"
+        + "    fails=0; delay=2; continue\n"
+        + "  fi\n";
+
     static final String ENSURE_SSH =
         "command -v ssh >/dev/null 2>&1 || { echo '[ssh] openssh not installed, installing...'; pkg install -y openssh || exit 1; }\n";
 
@@ -89,14 +105,19 @@ public final class SshCommandBuilder {
         String target = shellQuote(sshTarget(h));
         return ENSURE_SSH
             + "remote=" + shellQuote(remoteCommand) + "\n"
+            + IDLE_STATE
             + "trap 'exit 130' INT\n"
             + "trap 'exit 143' TERM\n"
             + "fails=0; delay=2\n"
             + "while true; do\n"
+            + IDLE_WAIT
             + "  start=$(date +%s)\n"
             + "  ssh -t " + sshOptions(h) + sharedConnectionOptions(h) + " " + target + " \"$remote\"\n"
             + "  rc=$?\n"
+            // 143 while paused = the app closed an idle connection: wait for the app instead of exiting.
+            + "  [ \"$rc\" -eq 143 ] && [ -e \"$sdir/paused\" ] && continue\n"
             + "  [ \"$rc\" -ne 255 ] && break\n"
+            + "  [ -e \"$sdir/paused\" ] && continue\n"
             + "  if [ $(( $(date +%s) - start )) -ge 30 ]; then fails=0; delay=2; else fails=$((fails+1)); fi\n"
             + "  if [ \"$fails\" -ge 20 ]; then echo '[ssh] too many failed attempts, giving up'; break; fi\n"
             + "  echo \"[ssh] connection lost, reconnecting in ${delay}s (Ctrl+C to stop)...\"\n"

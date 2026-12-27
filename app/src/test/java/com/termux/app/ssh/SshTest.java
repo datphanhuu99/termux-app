@@ -71,6 +71,9 @@ public class SshTest {
         assertTrue(s.contains("'dat@192.168.1.10'"));
         assertTrue(s.contains("ServerAliveInterval"));
         assertTrue(s.contains("-ne 255 ] && break"));
+        // TMX-104: no reconnect while the app is in the background; wait on the wake FIFO instead.
+        assertTrue(s.contains("[ -e \"$sdir/paused\" ] && continue"));
+        assertTrue(s.contains("read -r _ < \"$wake\""));
         assertFalse(s.toLowerCase().contains("sshpass"));
     }
 

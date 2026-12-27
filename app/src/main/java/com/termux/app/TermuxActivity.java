@@ -46,6 +46,7 @@ import com.termux.app.display.ActivityDesktopHost;
 import com.termux.app.home.RecentSessions;
 import com.termux.app.home.SessionOpener;
 import com.termux.app.home.TermuxHomeView;
+import com.termux.app.ssh.SshIdleController;
 import com.termux.app.ssh.SshHost;
 import com.termux.app.ssh.SshLauncher;
 import com.termux.app.terminal.QuickSessionSheet;
@@ -250,6 +251,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private TerminalStatusBar mTerminalStatusBar;
     private final AppLock mAppLock = new AppLock(this, this::stopExternalDisplay);
+    private final SshIdleController mSshIdle = new SshIdleController();
     private com.termux.app.suggest.SuggestionBar mSuggestionBar;
 
     public com.termux.app.suggest.SuggestionBar getSuggestionBar() {
@@ -393,6 +395,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mIsInvalidState) return;
 
         mIsVisible = true;
+        mSshIdle.onAppVisible();
         if (mQuickSessions != null) mQuickSessions.onActivityVisible();
         if (mRemoteMuxTabs != null) mRemoteMuxTabs.onActivityVisible();
 
@@ -465,6 +468,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mExternalDisplayController != null) mExternalDisplayController.onStop();
 
         mIsVisible = false;
+        mSshIdle.onAppHidden();
         mKeyboardTogglePending = false;
         if (mQuickSessions != null) mQuickSessions.dismiss();
         if (mRemoteMuxTabs != null) mRemoteMuxTabs.dismiss();
