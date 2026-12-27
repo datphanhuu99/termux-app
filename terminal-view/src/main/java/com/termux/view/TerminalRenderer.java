@@ -83,8 +83,6 @@ public final class TerminalRenderer {
         float heightOffset = mFontLineSpacingAndAscent;
         boolean detectLinks = client != null && client.shouldDetectTerminalLinks() && !mEmulator.isMouseTrackingActive();
         final boolean highlightChat = !reverseVideo && client != null && client.shouldHighlightTerminalChat();
-        TerminalLinkLine linkLine = null;
-        int linkIndex = 0;
         for (int row = topRow; row < endRow; row++) {
             heightOffset += mFontLineSpacing;
 
@@ -98,11 +96,6 @@ public final class TerminalRenderer {
             TerminalRow lineObject = screen.allocateFullLineIfNecessary(screen.externalToInternalRow(row));
             final char[] line = lineObject.mText;
             final int charsUsedInLine = lineObject.getSpaceUsed();
-
-            if (detectLinks && (linkLine == null || row > linkLine.lastRow)) {
-                linkLine = new TerminalLinkLine(mEmulator, row, client::findTerminalLinks);
-                linkIndex = 0;
-            }
 
             if (highlightChat) mChatHighlight.scan(line, charsUsedInLine);
             final boolean promptRow = highlightChat && mChatHighlight.isPrompt();
@@ -149,15 +142,9 @@ public final class TerminalRenderer {
                 final boolean insideCursor = (cursorX == column || (codePointWcWidth == 2 && cursorX == column + 1));
                 final boolean insideSelection = column >= selx1 && column <= selx2;
 
-                boolean insideLink = false;
-                if (linkLine != null && linkLine.ranges != null) {
-                    int offset = linkLine.offsetAt(row, currentCharIndex);
-                    while (linkIndex < linkLine.ranges.size() && offset >= linkLine.ranges.get(linkIndex)[1]) {
-                        linkIndex++;
-                    }
-                    insideLink = linkIndex < linkLine.ranges.size() && offset >= linkLine.ranges.get(linkIndex)[0];
-                }
-                if (detectLinks && !insideLink) insideLink = lineObject.getLink(column) != null; // OSC 8
+                // Plain-text links are found only on tap (TerminalView); scanning every row with regexes
+                // on each frame cost CPU/battery while output streams. OSC 8 links are a cheap cell lookup.
+                final boolean insideLink = detectLinks && lineObject.getLink(column) != null;
 
                 int chatColor = highlightChat ? mChatHighlight.colorAt(currentCharIndex) : 0;
                 if (insideLink && chatColor == 0) chatColor = TerminalChatHighlight.ACCENT;
