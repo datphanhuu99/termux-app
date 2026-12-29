@@ -2,6 +2,7 @@ package com.termux.app.files;
 
 import com.termux.app.ssh.RemoteFileBackend;
 import com.termux.app.ssh.SshHost;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -24,6 +25,12 @@ public final class FileClipboard {
         public final boolean move;
         /** Source paths known to be folders (for "name (1)" numbering); may be empty. */
         public final Set<String> dirs;
+        /** Drop one item from the clip; the clipboard is cleared when it was the last. */
+        public void remove(String path) {
+            paths.remove(path);
+            dirs.remove(path);
+            if (paths.isEmpty() && clip == this) clear();
+        }
         public Clip(FileBackend backend, List<String> paths, boolean move) {
             this(backend, paths, move, Collections.emptySet());
         }
@@ -31,9 +38,9 @@ public final class FileClipboard {
             this.backendKey = backend.key();
             this.remote = backend.isRemote();
             this.host = backend instanceof RemoteFileBackend ? ((RemoteFileBackend) backend).host() : null;
-            this.paths = paths;
+            this.paths = new ArrayList<>(paths);
             this.move = move;
-            this.dirs = dirs;
+            this.dirs = new java.util.HashSet<>(dirs);
         }
     }
 }

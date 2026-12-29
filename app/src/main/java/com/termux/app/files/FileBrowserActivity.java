@@ -73,6 +73,21 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private static final String STATE_HOST = "browsed_host";
 
     private FileBackend backend;
+    private final FilePaster paster = new FilePaster(new FilePaster.Host() {
+        @Override public android.app.Activity activity() { return FileBrowserActivity.this; }
+        @Override public FileBackend backend() { return backend; }
+        @Override public String path() { return path; }
+        @Override public Set<String> currentNames() { return FileBrowserActivity.this.currentNames(); }
+        @Override public void exec(String script, java.util.function.Consumer<FileBackend.Result> always,
+                                   java.util.function.Consumer<FileBackend.Result> done) {
+            FileBrowserActivity.this.exec(script, always == null ? null : always::accept, done::accept);
+        }
+        @Override public void reload() { load(path); }
+        @Override public void updateBar() { updatePasteBar(); }
+        @Override public void downloadCopy(FileClipboard.Clip clip) {
+            startActivity(downloadIntent(FileBrowserActivity.this, clip.host, clip.paths).putExtra(EXTRA_CLIP_ID, clip.id));
+        }
+    });
     private String path = "";
     private boolean localStoragePending;
     private static final String STATE_LOCAL_STORAGE_PENDING = "local_storage_pending";
@@ -473,7 +488,13 @@ public final class FileBrowserActivity extends AppCompatActivity {
         });
         list.setOnItemLongClickListener((p, v, pos, id) -> {
             if (pickingFolder || pos < 0 || pos >= visibleEntries.size()) return false;
-            toggle(adapter.getItem(pos));
+            FileCommands.Entry entry = adapter.getItem(pos);
+            if (entry.dir && selected.isEmpty() && FileClipboard.get() != null && directoryReady) {
+                FileMenus.show(v, java.util.Arrays.asList(getString(R.string.files_paste), getString(R.string.files_select)),
+                    which -> { if (which == 0) paster.paste(FileCommands.child(path, entry.name)); else toggle(entry); });
+                return true;
+            }
+            toggle(entry);
             return true;
         });
         root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
@@ -498,7 +519,8 @@ public final class FileBrowserActivity extends AppCompatActivity {
         selectionBar.addAction(R.drawable.ic_file_browser_delete, R.string.files_delete, this::confirmDelete);
         root.addView(selectionBar);
 
-        pasteBar = new FileClipboardBar(this, this::paste, () -> { FileClipboard.clear(); updatePasteBar(); });
+        pasteBar = new FileClipboardBar(this, this::paste, () -> { FileClipboard.clear(); updatePasteBar(); },
+            () -> new ClipboardSheet(this, this::updatePasteBar).show());
         root.addView(pasteBar);
         if (pickingFolder) {
             chooseFolderButton = button(getString(R.string.download_use_folder),
@@ -935,47 +957,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
     }
 
     private void paste() {
-        FileClipboard.Clip clip = FileClipboard.get();
-        if (clip == null || !directoryReady) return;
-        PastePlan.Kind kind = PastePlan.decide(clip.backendKey, clip.remote, backend.key(), backend.isRemote());
-        if (kind == PastePlan.Kind.DOWNLOAD) {
-            // Between machines: scp in a terminal session so progress is visible; downloads auto-number.
-            if (clip.move) Toast.makeText(this, R.string.download_move_copies, Toast.LENGTH_LONG).show();
-            startActivity(downloadIntent(this, clip.host, clip.paths).putExtra(EXTRA_CLIP_ID, clip.id));
-            return;
-        }
-        if (kind == PastePlan.Kind.CROSS_HOST) { showError(getString(R.string.files_cross_host)); return; }
-        String dest = path;
-        ConflictDialog.plan(this, clip, currentNames(), dest, items -> {
-            if (kind == PastePlan.Kind.SAME_MACHINE) pasteHere(clip, items, dest);
-            else upload(clip, items, dest, false);
-        });
-    }
-
-    private void pasteHere(FileClipboard.Clip clip, List<ConflictPlan.Item> items, String dest) {
-        exec(FileCommands.paste(items, dest, clip.move), r -> {
-            if (r.ok() && FileClipboard.get() == clip) FileClipboard.clear();
-        }, r -> {
-            updatePasteBar();
-            load(path);
-        });
-    }
-
-    private void upload(FileClipboard.Clip clip, List<ConflictPlan.Item> items, String dest, boolean cleared) {
-        List<String> replaced = new ArrayList<>();
-        for (ConflictPlan.Item item : items) if (item.replace) replaced.add(FileCommands.child(dest, item.name));
-        if (!cleared && !replaced.isEmpty()) {
-            exec(FileCommands.delete(replaced), r -> { if (r.ok()) upload(clip, items, dest, true); });
-            return;
-        }
-        SshHost host = ((RemoteFileBackend) backend).host();
-        String script = RemoteFileBackend.uploadItemsScript(host, items, dest);
-        if (clip.move) script += "echo '[files] move between machines copies only; delete the source manually if needed'\n";
-        if (!SshLauncher.runTransfer(this,
-            script + "echo 'Press Enter to close.'; read -r _\n", null, UUID.randomUUID().toString(),
-            getString(R.string.terminal_status_to_host, host.displayName(), dest), true)) return;
-        FileClipboard.clear();
-        updatePasteBar();
+        if (directoryReady) paster.paste(path);
     }
 
     private void downloadAndInstall(String remotePath) {
