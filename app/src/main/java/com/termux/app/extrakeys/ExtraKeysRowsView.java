@@ -31,6 +31,11 @@ public final class ExtraKeysRowsView extends LinearLayout {
     private static final int MENU_ROW_DOWN = 3;
     private static final int MENU_DELETE_ROW = 4;
 
+    private static final int MIN_KEY_DP = 48;
+    private static final int CELL_MARGIN_DP = 2;
+    /** Screen padding (16 x 2) + card padding (8 x 2) around the keys. */
+    private static final int CHROME_DP = 48;
+
     private final ExtraKeysRows mRows;
     private final Runnable mOnChanged;
 
@@ -90,13 +95,31 @@ public final class ExtraKeysRowsView extends LinearLayout {
         header.addView(menu, new LayoutParams(dp(48), dp(48)));
         card.addView(header);
 
-        LinearLayout keys = new LinearLayout(getContext());
         List<Object> row = mRows.row(rowIndex);
-        for (int k = 0; k < row.size(); k++) keys.addView(keyCell(rowIndex, k, row.get(k)));
-        keys.addView(addCell(rowIndex));
-        card.addView(keys);
+        int perLine = keysPerLine();
+        LinearLayout line = null;
+        for (int k = 0; k < row.size(); k++) {
+            if (k % perLine == 0) {
+                line = new LinearLayout(getContext());
+                card.addView(line);
+            }
+            line.addView(keyCell(rowIndex, k, row.get(k)));
+        }
+        // The fixed-size "+" shares the last line only while every key there keeps >= MIN_KEY_DP.
+        if (line == null || row.size() % perLine == 0) {
+            line = new LinearLayout(getContext());
+            card.addView(line);
+        }
+        line.addView(addCell(rowIndex));
         acceptDrop(card, rowIndex, row.size());
         return card;
+    }
+
+    /** Keys per line so each one stays at least MIN_KEY_DP wide; extra keys wrap to the next line. */
+    private int keysPerLine() {
+        float density = getResources().getDisplayMetrics().density;
+        float available = getResources().getDisplayMetrics().widthPixels / density - CHROME_DP;
+        return Math.max(1, (int) (available / (MIN_KEY_DP + 2 * CELL_MARGIN_DP)));
     }
 
     private TextView cell() {
@@ -104,11 +127,13 @@ public final class ExtraKeysRowsView extends LinearLayout {
         cell.setGravity(Gravity.CENTER);
         cell.setSingleLine();
         cell.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        cell.setTextSize(13);
-        cell.setPadding(dp(2), 0, dp(2), 0);
+        // Shrink long labels before ever cutting them with an ellipsis.
+        TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(cell, 9, 13, 1,
+            android.util.TypedValue.COMPLEX_UNIT_SP);
+        cell.setPadding(dp(1), 0, dp(1), 0);
         cell.setTextColor(getContext().getColor(R.color.ekedit_text));
-        LayoutParams params = new LayoutParams(0, dp(48), 1f);
-        params.setMargins(dp(2), 0, dp(2), 0);
+        LayoutParams params = new LayoutParams(0, dp(MIN_KEY_DP), 1f);
+        params.setMargins(dp(CELL_MARGIN_DP), 0, dp(CELL_MARGIN_DP), 0);
         cell.setLayoutParams(params);
         return cell;
     }
@@ -136,6 +161,7 @@ public final class ExtraKeysRowsView extends LinearLayout {
         cell.setBackgroundResource(R.drawable.ekedit_add_key);
         cell.setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_add, 0, 0, 0);
         TextViewCompat.setCompoundDrawableTintList(cell, getContext().getColorStateList(R.color.ekedit_primary));
+        cell.setLayoutParams(new LayoutParams(dp(MIN_KEY_DP), dp(MIN_KEY_DP)));
         cell.setContentDescription(getContext().getString(R.string.action_extra_keys_add_key, rowIndex + 1));
         cell.setOnClickListener(v -> addKey(rowIndex));
         acceptDrop(cell, rowIndex, mRows.row(rowIndex).size());

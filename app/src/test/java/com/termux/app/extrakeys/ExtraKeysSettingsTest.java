@@ -98,7 +98,6 @@ public class ExtraKeysSettingsTest {
         fields.get(1).setText("ls -a  ");
         viewsOfType(form, CheckBox.class).get(0).setChecked(true);
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
-        click(controller.get(), R.string.action_extra_keys_save);
 
         JSONArray row = new JSONArray(ExtraKeysLayoutStore.getEncoded(controller.get())).getJSONArray(0);
         JSONObject shortcut = row.getJSONObject(row.length() - 1);
@@ -120,7 +119,6 @@ public class ExtraKeysSettingsTest {
             .putString("layout", "F1\tPGUP\nCTRL\tKEYBOARD").commit();
         ActivityController<ExtraKeysSettingsActivity> controller =
             Robolectric.buildActivity(ExtraKeysSettingsActivity.class).setup();
-        click(controller.get(), R.string.action_extra_keys_save);
         String saved = ExtraKeysLayoutStore.getEncoded(controller.get());
         assertTrue(saved.startsWith("[["));
         assertFalse(controller.get().getSharedPreferences("termux_extra_keys_layout", 0).contains("layout"));
@@ -134,12 +132,12 @@ public class ExtraKeysSettingsTest {
     }
 
     @Test
-    public void unsavedRowsSurviveActivityRecreation() throws Exception {
+    public void addedRowIsStoredImmediatelyAndSurvivesRecreation() throws Exception {
         ActivityController<ExtraKeysSettingsActivity> controller =
             Robolectric.buildActivity(ExtraKeysSettingsActivity.class).setup();
         click(controller.get(), R.string.action_extra_keys_add_row);
+        assertEquals(3, new JSONArray(ExtraKeysLayoutStore.getEncoded(controller.get())).length());
         controller.recreate();
-        click(controller.get(), R.string.action_extra_keys_save);
         assertEquals(3, new JSONArray(ExtraKeysLayoutStore.getEncoded(controller.get())).length());
         controller.pause().stop().destroy();
     }
@@ -216,5 +214,38 @@ public class ExtraKeysSettingsTest {
         // A user who adds the key back keeps it.
         assertTrue(ExtraKeysLayoutStore.save(context, new JSONArray("[['F1','MENU']]")));
         assertEquals("[[\"F1\",\"MENU\"]]", ExtraKeysLayoutStore.getEncoded(context));
+    }
+
+    @Test
+    public void thereIsNoSaveButtonAndHintSaysChangesAreAutomatic() {
+        ActivityController<ExtraKeysSettingsActivity> controller =
+            Robolectric.buildActivity(ExtraKeysSettingsActivity.class).setup();
+        MaterialToolbar toolbar = viewsOfType(controller.get().getWindow().getDecorView(), MaterialToolbar.class).get(0);
+        assertEquals(1, toolbar.getMenu().size());
+        assertNotNull(button(controller.get().getWindow().getDecorView(),
+            controller.get().getString(R.string.msg_extra_keys_settings_hint)));
+        controller.pause().stop().destroy();
+    }
+
+    @Test
+    public void rowWithManyKeysWrapsSoEveryKeyIsAtLeast48dpWide() throws Exception {
+        ExtraKeysLayoutStore.save(RuntimeEnvironment.getApplication(),
+            new JSONArray("[[\"ESC\",\"TAB\",\"CTRL\",\"ALT\",\"UP\",\"DOWN\",\"LEFT\",\"RIGHT\",\"HOME\",\"END\"]]"));
+        ActivityController<ExtraKeysSettingsActivity> controller =
+            Robolectric.buildActivity(ExtraKeysSettingsActivity.class).setup();
+        View decor = controller.get().getWindow().getDecorView();
+        decor.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.AT_MOST));
+        decor.layout(0, 0, 1080, 1920);
+        float density = controller.get().getResources().getDisplayMetrics().density;
+        TextView ctrl = button(decor, "CTRL");
+        assertNotNull(ctrl);
+        assertTrue("key width dp " + ctrl.getWidth() / density, ctrl.getWidth() >= 48 * density - 1);
+        ViewGroup line = (ViewGroup) ctrl.getParent();
+        assertTrue(line.getChildCount() < 10);
+        // The "+" cell is fixed at 48dp, not an equal share.
+        View add = addKeyCell(controller.get());
+        assertEquals(Math.round(48 * density), add.getLayoutParams().width);
+        controller.pause().stop().destroy();
     }
 }

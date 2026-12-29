@@ -47,7 +47,7 @@ public class ExtraKeysSettingsActivity extends AppCompatActivity {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(pad, dp(8), pad, pad);
 
-        mRowsView = new ExtraKeysRowsView(this, mRows, this::updateAddRow);
+        mRowsView = new ExtraKeysRowsView(this, mRows, this::onRowsChanged);
         content.addView(mRowsView);
 
         mAddRow = new MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
@@ -56,7 +56,7 @@ public class ExtraKeysSettingsActivity extends AppCompatActivity {
         mAddRow.setIconResource(R.drawable.ic_add);
         mAddRow.setOnClickListener(v -> {
             if (mRows.addRow()) mRowsView.render();
-            updateAddRow();
+            onRowsChanged();
         });
         LinearLayout.LayoutParams addParams = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -88,13 +88,8 @@ public class ExtraKeysSettingsActivity extends AppCompatActivity {
         Menu menu = toolbar.getMenu();
         MenuItem reset = menu.add(Menu.NONE, R.string.action_extra_keys_reset, 0, R.string.action_extra_keys_reset);
         reset.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS | MenuItem.SHOW_AS_ACTION_WITH_TEXT);
-        MenuItem save = menu.add(Menu.NONE, R.string.action_extra_keys_save, 1, R.string.action_extra_keys_save);
-        save.setIcon(R.drawable.ic_check);
-        save.setIconTintList(getColorStateList(R.color.ekedit_primary));
-        save.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         toolbar.setOnMenuItemClickListener(item -> {
-            if (item.getItemId() == R.string.action_extra_keys_reset) confirmReset();
-            else save();
+            confirmReset();
             return true;
         });
         return toolbar;
@@ -119,6 +114,14 @@ public class ExtraKeysSettingsActivity extends AppCompatActivity {
         }
     }
 
+    /** Every change is stored at once, so leaving the screen never loses anything. */
+    private void onRowsChanged() {
+        updateAddRow();
+        if (!ExtraKeysLayoutStore.save(this, mRows.toJson(true))) {
+            Toast.makeText(this, R.string.msg_extra_keys_save_failed, Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private void updateAddRow() {
         mAddRow.setEnabled(mRows.canAddRow());
     }
@@ -128,17 +131,14 @@ public class ExtraKeysSettingsActivity extends AppCompatActivity {
             .setTitle(R.string.action_extra_keys_reset)
             .setMessage(R.string.msg_extra_keys_reset_confirm)
             .setPositiveButton(R.string.action_extra_keys_reset, (d, w) ->
-                finishIfStored(ExtraKeysLayoutStore.reset(this), R.string.msg_extra_keys_reset))
+                finishIfReset(ExtraKeysLayoutStore.reset(this)))
             .setNegativeButton(android.R.string.cancel, null)
             .show();
     }
 
-    private void save() {
-        finishIfStored(ExtraKeysLayoutStore.save(this, mRows.toJson(true)), R.string.msg_extra_keys_saved);
-    }
-
-    private void finishIfStored(boolean stored, int message) {
-        Toast.makeText(this, stored ? message : R.string.msg_extra_keys_save_failed, Toast.LENGTH_SHORT).show();
+    private void finishIfReset(boolean stored) {
+        Toast.makeText(this, stored ? R.string.msg_extra_keys_reset : R.string.msg_extra_keys_save_failed,
+            Toast.LENGTH_SHORT).show();
         if (stored) finish();
     }
 

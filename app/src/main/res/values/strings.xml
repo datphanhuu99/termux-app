@@ -78,12 +78,11 @@
     <string name="summary_extra_keys_settings">Choose, add, remove and reorder terminal extra keys</string>
     <string name="action_extra_keys_add_key">Add key to row %1$d</string>
     <string name="title_extra_keys_settings">Extra keys</string>
-    <string name="msg_extra_keys_settings_hint">Tap: edit · Hold and drag: reorder</string>
+    <string name="msg_extra_keys_settings_hint">Tap: edit · Hold and drag: reorder · Changes save automatically</string>
     <string name="label_extra_keys_row">Row %1$d</string>
     <string name="action_extra_keys_add_row">Add row</string>
     <string name="action_extra_keys_delete_row">Delete row</string>
     <string name="action_extra_keys_reset">Reset</string>
-    <string name="action_extra_keys_save">Save</string>
     <string name="action_extra_keys_replace">Choose key</string>
     <string name="action_extra_keys_move_left">Move left</string>
     <string name="action_extra_keys_move_right">Move right</string>
@@ -103,7 +102,6 @@
         <item>Key sequence</item>
         <item>Text or command</item>
     </string-array>
-    <string name="msg_extra_keys_saved">Extra keys saved</string>
     <string name="msg_extra_keys_reset">Custom extra keys removed</string>
     <string name="title_ssh_hosts">SSH hosts</string>
     <string name="msg_ssh_hosts_hint">Tap a host to connect and attach amux (fallback tmux). Reconnects automatically if the network drops. Long-press for edit / install key / delete. Only SSH keys are used; passwords are never stored.</string>
