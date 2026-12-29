@@ -17,4 +17,8 @@
     <string name="terminal_status_to_host">Đến %1$s · %2$s</string>
     <string name="terminal_status_session_lost">%1$s: mất kết nối (%2$d)</string>
     <string name="terminal_status_session_exited">%1$s: đã thoát</string>
+    <string name="attachment_cancel">Huỷ</string>
+    <string name="attachment_cancelled">Đã huỷ đính kèm.</string>
+    <string name="attachment_busy">Đang tải một tệp đính kèm. Hãy huỷ ở nhãn trạng thái trước khi chọn tệp khác.</string>
+    <string name="attachment_timeout">Quá trình tải bị treo nên đã dừng. Kiểm tra kết nối SSH rồi thử lại.</string>
 </resources>

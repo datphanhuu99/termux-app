@@ -51,7 +51,7 @@ public final class TerminalAttachments {
     private String pendingSession;
     private SshHost pendingHost;
     private Uri pendingUri;
-    private boolean transferring;
+    private final AttachmentTransferState state = new AttachmentTransferState();
 
     public TerminalAttachments(TermuxActivity activity) {
         this.activity = activity;
@@ -74,17 +74,23 @@ public final class TerminalAttachments {
     }
 
     public void pick() {
-        if (pendingSession != null || transferring) return;
+        // A picker whose result never arrived must not block: only a live transfer does.
+        if (!state.beginPick()) {
+            toast(R.string.attachment_busy);
+            return;
+        }
         TermuxService service = activity.getTermuxService();
         TerminalSession session = activity.getCurrentSession();
         TermuxSession item = service == null || session == null ? null
             : service.getTermuxSessionForTerminalSession(session);
         if (item == null || !session.isRunning()) {
+            state.endPick();
             toast(R.string.attachment_session_unavailable);
             return;
         }
         pendingHost = SshLauncher.sessionHost(activity, item);
         if (pendingHost == null && SshLauncher.isManagedSshSession(item)) {
+            state.endPick();
             toast(R.string.attachment_host_unavailable);
             return;
         }
@@ -95,6 +101,7 @@ public final class TerminalAttachments {
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQUEST_PICK);
         } catch (ActivityNotFoundException | SecurityException e) {
             clearPicker();
+            state.endPick();
             toast(R.string.attachment_picker_unavailable);
         }
     }
@@ -102,6 +109,7 @@ public final class TerminalAttachments {
     public void result(int resultCode, Intent data) {
         if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null) {
             clearPicker();
+            state.endPick();
             return;
         }
         pendingUri = data.getData();
@@ -116,29 +124,41 @@ public final class TerminalAttachments {
         SshHost host = pendingHost;
         Uri uri = pendingUri;
         clearPicker();
+        AttachmentTransferState transfer = state;
+        SshAttachmentUpload.Cancellation token = transfer.beginTransfer();
+        if (token == null) {
+            toast(R.string.attachment_busy);
+            return;
+        }
         if (session == null || !session.isRunning()) {
+            transfer.end(token);
             toast(R.string.attachment_session_unavailable);
             return;
         }
         CrashReporter.action(host == null ? "Copy attachment" : "Upload SSH attachment");
         String directorySetting = host == null ? configuredDirectory() : null;
         long inputVersion = session.getInputVersion();
-        transferring = true;
         String statusId = UUID.randomUUID().toString();
-        TerminalStatus.progress(statusId, R.string.terminal_status_copying, -1,
-            activity.getString(R.string.attachment_copying));
+        progress(statusId, token, R.string.terminal_status_copying, -1, activity.getString(R.string.attachment_copying));
         new Thread(() -> {
             try {
                 File directory = host == null ? AttachmentFiles.directory(directorySetting, HOME)
                     : activity.getCacheDir();
-                String path = copyAndUpload(uri, directory, host, statusId);
+                String path = copyAndUpload(uri, directory, host, statusId, token);
                 String promptText = AttachmentFiles.promptText(path);
                 TerminalStatus.clear(statusId);
+                if (!state.end(token)) return;
                 activity.runOnUiThread(() -> finish(session, inputVersion, path, promptText));
             } catch (IOException | InterruptedException | RuntimeException e) {
                 if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+                boolean current = state.end(token);
+                if (!current || e instanceof SshAttachmentUpload.CancelledException) {
+                    TerminalStatus.clear(statusId);
+                    return;
+                }
                 Logger.logWarn("TerminalAttachments", "Attachment transfer failed: " + e.getClass().getSimpleName());
-                String detail = e.getMessage();
+                String detail = e instanceof SshAttachmentUpload.StalledException
+                    ? activity.getString(R.string.attachment_timeout) : e.getMessage();
                 if (detail == null || detail.trim().isEmpty()) {
                     detail = activity.getString(R.string.attachment_failed);
                 }
@@ -148,13 +168,12 @@ public final class TerminalAttachments {
                 }
                 TerminalStatus.error(statusId, host == null ? R.string.terminal_status_copy_failed
                     : R.string.terminal_status_upload_failed, detail);
-                activity.runOnUiThread(() -> transferring = false);
             }
         }, "TermuxAttachment").start();
     }
 
-    private String copyAndUpload(Uri uri, File directory, SshHost host, String statusId)
-        throws IOException, InterruptedException {
+    private String copyAndUpload(Uri uri, File directory, SshHost host, String statusId,
+                                SshAttachmentUpload.Cancellation token) throws IOException, InterruptedException {
         String name = null;
         long size = -1;
         try (Cursor cursor = activity.getContentResolver().query(uri,
@@ -184,12 +203,13 @@ public final class TerminalAttachments {
                 long lastUpdate = 0;
                 int count;
                 while ((count = input.read(buffer)) != -1) {
+                    if (token.isCancelled()) throw new SshAttachmentUpload.CancelledException();
                     output.write(buffer, 0, count);
                     copied += count;
                     long now = SystemClock.elapsedRealtime();
                     if (size > 0 && now - lastUpdate >= 250) {
                         int percent = (int) Math.min(100, copied * 100.0 / size);
-                        TerminalStatus.progress(statusId, R.string.terminal_status_copying, percent,
+                        progress(statusId, token, R.string.terminal_status_copying, percent,
                             activity.getString(R.string.attachment_copy_progress, percent));
                         lastUpdate = now;
                     }
@@ -197,9 +217,9 @@ public final class TerminalAttachments {
             }
             if (host != null) {
                 String detail = activity.getString(R.string.attachment_uploading, host.displayName());
-                TerminalStatus.progress(statusId, R.string.terminal_status_uploading, -1, detail);
+                progress(statusId, token, R.string.terminal_status_uploading, -1, detail);
                 return SshAttachmentUpload.upload(activity.getApplicationContext(), host, target,
-                    percent -> TerminalStatus.progress(statusId, R.string.terminal_status_uploading, percent, detail));
+                    percent -> progress(statusId, token, R.string.terminal_status_uploading, percent, detail), token);
             }
             keep = true;
             return target.getAbsolutePath();
@@ -213,8 +233,16 @@ public final class TerminalAttachments {
         }
     }
 
+    private void progress(String statusId, SshAttachmentUpload.Cancellation token, int title, int percent,
+                          String detail) {
+        if (token.isCancelled()) return;
+        TerminalStatus.progress(statusId, title, percent, detail, R.string.attachment_cancel, context -> {
+            if (state.cancel()) toast(R.string.attachment_cancelled);
+            TerminalStatus.clear(statusId);
+        });
+    }
+
     private void finish(TerminalSession session, long inputVersion, String path, String promptText) {
-        transferring = false;
         if (activity.isDestroyed() || activity.isFinishing()) return;
         // The terminal stays interactive while the status pill is visible.
         if (activity.getCurrentSession() == session && session.isRunning() && session.getEmulator() != null

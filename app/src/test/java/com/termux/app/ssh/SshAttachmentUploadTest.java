@@ -44,4 +44,58 @@ public class SshAttachmentUploadTest {
         assertEquals(-1, SshAttachmentUpload.uploadPercent("invalid", 1000));
         assertEquals(-1, SshAttachmentUpload.uploadPercent("0", 0));
     }
+
+    private static String runScript(String script, SshAttachmentUpload.Cancellation cancel, long stall,
+                                    java.util.List<Integer> percents) throws Exception {
+        return SshAttachmentUpload.run(new ProcessBuilder("bash", "-c", script), 100, percents::add, cancel, stall);
+    }
+
+    @Test(timeout = 15000) public void cancelStopsRunningTransfer() throws Exception {
+        SshAttachmentUpload.Cancellation cancel = new SshAttachmentUpload.Cancellation();
+        new Thread(() -> { try { Thread.sleep(500); } catch (InterruptedException e) { return; } cancel.cancel(); }).start();
+        try {
+            runScript("sleep 60 & wait", cancel, 60_000, new java.util.ArrayList<>());
+            org.junit.Assert.fail("expected cancel");
+        } catch (SshAttachmentUpload.CancelledException expected) {
+            // ok
+        }
+    }
+
+    @Test(timeout = 15000) public void silentTransferIsStopped() throws Exception {
+        try {
+            runScript("sleep 60 & wait", new SshAttachmentUpload.Cancellation(), 1000, new java.util.ArrayList<>());
+            org.junit.Assert.fail("expected stall");
+        } catch (SshAttachmentUpload.StalledException expected) {
+            // ok
+        }
+    }
+
+    @Test(timeout = 15000) public void failureCarriesDiagnostics() throws Exception {
+        try {
+            runScript("echo 'Permission denied (publickey)' >&2; exit 255", new SshAttachmentUpload.Cancellation(),
+                60_000, new java.util.ArrayList<>());
+            org.junit.Assert.fail("expected failure");
+        } catch (IOException e) {
+            assertEquals("Permission denied (publickey)", e.getMessage());
+        }
+    }
+
+    @Test(timeout = 15000) public void successReturnsPathAndProgress() throws Exception {
+        java.util.List<Integer> percents = new java.util.ArrayList<>();
+        String path = runScript("printf '\\nTERMUX_ATTACHMENT_BYTES=50\\n\\nTERMUX_ATTACHMENT_PATH=/h/attachments/x\\n'",
+            new SshAttachmentUpload.Cancellation(), 60_000, percents);
+        assertEquals("/h/attachments/x", path);
+        assertEquals(java.util.Collections.singletonList(50), percents);
+    }
+
+    @Test(timeout = 15000) public void secondUploadAfterCancelWorks() throws Exception {
+        SshAttachmentUpload.Cancellation first = new SshAttachmentUpload.Cancellation();
+        first.cancel();
+        try {
+            runScript("true", first, 60_000, new java.util.ArrayList<>());
+            org.junit.Assert.fail();
+        } catch (SshAttachmentUpload.CancelledException expected) { }
+        assertEquals("/a/attachments/y", runScript("echo TERMUX_ATTACHMENT_PATH=/a/attachments/y",
+            new SshAttachmentUpload.Cancellation(), 60_000, new java.util.ArrayList<>()));
+    }
 }

@@ -39,3 +39,10 @@ Review:
 - Commit nhỏ, mỗi commit một việc; message tiếng Việt, có mã task (vd `[TMX-80] refactor(clipboard): …`), không thêm Co-Authored-By.
 - Refactor không đổi hành vi, tách riêng commit với sửa lỗi/tính năng.
 - Trước khi push: build debug + unit test qua Docker (bảng trên).
+
+## E2E (tay/adb) — đính kèm tệp (TMX-105)
+- Đính kèm cùng một ảnh 2 lần liên tiếp (local và SSH), xoá đường dẫn đã dán rồi đính kèm lại: lần 2 phải thành công, đường dẫn mới được dán.
+- Đang tải (ảnh lớn): bấm nhãn trạng thái → Huỷ: nhãn biến mất, toast "Đã huỷ", `~/attachments` local và `~/attachments/.*.part` remote không còn file dở; bấm ATTACH chọn lại ngay được.
+- Đang tải mà bấm ATTACH: toast báo đang bận, không mở picker.
+- Mở picker rồi quay lại không chọn gì: ATTACH lần sau vẫn mở picker.
+- Cắt mạng giữa lúc tải SSH: tối đa ~2 phút nhãn chuyển sang "Upload failed" với chẩn đoán, ATTACH lại được.

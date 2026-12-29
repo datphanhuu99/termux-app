@@ -17,4 +17,8 @@
     <string name="terminal_status_to_host">To %1$s · %2$s</string>
     <string name="terminal_status_session_lost">%1$s: disconnected (%2$d)</string>
     <string name="terminal_status_session_exited">%1$s: exited</string>
+    <string name="attachment_cancel">Cancel</string>
+    <string name="attachment_cancelled">Attachment cancelled.</string>
+    <string name="attachment_busy">An attachment is still transferring. Cancel it from the status label first.</string>
+    <string name="attachment_timeout">The transfer stalled and was stopped. Check the SSH connection and try again.</string>
 </resources>

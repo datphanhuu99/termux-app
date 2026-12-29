@@ -44,6 +44,12 @@ public final class TerminalStatus {
         publish(key, new TerminalStatus(title, percent, detail, false));
     }
 
+    /** Progress that stays non-dismissible but offers an action (e.g. cancel) in its details dialog. */
+    public static void progress(String key, int title, int percent, String detail,
+                                int actionLabel, Consumer<Context> action) {
+        publish(key, new TerminalStatus(title, percent, detail, false, false, actionLabel, action));
+    }
+
     public static void error(String key, int title, String detail) {
         error(key, title, detail, 0, null);
     }
