@@ -41,10 +41,12 @@ public final class TransferScript {
             ? item.source.substring(0, item.source.length() - 1) : item.source;
         String base = trimmed.substring(trimmed.lastIndexOf('/') + 1);
         String target = FileCommands.child(dir, item.name);
+        String part = FileCommands.child(dir, "." + item.name + ".dterm-part");
         String stage = "\"$st/" + index + "\"";
         sb.append("echo '[files] ").append(index + 1).append('/').append(total).append(" ")
             .append(item.name.replace("'", "")).append("'\nok=1\n");
-        if (item.replace) sb.append("drun ").append(shellQuote("rm -rf -- " + shellQuote(target))).append(" || ok=0\n");
+        // Copy next to the target under a temporary name; the old target is only replaced after the check.
+        sb.append("drun ").append(shellQuote("rm -rf -- " + shellQuote(part))).append(" || ok=0\n");
         String local = shellQuote(item.source);
         if (src != null) {
             local = stage + "/" + shellQuote(base);
@@ -56,29 +58,42 @@ public final class TransferScript {
         if (dst != null) {
             sb.append("[ \"$ok\" = 1 ] && scp -r -s ").append(SshCommandBuilder.scpOptions(dst))
                 .append(SshCommandBuilder.sharedConnectionOptions(dst)).append(" -- ").append(local).append(' ')
-                .append(shellQuote(SshCommandBuilder.scpTargetPrefix(dst) + target)).append(" || ok=0\n");
+                .append(shellQuote(SshCommandBuilder.scpTargetPrefix(dst) + part)).append(" || ok=0\n");
         } else {
-            sb.append("[ \"$ok\" = 1 ] && [ ! -e ").append(shellQuote(target)).append(" ] && mv -- ")
-                .append(local).append(' ').append(shellQuote(target)).append(" || ok=0\n");
+            sb.append("[ \"$ok\" = 1 ] && mv -- ").append(local).append(' ').append(shellQuote(part))
+                .append(" || ok=0\n");
         }
         sb.append("if [ \"$ok\" = 1 ]; then\n")
             .append("  a=$(srun ").append(shellQuote(stat(item.source))).append(")\n")
-            .append("  b=$(drun ").append(shellQuote(stat(target))).append(")\n")
+            .append("  b=$(drun ").append(shellQuote(stat(part))).append(")\n")
             .append("  if [ -z \"$a\" ] || [ \"$a\" != \"$b\" ]; then echo \"[files] verify failed: source [$a] target [$b]\" >&2; ok=0; fi\n")
             .append("fi\n")
+            .append("[ \"$ok\" = 1 ] && { drun ").append(shellQuote(swap(target, part, item.replace)))
+            .append(" || ok=0; }\n")
             .append("if [ \"$ok\" = 1 ]; then\n  :\n");
         if (move) {
             sb.append("  srun ").append(shellQuote("rm -rf -- " + shellQuote(item.source)))
                 .append(" || { echo '[files] copied but could not remove source' >&2; failed=1; }\n");
         }
-        sb.append("else\n  echo '[files] failed, source kept: ").append(item.name.replace("'", ""))
+        sb.append("else\n  drun ").append(shellQuote("rm -rf -- " + shellQuote(part))).append(" >/dev/null 2>&1\n")
+            .append("  echo '[files] failed, source kept: ").append(item.name.replace("'", ""))
             .append("' >&2; failed=1\nfi\nrm -rf ").append(stage).append('\n');
     }
 
-    /** Entry count and total file bytes, so a short copy is caught before the source is removed. */
+    private static String swap(String target, String part, boolean replace) {
+        String t = shellQuote(target), p = shellQuote(part);
+        return replace ? "rm -rf -- " + t + " && mv -- " + p + " " + t
+            : "[ ! -e " + t + " ] && mv -- " + p + " " + t;
+    }
+
+    /**
+     * Entry count and total file bytes, so a short copy is caught before the source is removed.
+     * Plain POSIX (find, wc, ls -ln): no GNU-only {@code find -printf}, so macOS/BSD and busybox work.
+     */
     static String stat(String path) {
         return "p=" + shellQuote(path) + "; [ -e \"$p\" ] || exit 3; "
-            + "find \"$p\" -printf '%y %s\\n' | awk '{n++; if ($1==\"f\") s+=$2} END{print n+0, s+0}'";
+            + "n=$(find \"$p\" | wc -l | tr -d ' '); "
+            + "s=$(find \"$p\" -type f -exec ls -ln {} + | awk '{s+=$5} END{print s+0}'); echo \"$n $s\"";
     }
 
     /** SFTP-mode scp also interprets globs after the shell has removed its quoting. */

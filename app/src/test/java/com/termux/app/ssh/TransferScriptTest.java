@@ -34,12 +34,16 @@ public class TransferScriptTest {
         dst = temp.newFolder("dst");
         bin = temp.newFolder("bin");
         write(new File(bin, "ssh"), "#!/bin/sh\nfor a; do last=$a; done\nexec sh -c \"$last\"\n");
+        // find without -printf, like macOS/BSD/busybox
+        write(new File(bin, "find"), "#!/bin/sh\nfor a; do [ \"$a\" = -printf ] && { echo 'find: unknown predicate -printf' >&2; exit 1; }; done\n"
+            + "PATH=${PATH#*:}; exec find \"$@\"\n");
         write(new File(bin, "scp"), "#!/bin/bash\nargs=(\"$@\")\nn=${#args[@]}\n"
             + "s=${args[n-2]}; d=${args[n-1]}\n"
             + "s=$(printf '%s' \"$s\" | sed -E 's/^[^@\\/ ]+@[^:]*://; s/\\\\(.)/\\1/g')\n"
             + "d=$(printf '%s' \"$d\" | sed -E 's/^[^@\\/ ]+@[^:]*://')\n"
             + "case \"$s$d\" in *bad*) exit 1;; esac\n"
             + "cp -r -- \"$s\" \"$d\" || exit 1\n"
+            + "[ -n \"$DT_FAIL\" ] && exit 1\n"
             + "[ -n \"$DT_SHORT\" ] && find \"$d\" -type f -exec truncate -s 1 {} +\nexit 0\n");
     }
 
@@ -148,5 +152,30 @@ public class TransferScriptTest {
             Arrays.asList("/s/x"), Collections.emptySet(), Collections.emptySet(), "/d", false,
             ConflictPlan.Choice.KEEP_BOTH).get(0)), "/d", true);
         assertTrue(upload.lastIndexOf("rm -rf -- ") > upload.indexOf("verify failed"));
+    }
+
+    @Test public void verifyNeedsNoFindPrintfAndDetectsRealCopy() throws Exception {
+        file(src, "d/x.txt", "abc");
+        file(src, "d/sub/y.txt", "defg");
+        assertEquals(0, run(A, B, items(true, ConflictPlan.Choice.KEEP_BOTH, "d"), true));
+        assertTrue(new File(dst, "d/sub/y.txt").isFile());
+        assertFalse(new File(src, "d").exists());
+    }
+
+    @Test public void failedOverwriteKeepsTheOldTargetAndLeavesNoTempFile() throws Exception {
+        file(src, "a.txt", "new");
+        file(dst, "a.txt", "old");
+        assertNotEquals(0, run(A, B, items(false, ConflictPlan.Choice.OVERWRITE, "a.txt"), false, "DT_FAIL", "1"));
+        assertEquals("old", new String(Files.readAllBytes(new File(dst, "a.txt").toPath())));
+        assertFalse(new File(dst, ".a.txt.dterm-part").exists());
+    }
+
+    @Test public void shortOverwriteKeepsOldTarget() throws Exception {
+        file(src, "a.txt", "new content");
+        file(dst, "a.txt", "old");
+        assertNotEquals(0, run(A, B, items(true, ConflictPlan.Choice.OVERWRITE, "a.txt"), true, "DT_SHORT", "1"));
+        assertEquals("old", new String(Files.readAllBytes(new File(dst, "a.txt").toPath())));
+        assertTrue(new File(src, "a.txt").exists());
+        assertFalse(new File(dst, ".a.txt.dterm-part").exists());
     }
 }
