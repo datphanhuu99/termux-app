@@ -65,7 +65,6 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private static final String EXTRA_SFTP = "sftp";
     private static final String STATE_PERMISSION_PENDING = "download_permission_pending";
     private static final String STATE_PICKING = "picking_download_folder";
-    private static final String EXTRA_CLIP_ID = "download_clip_id";
     private static final String EXTRA_INSTALL_APK = "download_install_apk";
     private static final String STATE_PATH = "path";
     private static final String STATE_SCROLL = "scroll";
@@ -84,8 +83,12 @@ public final class FileBrowserActivity extends AppCompatActivity {
         }
         @Override public void reload() { load(path); }
         @Override public void updateBar() { updatePasteBar(); }
-        @Override public void downloadCopy(FileClipboard.Clip clip) {
-            startActivity(downloadIntent(FileBrowserActivity.this, clip.host, clip.paths).putExtra(EXTRA_CLIP_ID, clip.id));
+        @Override public boolean transfer(String script, com.termux.app.ssh.SshHost target, String dest,
+                                          FileClipboard.Clip clip) {
+            return TransferResult.start(FileBrowserActivity.this, script, target, dest, clip);
+        }
+        @Override public void toast(String message) {
+            Toast.makeText(FileBrowserActivity.this, message, Toast.LENGTH_SHORT).show();
         }
     });
     private String path = "";
@@ -364,7 +367,6 @@ public final class FileBrowserActivity extends AppCompatActivity {
                     if (!pickingFolder) finish();
                     return;
                 }
-                if (FileClipboard.get() != null && FileClipboard.get().id.equals(getIntent().getStringExtra(EXTRA_CLIP_ID))) FileClipboard.clear();
             }
             finish();
         } catch (IOException | SecurityException e) {
@@ -519,7 +521,7 @@ public final class FileBrowserActivity extends AppCompatActivity {
         selectionBar.addAction(R.drawable.ic_file_browser_delete, R.string.files_delete, this::confirmDelete);
         root.addView(selectionBar);
 
-        pasteBar = new FileClipboardBar(this, this::paste, () -> { FileClipboard.clear(); updatePasteBar(); },
+        pasteBar = new FileClipboardBar(this, this::paste, this::clearClipWithUndo,
             () -> new ClipboardSheet(this, this::updatePasteBar).show());
         root.addView(pasteBar);
         if (pickingFolder) {
@@ -629,6 +631,15 @@ public final class FileBrowserActivity extends AppCompatActivity {
         }
         FileBrowserActivity current = sCurrent.get();
         if (current == null || current == this || current.isFinishing() || current.isDestroyed()
+            || current.pasteBar == null || current.path.isEmpty()) return;
+        current.updatePasteBar();
+        current.load(current.path);
+    }
+
+    /** A transfer session ended: refresh the paste bar and the listing of the browser on screen. */
+    static void refreshCurrent() {
+        FileBrowserActivity current = sCurrent.get();
+        if (current == null || current.isFinishing() || current.isDestroyed()
             || current.pasteBar == null || current.path.isEmpty()) return;
         current.updatePasteBar();
         current.load(current.path);
@@ -954,6 +965,18 @@ public final class FileBrowserActivity extends AppCompatActivity {
     private void updatePasteBar() {
         if (pasteBar == null) return;
         pasteBar.update(pickingFolder ? null : FileClipboard.get(), directoryReady);
+    }
+
+    private void clearClipWithUndo() {
+        FileClipboard.Clip old = FileClipboard.get();
+        FileClipboard.clear();
+        updatePasteBar();
+        if (old == null) return;
+        com.google.android.material.snackbar.Snackbar.make(pasteBar, R.string.files_clip_cleared, 6000)
+            .setAction(R.string.files_undo, v -> {
+                if (FileClipboard.get() == null) FileClipboard.set(old);
+                updatePasteBar();
+            }).show();
     }
 
     private void paste() {

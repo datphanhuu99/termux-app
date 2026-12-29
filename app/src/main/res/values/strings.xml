@@ -386,7 +386,13 @@
     <string name="files_selected">%1$d selected</string>
     <string name="files_rename_one">Select exactly one item to rename.</string>
     <string name="files_delete_confirm">Delete %1$d item(s)?</string>
-    <string name="files_clip_bar">📋 %1$d items · %2$s ˄</string>
+    <plurals name="files_clip_bar">
+        <item quantity="one">📋 %1$d item · %2$s ˄</item>
+        <item quantity="other">📋 %1$d items · %2$s ˄</item>
+    </plurals>
+    <string name="files_clip_cleared">Clipboard cleared</string>
+    <string name="files_undo">Undo</string>
+    <string name="files_pasted_into">Pasted into %1$s</string>
     <string name="files_cross_host">Copying directly between two remote hosts is not supported.</string>
     <string name="files_clip_open">Show clipboard</string>
     <string name="files_clip_clear_all">Clear all</string>

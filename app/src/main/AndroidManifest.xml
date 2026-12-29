@@ -118,6 +118,10 @@
             android:name=".app.files.DownloadTransfer"
             android:exported="false" />
 
+        <receiver
+            android:name=".app.files.TransferResult"
+            android:exported="false" />
+
         <activity
             android:name=".app.activities.SshHostsActivity"
             android:exported="false"

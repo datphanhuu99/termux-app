@@ -55,3 +55,5 @@ Review:
 - Đang giữ clip: tạo thư mục, đổi tên, xem trước, xoá, sắp xếp/tìm, chuyển máy — thanh dán vẫn còn.
 - Giữ lâu một thư mục khi có clip: menu "Dán vào đây"/"Chọn"; dán vào thư mục con không cần mở nó.
 - Sao chép lần 2 thay clip (không cộng dồn). Desktop (màn ngoài) vẫn copy/paste được cùng clip.
+- Clip chỉ mất khi phiên "Truyền tệp" thoát 0: cắt mạng giữa chừng (copy hoặc move) → clip còn, bấm Dán lại được. Ghi đè file trùng mà lỗi giữa chừng → file cũ ở đích còn nguyên, không còn `.<tên>.dterm-part`.
+- Dán máy → điện thoại (copy) vào đúng thư mục đang duyệt; thử với máy macOS/busybox (không có `find -printf`) vẫn kiểm đủ. ✕ trên thanh có "Hoàn tác"; dán vào thư mục con báo "Đã dán vào X".

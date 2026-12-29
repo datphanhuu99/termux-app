@@ -42,7 +42,7 @@ final class FileClipboardBar extends LinearLayout {
         setVisibility(clip == null ? GONE : VISIBLE);
         paste.setEnabled(clip != null && canPaste);
         if (clip == null) return;
-        label.setText(getContext().getString(R.string.files_clip_bar, clip.paths.size(),
-            ClipboardSheet.machineName(getContext(), clip)));
+        label.setText(getContext().getResources().getQuantityString(R.plurals.files_clip_bar,
+            clip.paths.size(), clip.paths.size(), ClipboardSheet.machineName(getContext(), clip)));
     }
 }

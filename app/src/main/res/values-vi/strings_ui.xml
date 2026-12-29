@@ -209,7 +209,12 @@
     <string name="files_selected">Đã chọn %1$d</string>
     <string name="files_rename_one">Chọn đúng một mục để đổi tên.</string>
     <string name="files_delete_confirm">Xoá %1$d mục?</string>
-    <string name="files_clip_bar">📋 %1$d mục · %2$s ˄</string>
+    <plurals name="files_clip_bar">
+        <item quantity="other">📋 %1$d mục · %2$s ˄</item>
+    </plurals>
+    <string name="files_clip_cleared">Đã xoá clipboard</string>
+    <string name="files_undo">Hoàn tác</string>
+    <string name="files_pasted_into">Đã dán vào %1$s</string>
     <string name="files_cross_host">Chưa hỗ trợ sao chép trực tiếp giữa hai máy chủ.</string>
     <string name="files_clip_open">Xem clipboard</string>
     <string name="files_clip_clear_all">Xoá hết</string>

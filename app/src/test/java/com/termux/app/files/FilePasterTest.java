@@ -37,6 +37,9 @@ public class FilePasterTest {
     }
 
     private final List<String> scripts = new ArrayList<>();
+    private final List<String> transfers = new ArrayList<>();
+    private final List<String> toasts = new ArrayList<>();
+    private boolean listFails;
     private Activity activity;
     private FileBackend backend;
     private String path = "/data/here";
@@ -58,13 +61,18 @@ public class FilePasterTest {
             @Override public void exec(String script, Consumer<FileBackend.Result> always, Consumer<FileBackend.Result> done) {
                 scripts.add(script);
                 FileBackend.Result r = script.startsWith("unset CDPATH")
-                    ? new FileBackend.Result(0, listOutput) : new FileBackend.Result(exitCode, "");
+                    ? new FileBackend.Result(listFails ? 1 : 0, listFails ? "" : listOutput) : new FileBackend.Result(exitCode, "");
                 if (always != null) always.accept(r);
                 done.accept(r);
             }
             @Override public void reload() { reloads++; }
             @Override public void updateBar() {}
-            @Override public void downloadCopy(FileClipboard.Clip clip) { scripts.add("download"); }
+            @Override public boolean transfer(String script, com.termux.app.ssh.SshHost target, String dest,
+                                              FileClipboard.Clip clip) {
+                transfers.add(script);
+                return true;
+            }
+            @Override public void toast(String message) { toasts.add(message); }
         });
     }
 
@@ -148,5 +156,50 @@ public class FilePasterTest {
         clip(false, "/data/a");
         clip(false, "/data/b");
         assertEquals(Collections.singletonList("/data/b"), FileClipboard.get().paths);
+    }
+
+    private FileClipboard.Clip remoteClip(boolean move, String... paths) {
+        com.termux.app.ssh.SshHost h = new com.termux.app.ssh.SshHost("A", "u", "host-a", 22, "", "main");
+        FileClipboard.Clip c = new FileClipboard.Clip(new com.termux.app.ssh.RemoteFileBackend(activity, h),
+            Arrays.asList(paths), move);
+        FileClipboard.set(c);
+        return c;
+    }
+
+    @Test public void startingATransferKeepsTheClipUntilItReportsSuccess() {
+        FileClipboard.Clip c = remoteClip(true, "/srv/a.txt");
+        paster.paste(path);
+        assertEquals(1, transfers.size());
+        assertSame("clip survives until the session exits 0", c, FileClipboard.get());
+    }
+
+    @Test public void downloadCopyPastesIntoTheBrowsedFolderLikeMove() {
+        remoteClip(false, "/srv/a.txt");
+        paster.paste(path);
+        assertTrue(scripts.isEmpty());
+        assertEquals(1, transfers.size());
+        assertTrue(transfers.get(0), transfers.get(0).contains("'/data/here/.a.txt.dterm-part'"));
+    }
+
+    @Test public void pastingIntoSubfolderSaysWhere() {
+        clip(false, "/data/a.txt");
+        paster.paste("/data/here/sub");
+        assertEquals(Collections.singletonList(activity.getString(R.string.files_pasted_into, "sub")), toasts);
+    }
+
+    @Test public void failedFolderListingIsReportedNotSilent() {
+        clip(false, "/data/a.txt");
+        listFails = true;
+        paster.paste("/data/here/sub");
+        assertEquals(1, toasts.size());
+        assertEquals(1, scripts.size());
+    }
+
+    @Test public void barSaysOneItemNotOneItems() {
+        FileClipboard.Clip c = clip(false, "/data/a.txt");
+        FileClipboardBar bar = new FileClipboardBar(activity, () -> {}, () -> {}, () -> {});
+        bar.update(c, true);
+        android.widget.TextView label = (android.widget.TextView) bar.getChildAt(0);
+        assertTrue(label.getText().toString(), label.getText().toString().contains("1 item ·"));
     }
 }
