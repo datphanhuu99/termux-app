@@ -386,9 +386,18 @@
     <string name="files_selected">%1$d selected</string>
     <string name="files_rename_one">Select exactly one item to rename.</string>
     <string name="files_delete_confirm">Delete %1$d item(s)?</string>
-    <string name="files_clip_bar">📋 %1$d item(s) from %2$s</string>
+    <string name="files_clip_bar">📋 %1$d items · %2$s ˄</string>
     <string name="files_cross_host">Copying directly between two remote hosts is not supported.</string>
+    <string name="files_clip_open">Show clipboard</string>
+    <string name="files_clip_clear_all">Clear all</string>
+    <string name="files_clip_remove">Remove from clipboard</string>
+    <string name="files_clip_sheet_title">Clipboard</string>
+    <string name="files_select">Select</string>
     <string name="files_transfer">File transfer</string>
+    <plurals name="files_clip_sheet_count">
+        <item quantity="one">%1$d item · %2$s</item>
+        <item quantity="other">%1$d items · %2$s</item>
+    </plurals>
     <plurals name="files_count">
         <item quantity="one">%d item</item>
         <item quantity="other">%d items</item>
@@ -426,7 +435,6 @@
     <string name="download_failed">Download failed</string>
     <string name="download_saved">Download saved</string>
     <string name="download_open_folder">Open folder</string>
-    <string name="download_move_copies">Transfers between devices copy files. Delete the source manually if needed.</string>
     <string name="keep_screen_on_while_casting">Keep screen on while casting</string>
     <string name="action_blank_screen">Blank screen</string>
     <string name="msg_blank_screen_exit">Hold two fingers for one second or press Back to exit.</string>

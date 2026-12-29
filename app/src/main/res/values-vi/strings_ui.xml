@@ -209,8 +209,13 @@
     <string name="files_selected">Đã chọn %1$d</string>
     <string name="files_rename_one">Chọn đúng một mục để đổi tên.</string>
     <string name="files_delete_confirm">Xoá %1$d mục?</string>
-    <string name="files_clip_bar">📋 %1$d mục từ %2$s</string>
+    <string name="files_clip_bar">📋 %1$d mục · %2$s ˄</string>
     <string name="files_cross_host">Chưa hỗ trợ sao chép trực tiếp giữa hai máy chủ.</string>
+    <string name="files_clip_open">Xem clipboard</string>
+    <string name="files_clip_clear_all">Xoá hết</string>
+    <string name="files_clip_remove">Bỏ khỏi clipboard</string>
+    <string name="files_clip_sheet_title">Clipboard</string>
+    <string name="files_select">Chọn</string>
     <string name="files_transfer">Truyền tệp</string>
     <string name="suggest_pinned">Đã ghim</string>
     <string name="suggest_unpinned">Đã bỏ ghim</string>
@@ -231,6 +236,9 @@
     <string name="desktop_split_view">Chia đôi màn hình</string>
     <string name="desktop_coming_soon">Sắp có: %1$s</string>
     <string name="desktop_file_transfer_close">Nhấn Enter để đóng.</string>
+    <plurals name="files_clip_sheet_count">
+        <item quantity="other">%1$d mục · %2$s</item>
+    </plurals>
     <plurals name="files_count">
         <item quantity="other">%d mục</item>
     </plurals>
