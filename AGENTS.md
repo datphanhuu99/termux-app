@@ -46,3 +46,12 @@ Review:
 - Đang tải mà bấm ATTACH: toast báo đang bận, không mở picker.
 - Mở picker rồi quay lại không chọn gì: ATTACH lần sau vẫn mở picker.
 - Cắt mạng giữa lúc tải SSH: tối đa ~2 phút nhãn chuyển sang "Upload failed" với chẩn đoán, ATTACH lại được.
+
+## E2E (tay/adb) — chép/chuyển giữa máy, clipboard (TMX-108)
+- Máy A → máy B (2 máy khác cổng/khoá): chọn vài file + 1 thư mục → Sao chép → đổi sang máy B → "Dán vào đây": mở phiên "Truyền tệp" có tiến độ, đủ file/thư mục ở B, nguồn A còn nguyên.
+- Cùng thao tác với Di chuyển: xong thì A mất file; cắt mạng một trong hai máy giữa chừng → báo lỗi trong phiên, file nguồn còn đủ.
+- Trùng tên ở đích: hộp thoại giữ cả hai/đổi tên/ghi đè/bỏ qua; Huỷ thì không chép gì và clip còn.
+- Thanh "📋 N mục · máy ˄ [Dán] ✕": chạm chữ mở sheet liệt kê (icon, tên, máy:thư mục); ✕ từng dòng bỏ mục, mục cuối bỏ thì thanh biến mất; "Xoá hết"; chạm ≥48dp, thử dark mode.
+- Đang giữ clip: tạo thư mục, đổi tên, xem trước, xoá, sắp xếp/tìm, chuyển máy — thanh dán vẫn còn.
+- Giữ lâu một thư mục khi có clip: menu "Dán vào đây"/"Chọn"; dán vào thư mục con không cần mở nó.
+- Sao chép lần 2 thay clip (không cộng dồn). Desktop (màn ngoài) vẫn copy/paste được cùng clip.
