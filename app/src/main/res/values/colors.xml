@@ -8,4 +8,12 @@
     <color name="terminal_home_secondary">#b5b5c7</color>
     <color name="dterm_launcher_background">#1e1e2e</color>
     <color name="dterm_launcher_foreground">#89b4fa</color>
+    <!-- Extra keys editor: standards/tokens.json (base light, termux seed #4A78B5). -->
+    <color name="ekedit_bg">#F7F8FA</color>
+    <color name="ekedit_card">#FFFFFF</color>
+    <color name="ekedit_key">#EEF1F5</color>
+    <color name="ekedit_outline">#D5DAE1</color>
+    <color name="ekedit_text">#1F2933</color>
+    <color name="ekedit_text_secondary">#5F6B7A</color>
+    <color name="ekedit_primary">#3A648F</color>
 </resources>

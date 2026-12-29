@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Extra keys editor, dark: standards/tokens.json base dark. -->
+    <color name="ekedit_bg">#16191D</color>
+    <color name="ekedit_card">#1E2227</color>
+    <color name="ekedit_key">#2A2F36</color>
+    <color name="ekedit_outline">#3A414A</color>
+    <color name="ekedit_text">#E4E7EB</color>
+    <color name="ekedit_text_secondary">#A3ACB8</color>
+    <color name="ekedit_primary">#A9C7EE</color>
+</resources>

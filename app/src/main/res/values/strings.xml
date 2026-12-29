@@ -78,11 +78,11 @@
     <string name="summary_extra_keys_settings">Choose, add, remove and reorder terminal extra keys</string>
     <string name="action_extra_keys_add_key">Add key to row %1$d</string>
     <string name="title_extra_keys_settings">Extra keys</string>
-    <string name="msg_extra_keys_settings_hint">Tap a shortcut to edit or delete it. Touch and hold, then drag to reorder. Swipe sideways to see more shortcuts. Save applies to the terminal, and Reset restores the layout from termux.properties or the default.</string>
+    <string name="msg_extra_keys_settings_hint">Tap: edit · Hold and drag: reorder</string>
     <string name="label_extra_keys_row">Row %1$d</string>
     <string name="action_extra_keys_add_row">Add row</string>
     <string name="action_extra_keys_delete_row">Delete row</string>
-    <string name="action_extra_keys_reset">Reset to default</string>
+    <string name="action_extra_keys_reset">Reset</string>
     <string name="action_extra_keys_save">Save</string>
     <string name="action_extra_keys_replace">Choose key</string>
     <string name="action_extra_keys_move_left">Move left</string>
@@ -504,4 +504,12 @@
     <string name="action_ssh_key_create">Create key</string>
     <string name="action_ssh_key_copy">Copy public key</string>
     <string name="action_ssh_key_share">Share</string>
+    <string name="action_extra_keys_back">Back</string>
+    <string name="action_extra_keys_row_menu">Options for row %1$d</string>
+    <string name="action_extra_keys_row_up">Move row up</string>
+    <string name="action_extra_keys_row_down">Move row down</string>
+    <string name="msg_extra_keys_reset_confirm">Remove your custom extra keys and go back to the default layout?</string>
+    <string name="extra_key_attach">Attach file</string>
+    <string name="extra_key_gesture">Navigation gestures</string>
+    <string name="extra_key_keyboard">Keyboard</string>
 </resources>

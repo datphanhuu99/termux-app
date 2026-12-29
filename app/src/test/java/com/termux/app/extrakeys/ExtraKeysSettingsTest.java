@@ -4,14 +4,15 @@ import android.app.Activity;
 import android.content.Context;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.TextView;
 import android.widget.Spinner;
 
 import androidx.appcompat.app.AlertDialog;
 
 import com.termux.R;
+import com.google.android.material.appbar.MaterialToolbar;
 import com.termux.app.activities.ExtraKeysSettingsActivity;
 
 import org.junit.Before;
@@ -40,13 +41,13 @@ public class ExtraKeysSettingsTest {
         ExtraKeysLayoutStore.reset(RuntimeEnvironment.getApplication());
     }
 
-    private Button button(View view, String text) {
-        if (view instanceof Button && text.contentEquals(((Button) view).getText()))
-            return (Button) view;
+    private TextView button(View view, String text) {
+        if (view instanceof TextView && text.contentEquals(((TextView) view).getText()))
+            return (TextView) view;
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
             for (int i = 0; i < group.getChildCount(); i++) {
-                Button result = button(group.getChildAt(i), text);
+                TextView result = button(group.getChildAt(i), text);
                 if (result != null) return result;
             }
         }
@@ -54,9 +55,23 @@ public class ExtraKeysSettingsTest {
     }
 
     private void click(Activity activity, int text) {
-        Button found = button(activity.getWindow().getDecorView(), activity.getString(text));
+        MaterialToolbar toolbar = viewsOfType(activity.getWindow().getDecorView(), MaterialToolbar.class).get(0);
+        if (toolbar.getMenu().findItem(text) != null) {
+            toolbar.getMenu().performIdentifierAction(text, 0);
+            return;
+        }
+        TextView found = button(activity.getWindow().getDecorView(), activity.getString(text));
         assertNotNull(found);
         found.performClick();
+    }
+
+    private View addKeyCell(Activity activity) {
+        for (View v : viewsOfType(activity.getWindow().getDecorView(), TextView.class)) {
+            CharSequence description = v.getContentDescription();
+            if (description != null && description.toString().equals(activity.getString(R.string.action_extra_keys_add_key, 1)))
+                return v;
+        }
+        return null;
     }
 
     private <T extends View> List<T> viewsOfType(View view, Class<T> type) {
@@ -74,7 +89,7 @@ public class ExtraKeysSettingsTest {
     public void textShortcutCreatedInEditorPersistsLabelAndPayload() throws Exception {
         ActivityController<ExtraKeysSettingsActivity> controller =
             Robolectric.buildActivity(ExtraKeysSettingsActivity.class).setup();
-        click(controller.get(), R.string.action_extra_keys_add_shortcut);
+        addKeyCell(controller.get()).performClick();
         AlertDialog dialog = (AlertDialog) ShadowDialog.getLatestDialog();
         View form = dialog.getWindow().getDecorView();
         viewsOfType(form, Spinner.class).get(0).setSelection(2);
@@ -168,6 +183,8 @@ public class ExtraKeysSettingsTest {
         ActivityController<ExtraKeysSettingsActivity> controller =
             Robolectric.buildActivity(ExtraKeysSettingsActivity.class).setup();
         click(controller.get(), R.string.action_extra_keys_reset);
+        ((AlertDialog) ShadowDialog.getLatestDialog()).getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
         assertNull(ExtraKeysLayoutStore.getEncoded(controller.get()));
         assertTrue(controller.get().isFinishing());
         controller.pause().stop().destroy();

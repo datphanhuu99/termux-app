@@ -38,11 +38,11 @@
     <string name="summary_extra_keys_settings">Chọn, thêm, xoá và sắp xếp phím phụ của terminal</string>
     <string name="action_extra_keys_add_key">Thêm phím vào hàng %1$d</string>
     <string name="title_extra_keys_settings">Phím phụ</string>
-    <string name="msg_extra_keys_settings_hint">Chạm vào phím tắt để sửa hoặc xoá. Chạm giữ rồi kéo để sắp xếp. Vuốt ngang để xem thêm. Lưu sẽ áp dụng cho terminal, Đặt lại sẽ khôi phục mặc định.</string>
+    <string name="msg_extra_keys_settings_hint">Chạm: sửa · Giữ và kéo: đổi chỗ</string>
     <string name="label_extra_keys_row">Hàng %1$d</string>
     <string name="action_extra_keys_add_row">Thêm hàng</string>
     <string name="action_extra_keys_delete_row">Xoá hàng</string>
-    <string name="action_extra_keys_reset">Đặt lại mặc định</string>
+    <string name="action_extra_keys_reset">Đặt lại</string>
     <string name="action_extra_keys_save">Lưu</string>
     <string name="action_extra_keys_replace">Chọn phím</string>
     <string name="action_extra_keys_move_left">Sang trái</string>
@@ -300,4 +300,12 @@
     <string name="action_ssh_key_create">Tạo khoá</string>
     <string name="action_ssh_key_copy">Chép khoá công khai</string>
     <string name="action_ssh_key_share">Chia sẻ</string>
+    <string name="action_extra_keys_back">Quay lại</string>
+    <string name="action_extra_keys_row_menu">Tuỳ chọn hàng %1$d</string>
+    <string name="action_extra_keys_row_up">Chuyển hàng lên</string>
+    <string name="action_extra_keys_row_down">Chuyển hàng xuống</string>
+    <string name="msg_extra_keys_reset_confirm">Xoá phím phụ tuỳ chỉnh và quay về bố cục mặc định?</string>
+    <string name="extra_key_attach">Đính kèm tệp</string>
+    <string name="extra_key_gesture">Cử chỉ điều hướng</string>
+    <string name="extra_key_keyboard">Bàn phím</string>
 </resources>

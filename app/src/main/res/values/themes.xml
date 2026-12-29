@@ -15,16 +15,18 @@
     <style name="Theme.TermuxApp.DayNight.NoActionBar" parent="Theme.BaseActivity.DayNight.NoActionBar"/>
 
 
-    <style name="Theme.TermuxApp.ExtraKeys" parent="Theme.MaterialComponents.NoActionBar">
-        <item name="colorPrimary">@color/extra_keys_accent</item>
-        <item name="colorOnPrimary">@color/extra_keys_surface</item>
-        <item name="colorSecondary">@color/extra_keys_accent</item>
-        <item name="colorAccent">@color/extra_keys_accent</item>
-        <item name="android:colorAccent">@color/extra_keys_accent</item>
-        <item name="android:windowBackground">@color/extra_keys_surface</item>
-        <item name="android:statusBarColor">@color/extra_keys_surface</item>
-        <item name="android:navigationBarColor">@color/extra_keys_surface</item>
-        <item name="colorSurface">@color/extra_keys_surface</item>
+    <style name="Theme.TermuxApp.ExtraKeys" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/ekedit_primary</item>
+        <item name="colorOnPrimary">@color/ekedit_card</item>
+        <item name="colorSecondary">@color/ekedit_primary</item>
+        <item name="colorAccent">@color/ekedit_primary</item>
+        <item name="android:colorAccent">@color/ekedit_primary</item>
+        <item name="colorSurface">@color/ekedit_card</item>
+        <item name="colorOnSurface">@color/ekedit_text</item>
+        <item name="android:windowBackground">@color/ekedit_bg</item>
+        <item name="android:statusBarColor">@color/ekedit_bg</item>
+        <item name="android:navigationBarColor">@color/ekedit_bg</item>
+        <item name="android:windowLightStatusBar">@bool/ekedit_light_bars</item>
     </style>
 
     <style name="Theme.TermuxApp.Settings" parent="Theme.Material3.Dark.NoActionBar">
