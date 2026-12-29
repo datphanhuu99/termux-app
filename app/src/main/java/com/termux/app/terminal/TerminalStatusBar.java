@@ -27,6 +27,8 @@ public final class TerminalStatusBar {
     private final View scroll;
     private final Map<String, TerminalStatus> local = new LinkedHashMap<>();
     private final Map<String, Button> buttons = new LinkedHashMap<>();
+    private final Map<String, View> actionViews = new LinkedHashMap<>();
+    private final Map<String, TerminalStatus> actionStatus = new LinkedHashMap<>();
     private AlertDialog dialog;
     private String dialogKey;
     private TerminalStatus dialogStatus;
@@ -75,6 +77,7 @@ public final class TerminalStatusBar {
         buttons.entrySet().removeIf(item -> {
             if (visible.containsKey(item.getKey())) return false;
             row.removeView(item.getValue());
+            removeAction(item.getKey());
             return true;
         });
         int index = 0;
@@ -101,7 +104,8 @@ public final class TerminalStatusBar {
                     ? R.color.terminal_ui_error_text : R.color.terminal_ui_text));
             }
             button.setOnClickListener(view -> showDetails(key, status));
-            index++;
+            bindAction(key, status, button);
+            index += actionViews.containsKey(key) ? 2 : 1;
         }
         scroll.setVisibility(visible.isEmpty() ? View.GONE : View.VISIBLE);
         TerminalStatus selected = visible.get(dialogKey);
@@ -113,6 +117,23 @@ public final class TerminalStatusBar {
                 dialog.setMessage(selected.detail);
             }
         }
+    }
+
+    private void removeAction(String key) {
+        View old = actionViews.remove(key);
+        actionStatus.remove(key);
+        if (old != null) row.removeView(old);
+    }
+
+    /** Cancel/retry right next to the label so it is one tap away, not hidden in the details dialog. */
+    private void bindAction(String key, TerminalStatus status, Button pill) {
+        if (actionStatus.get(key) == status) return;
+        removeAction(key);
+        View view = StatusActionButton.create(activity, status, () -> acknowledge(key, status));
+        if (view == null) return;
+        row.addView(view, row.indexOfChild(pill) + 1);
+        actionViews.put(key, view);
+        actionStatus.put(key, status);
     }
 
     private String label(TerminalStatus status) {

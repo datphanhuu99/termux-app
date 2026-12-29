@@ -19,6 +19,10 @@
     <string name="terminal_status_session_exited">%1$s: exited</string>
     <string name="attachment_cancel">Cancel</string>
     <string name="attachment_cancelled">Attachment cancelled.</string>
-    <string name="attachment_busy">An attachment is still transferring. Cancel it from the status label first.</string>
+    <string name="attachment_busy">An attachment is still uploading. Cancel it with the ✕ next to the status label.</string>
+    <string name="attachment_busy_title">Cancel and choose another image?</string>
+    <string name="attachment_busy_confirm">Cancel and choose</string>
+    <string name="attachment_busy_keep">Keep uploading</string>
+    <string name="attachment_retry">Retry</string>
     <string name="attachment_timeout">The transfer stalled and was stopped. Check the SSH connection and try again.</string>
 </resources>

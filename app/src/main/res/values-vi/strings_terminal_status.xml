@@ -19,6 +19,10 @@
     <string name="terminal_status_session_exited">%1$s: đã thoát</string>
     <string name="attachment_cancel">Huỷ</string>
     <string name="attachment_cancelled">Đã huỷ đính kèm.</string>
-    <string name="attachment_busy">Đang tải một tệp đính kèm. Hãy huỷ ở nhãn trạng thái trước khi chọn tệp khác.</string>
+    <string name="attachment_busy">Đang tải một tệp đính kèm. Có thể huỷ bằng nút ✕ cạnh nhãn trạng thái.</string>
+    <string name="attachment_busy_title">Huỷ và chọn ảnh khác?</string>
+    <string name="attachment_busy_confirm">Huỷ và chọn</string>
+    <string name="attachment_busy_keep">Tiếp tục tải</string>
+    <string name="attachment_retry">Thử lại</string>
     <string name="attachment_timeout">Quá trình tải bị treo nên đã dừng. Kiểm tra kết nối SSH rồi thử lại.</string>
 </resources>

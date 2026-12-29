@@ -52,6 +52,7 @@ public final class TerminalAttachments {
     private SshHost pendingHost;
     private Uri pendingUri;
     private final AttachmentTransferState state = new AttachmentTransferState();
+    private String activeStatusId;
 
     public TerminalAttachments(TermuxActivity activity) {
         this.activity = activity;
@@ -76,7 +77,10 @@ public final class TerminalAttachments {
     public void pick() {
         // A picker whose result never arrived must not block: only a live transfer does.
         if (!state.beginPick()) {
-            toast(R.string.attachment_busy);
+            AttachmentBusyDialog.show(activity, () -> {
+                cancelTransfer();
+                pick();
+            });
             return;
         }
         TermuxService service = activity.getTermuxService();
@@ -139,6 +143,7 @@ public final class TerminalAttachments {
         String directorySetting = host == null ? configuredDirectory() : null;
         long inputVersion = session.getInputVersion();
         String statusId = UUID.randomUUID().toString();
+        activeStatusId = statusId;
         progress(statusId, token, R.string.terminal_status_copying, -1, activity.getString(R.string.attachment_copying));
         new Thread(() -> {
             try {
@@ -166,8 +171,14 @@ public final class TerminalAttachments {
                     detail = activity.getString(R.string.attachment_upload_failed, host.displayName())
                         + "\n\n" + detail;
                 }
+                // Retry reuses the picked URI (still readable in this process): no picker round trip.
                 TerminalStatus.error(statusId, host == null ? R.string.terminal_status_copy_failed
-                    : R.string.terminal_status_upload_failed, detail);
+                    : R.string.terminal_status_upload_failed, detail, R.string.attachment_retry, context -> {
+                        pendingSession = session.mHandle;
+                        pendingHost = host;
+                        pendingUri = uri;
+                        transferWhenConnected();
+                    });
             }
         }, "TermuxAttachment").start();
     }
@@ -240,6 +251,13 @@ public final class TerminalAttachments {
             if (state.cancel()) toast(R.string.attachment_cancelled);
             TerminalStatus.clear(statusId);
         });
+    }
+
+    private void cancelTransfer() {
+        if (state.cancel()) {
+            if (activeStatusId != null) TerminalStatus.clear(activeStatusId);
+            toast(R.string.attachment_cancelled);
+        }
     }
 
     private void finish(TerminalSession session, long inputVersion, String path, String promptText) {
