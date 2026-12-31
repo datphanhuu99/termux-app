@@ -16,6 +16,8 @@ import com.termux.R;
 
 /** TMX-109: small draggable pill ("🌡 62°"). Tap = sheet, long press = hide for this machine, release snaps to the nearest edge. */
 final class SysInfoButton extends TextView {
+    /** Semi-transparent while untouched so terminal text below stays readable. */
+    private static final float IDLE_ALPHA = 0.5f;
     private final SysInfoPrefs prefs;
     private final Runnable onTap;
     private final Runnable onHide;
@@ -43,6 +45,7 @@ final class SysInfoButton extends TextView {
         setBackgroundResource(R.drawable.terminal_ui_pill);
         setElevation(getResources().getDimension(R.dimen.terminal_ui_floating_elevation));
         setContentDescription(context.getString(R.string.sysinfo_button_description));
+        setAlpha(IDLE_ALPHA);
         setVisibility(GONE);
         setOnTouchListener((v, event) -> touch(event));
     }
@@ -60,11 +63,15 @@ final class SysInfoButton extends TextView {
         parent.post(this::restorePosition);
     }
 
-    void render(SysInfo info) {
+    /** @param loading true while waiting for the first sample; false + null info = offline. */
+    void render(SysInfo info, boolean unsupported, boolean loading) {
         String text;
         int color = R.color.terminal_ui_text;
-        if (info == null) {
-            text = SysInfoFormat.DASH;
+        if (unsupported) {
+            text = getContext().getString(R.string.sysinfo_unsupported);
+        } else if (info == null) {
+            text = loading ? getContext().getString(R.string.sysinfo_button_loading)
+                : getContext().getString(R.string.sysinfo_lost_short);
         } else if (info.cpuTemp != null) {
             text = getContext().getString(R.string.sysinfo_button_temp, Math.round(info.cpuTemp));
         } else if (info.cpuPercent != null) {
@@ -72,7 +79,7 @@ final class SysInfoButton extends TextView {
         } else {
             text = SysInfoFormat.DASH;
         }
-        if (info != null) {
+        if (info != null && !unsupported) {
             switch (info.level()) {
                 case OK: color = R.color.terminal_ui_temp_ok; break;
                 case WARN: color = R.color.terminal_ui_temp_warn; break;
@@ -82,6 +89,7 @@ final class SysInfoButton extends TextView {
         }
         setTextColor(ContextCompat.getColor(getContext(), color));
         setText(text);
+        setContentDescription(getContext().getString(R.string.sysinfo_button_description_value, text));
     }
 
     private boolean touch(MotionEvent event) {
@@ -93,6 +101,7 @@ final class SysInfoButton extends TextView {
                 startTy = getTranslationY();
                 dragging = false;
                 longPressed = false;
+                setAlpha(1f);
                 postDelayed(longPress, ViewConfiguration.getLongPressTimeout());
                 return true;
             case MotionEvent.ACTION_MOVE:
@@ -108,11 +117,13 @@ final class SysInfoButton extends TextView {
                 }
                 return true;
             case MotionEvent.ACTION_UP:
+                setAlpha(IDLE_ALPHA);
                 removeCallbacks(longPress);
                 if (dragging) snap();
                 else if (!longPressed) onTap.run();
                 return true;
             case MotionEvent.ACTION_CANCEL:
+                setAlpha(IDLE_ALPHA);
                 removeCallbacks(longPress);
                 if (dragging) snap();
                 return true;
@@ -126,10 +137,22 @@ final class SysInfoButton extends TextView {
     }
 
     private float clampY(float y) {
-        return Math.max(0, Math.min(y, parentHeight() - getHeight()));
+        return Math.max(0, Math.min(y, bottomLimit() - getHeight()));
     }
 
     private int parentWidth() { return ((View) getParent()).getWidth(); }
+
+    /** Lowest usable y: the top of the extra keys bar when shown, so the pill never covers it. */
+    private int bottomLimit() {
+        View parent = (View) getParent();
+        View keys = parent.findViewById(R.id.terminal_toolbar_view_pager);
+        if (keys == null || keys.getVisibility() != VISIBLE || keys.getHeight() == 0) return parent.getHeight();
+        int[] k = new int[2];
+        int[] p = new int[2];
+        keys.getLocationOnScreen(k);
+        parent.getLocationOnScreen(p);
+        return Math.max(getHeight(), Math.min(parent.getHeight(), k[1] - p[1]));
+    }
 
     private int parentHeight() { return ((View) getParent()).getHeight(); }
 

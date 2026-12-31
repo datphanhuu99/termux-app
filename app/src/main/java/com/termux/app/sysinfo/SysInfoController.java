@@ -14,16 +14,16 @@ import com.termux.terminal.TerminalSession;
  * activity state whether the probe channel may run, so every lifecycle hook just calls it.
  */
 public final class SysInfoController implements SysInfoPoller.Listener {
-    /** Pause before reconnecting after the channel dropped while still wanted. */
-    private static final long RETRY_MS = 10_000;
-
     private final TermuxActivity activity;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final SysInfoPrefs prefs;
     private final SysInfoPoller poller;
     private final SysInfoButton button;
     private final SysInfoSheet sheet;
+    private final SysInfoBackoff backoff = new SysInfoBackoff();
     private final Runnable retry = this::refresh;
+    private boolean lost;
+    private String status;
     private SshHost host;
     private SysInfo latest;
 
@@ -31,7 +31,7 @@ public final class SysInfoController implements SysInfoPoller.Listener {
         this.activity = activity;
         prefs = new SysInfoPrefs(activity);
         poller = new SysInfoPoller(new SysInfoSsh(activity), this);
-        sheet = new SysInfoSheet(activity, this::refresh);
+        sheet = new SysInfoSheet(activity, this::refresh, this::retryNow);
         button = new SysInfoButton(activity, prefs, this::openSheet, this::hideForCurrent);
         ViewGroup parent = (ViewGroup) activity.findViewById(R.id.activity_termux_root_relative_layout).getParent();
         button.attachTo(parent);
@@ -56,16 +56,31 @@ public final class SysInfoController implements SysInfoPoller.Listener {
             sheet.dismiss();
             host = null;
             latest = null;
+            lost = false;
+            status = null;
+            backoff.reset();
             button.setVisibility(android.view.View.GONE);
             return;
         }
         if (!current.equals(host)) {
             latest = null;
-            button.render(null);
+            lost = false;
+            backoff.reset();
+            button.render(null, false, true);
         }
         host = current;
         button.setVisibility(android.view.View.VISIBLE);
         poller.start(current);
+    }
+
+    private void retryNow() {
+        main.removeCallbacks(retry);
+        backoff.reset();
+        lost = false;
+        button.render(null, false, true);
+        status = null;
+        sheet.setStatus(null, false);
+        refresh();
     }
 
     public boolean isHiddenForCurrent() {
@@ -88,13 +103,21 @@ public final class SysInfoController implements SysInfoPoller.Listener {
 
     private void hideForCurrent() {
         if (host == null) return;
-        prefs.setHidden(host, true);
-        android.widget.Toast.makeText(activity, R.string.sysinfo_hidden_toast, android.widget.Toast.LENGTH_LONG).show();
+        SshHost hiding = host;
+        prefs.setHidden(hiding, true);
         refresh();
+        com.google.android.material.snackbar.Snackbar.make(button.getRootView(), R.string.sysinfo_hidden_toast,
+            com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+            .setAction(R.string.sysinfo_undo, v -> {
+                prefs.setHidden(hiding, false);
+                refresh();
+            }).show();
     }
 
     private void openSheet() {
-        if (host != null) sheet.show(host.displayName(), latest);
+        if (host == null) return;
+        sheet.show(host.displayName(), latest);
+        sheet.setStatus(status, lost);
     }
 
     @Override
@@ -102,7 +125,12 @@ public final class SysInfoController implements SysInfoPoller.Listener {
         main.post(() -> {
             if (host == null) return;
             latest = info;
-            button.render(info);
+            lost = false;
+            backoff.reset();
+            boolean unsupported = !info.hasData();
+            button.render(info, unsupported, false);
+            status = unsupported ? activity.getString(R.string.sysinfo_unsupported_detail) : null;
+            sheet.setStatus(status, false);
             sheet.update(info);
         });
     }
@@ -111,10 +139,14 @@ public final class SysInfoController implements SysInfoPoller.Listener {
     public void onLost() {
         main.post(() -> {
             latest = null;
-            button.render(null);
+            lost = true;
+            long delay = backoff.nextDelayMs();
+            button.render(null, false, false);
             sheet.update(null);
+            status = activity.getString(R.string.sysinfo_lost, (int) (delay / 1000));
+            sheet.setStatus(status, true);
             main.removeCallbacks(retry);
-            main.postDelayed(retry, RETRY_MS);
+            main.postDelayed(retry, delay);
         });
     }
 }

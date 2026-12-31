@@ -26,11 +26,15 @@ final class SysInfoSheet {
     private final List<TextView> values = new ArrayList<>();
     private TextView topView;
     private TextView sourceView;
+    private TextView statusView;
+    private TextView retryView;
+    private final Runnable onRetry;
     private final Runnable onDismiss;
 
-    SysInfoSheet(Activity activity, Runnable onDismiss) {
+    SysInfoSheet(Activity activity, Runnable onDismiss, Runnable onRetry) {
         this.activity = activity;
         this.onDismiss = onDismiss;
+        this.onRetry = onRetry;
     }
 
     boolean isShowing() { return dialog != null; }
@@ -48,6 +52,15 @@ final class SysInfoSheet {
         column.addView(label(machine, 17, R.color.terminal_ui_text, true));
         sourceView = label("", 12, R.color.terminal_ui_secondary, false);
         column.addView(sourceView);
+        statusView = label("", 13, R.color.terminal_ui_temp_warn, false);
+        statusView.setVisibility(View.GONE);
+        column.addView(statusView);
+        retryView = label(activity.getString(R.string.sysinfo_retry), 14, R.color.terminal_ui_accent, true);
+        retryView.setGravity(Gravity.CENTER_VERTICAL);
+        retryView.setMinHeight(px(R.dimen.terminal_ui_touch_target));
+        retryView.setVisibility(View.GONE);
+        retryView.setOnClickListener(v -> onRetry.run());
+        column.addView(retryView);
         values.clear();
         for (int title : new int[] {R.string.sysinfo_cpu, R.string.sysinfo_cpu_temp, R.string.sysinfo_gpu_temp,
             R.string.sysinfo_fan, R.string.sysinfo_power, R.string.sysinfo_ram, R.string.sysinfo_disk,
@@ -76,35 +89,45 @@ final class SysInfoSheet {
         if (dialog != null) dialog.dismiss();
     }
 
+    /** Shows a status line (lost/unsupported) and the retry button, or hides both when null. */
+    void setStatus(String message, boolean canRetry) {
+        if (dialog == null || statusView == null) return;
+        statusView.setText(message);
+        statusView.setVisibility(message == null ? View.GONE : View.VISIBLE);
+        retryView.setVisibility(canRetry ? View.VISIBLE : View.GONE);
+    }
+
     void update(SysInfo info) {
         if (dialog == null || values.size() < 9) return;
         SysInfo i = info == null ? SysInfo.empty() : info;
-        sourceView.setText(i.fromQkit ? R.string.sysinfo_source_qkit : R.string.sysinfo_source_proc);
-        String load = i.load == null ? "" : "  ·  " + activity.getString(R.string.sysinfo_load, i.load);
-        values.get(0).setText(SysInfoFormat.percent(i.cpuPercent) + load);
+        sourceView.setText(i.fromQkit ? R.string.sysinfo_source_qkit
+            : i.qkitStale ? R.string.sysinfo_source_qkit_stale : R.string.sysinfo_source_proc);
+        String cpu = SysInfoFormat.percent(i.cpuPercent);
+        values.get(0).setText(i.load == null ? cpu
+            : activity.getString(R.string.sysinfo_join, cpu, activity.getString(R.string.sysinfo_load, i.load)));
         values.get(1).setText(SysInfoFormat.degrees(i.cpuTemp));
         values.get(2).setText(SysInfoFormat.degrees(i.gpuTemp));
         values.get(3).setText(fan(i));
         values.get(4).setText(power(i));
         values.get(5).setText(pair(i.ramUsedKb, i.ramTotalKb));
         values.get(6).setText(pair(i.diskUsedKb, i.diskTotalKb));
-        values.get(7).setText("R " + SysInfoFormat.megabytesPerSecond(i.diskReadBps)
-            + "   W " + SysInfoFormat.megabytesPerSecond(i.diskWriteBps));
-        values.get(8).setText("↑ " + SysInfoFormat.megabytesPerSecond(i.netTxBps)
-            + "   ↓ " + SysInfoFormat.megabytesPerSecond(i.netRxBps));
+        values.get(7).setText(activity.getString(R.string.sysinfo_io_format,
+            SysInfoFormat.megabytesPerSecond(i.diskReadBps), SysInfoFormat.megabytesPerSecond(i.diskWriteBps)));
+        values.get(8).setText(activity.getString(R.string.sysinfo_net_format,
+            SysInfoFormat.megabytesPerSecond(i.netTxBps), SysInfoFormat.megabytesPerSecond(i.netRxBps)));
         topView.setText(i.top.isEmpty() ? SysInfoFormat.DASH : String.join("\n", i.top));
     }
 
-    private static String fan(SysInfo i) {
+    private String fan(SysInfo i) {
         if (i.cpuRpm == null && i.gpuRpm == null) return SysInfoFormat.DASH;
-        return "CPU " + SysInfoFormat.rpm(i.cpuRpm) + "   GPU " + SysInfoFormat.rpm(i.gpuRpm);
+        return activity.getString(R.string.sysinfo_fan_format, SysInfoFormat.rpm(i.cpuRpm), SysInfoFormat.rpm(i.gpuRpm));
     }
 
-    private static String power(SysInfo i) {
-        StringBuilder text = new StringBuilder(SysInfoFormat.text(i.powerMode));
-        if (i.battery != null) text.append("  ·  ").append(i.battery);
-        if (i.cooler != null) text.append("  ·  ").append(i.cooler);
-        return text.toString();
+    private String power(SysInfo i) {
+        String text = SysInfoFormat.text(i.powerMode);
+        if (i.battery != null) text = activity.getString(R.string.sysinfo_join, text, i.battery);
+        if (i.cooler != null) text = activity.getString(R.string.sysinfo_join, text, i.cooler);
+        return text;
     }
 
     private static String pair(Double used, Double total) {

@@ -110,4 +110,16 @@ public class SysInfoTest {
         List<String> lines = Arrays.asList("load=1");
         assertEquals("1", SysInfoRaw.parse(lines).text("load"));
     }
+
+    @Test public void emptyProbeIsUnsupportedButAnyFieldCounts() {
+        assertFalse(SysInfo.of(raw("t_ms=1", "now=100"), null).hasData());
+        assertTrue(SysInfo.of(raw("mem_total=100"), null).hasData());
+        assertTrue(SysInfo.of(raw("top=1.0 java"), null).hasData());
+    }
+
+    @Test public void staleQkitIsFlagged() {
+        SysInfo info = SysInfo.of(raw("now=1000", "qk_ts=100", "cpu_temp=50"), null);
+        assertTrue(info.qkitStale);
+        assertFalse(info.fromQkit);
+    }
 }

@@ -32,10 +32,18 @@ public final class SysInfo {
     public Double netTxBps;
     public List<String> top = Collections.emptyList();
     public boolean fromQkit;
+    /** QKit status exists but is too old, so /proc and /sys were used. */
+    public boolean qkitStale;
 
     private SysInfo() {}
 
     static SysInfo empty() { return new SysInfo(); }
+
+    /** False when the probe returned nothing usable (macOS, busybox): the host is unsupported. */
+    public boolean hasData() {
+        return cpuPercent != null || load != null || cpuTemp != null || gpuTemp != null || ramTotalKb != null
+            || diskTotalKb != null || diskReadBps != null || netRxBps != null || !top.isEmpty() || fromQkit;
+    }
 
     public Level level() {
         if (cpuTemp == null) return Level.NONE;
@@ -81,7 +89,10 @@ public final class SysInfo {
         Double now = cur.number("now");
         if (ts == null || now == null) return;
         double seconds = ts > 1e11 ? ts / 1000.0 : ts;
-        if (Math.abs(now - seconds) >= QKIT_MAX_AGE_SECONDS) return;
+        if (Math.abs(now - seconds) >= QKIT_MAX_AGE_SECONDS) {
+            info.qkitStale = true;
+            return;
+        }
         info.fromQkit = true;
         Double cpu = cur.number("qk_cpu_temp");
         if (cpu != null) info.cpuTemp = cpu;

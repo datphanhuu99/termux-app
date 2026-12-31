@@ -10,7 +10,7 @@
     <color name="terminal_ui_on_accent">#162640</color>
     <color name="terminal_ui_ripple">#30C8DDFF</color>
 
-    <!-- TMX-109: temperature levels, tokens.json dark success/warning/error -->
+    <!-- TMX-109: temperature levels, tokens.json dark success/warning/error. Terminal UI surface is always dark (extra_keys_surface has no light/night variant), so one set is enough. -->
     <color name="terminal_ui_temp_ok">#8FD3B0</color>
     <color name="terminal_ui_temp_warn">#E8C27A</color>
     <color name="terminal_ui_temp_hot">#F2B8B5</color>
