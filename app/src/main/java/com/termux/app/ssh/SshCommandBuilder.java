@@ -33,7 +33,7 @@ public final class SshCommandBuilder {
         return UUID.nameUUIDFromBytes(endpoint.getBytes(StandardCharsets.UTF_8)).toString();
     }
 
-    static String sharedConnectionOptions(SshHost host) {
+    public static String sharedConnectionOptions(SshHost host) {
         return " -o ControlMaster=auto -o ControlPersist=60 -o ControlPath=\"$PREFIX/tmp/ssh-"
             + connectionId(host) + "\"";
     }
@@ -43,7 +43,7 @@ public final class SshCommandBuilder {
      * use one interval that keeps NAT mappings alive while waking the radio half as often as 15s.
      * The connect loop reconnects on exit 255 when a dead link is detected.
      */
-    static String sshOptions(SshHost h) {
+    public static String sshOptions(SshHost h) {
         StringBuilder sb = new StringBuilder();
         sb.append("-o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ConnectTimeout=10");
         sb.append(" -o PreferredAuthentications=publickey -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no");
@@ -180,7 +180,7 @@ public final class SshCommandBuilder {
     }
 
     /** ssh takes a bare IPv6 address, while scp requires brackets before the path separator. */
-    static String sshTarget(SshHost host) {
+    public static String sshTarget(SshHost host) {
         String address = host.host;
         if (address.startsWith("[") && address.endsWith("]")) {
             address = address.substring(1, address.length() - 1);

@@ -231,6 +231,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     private TermuxHomeView mHome;
     private QuickSessionSheet mQuickSessions;
+    private com.termux.app.sysinfo.SysInfoController mSysInfo;
     private RemoteMuxTabsSheet mRemoteMuxTabs;
     private boolean mKeyboardTogglePending;
     private SessionEdgeSwipe mSessionEdgeSwipe;
@@ -349,6 +350,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         mHome = findViewById(R.id.termux_home);
         mQuickSessions = new QuickSessionSheet(this);
+        mSysInfo = new com.termux.app.sysinfo.SysInfoController(this);
         mRemoteMuxTabs = new RemoteMuxTabsSheet(this);
         mSuggestionBar = new com.termux.app.suggest.SuggestionBar(this,
             findViewById(R.id.terminal_suggestions_scroll), findViewById(R.id.terminal_suggestions));
@@ -396,6 +398,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         mIsVisible = true;
         mSshIdle.onAppVisible();
+        if (mSysInfo != null) mSysInfo.refresh();
         if (mQuickSessions != null) mQuickSessions.onActivityVisible();
         if (mRemoteMuxTabs != null) mRemoteMuxTabs.onActivityVisible();
 
@@ -443,6 +446,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mShowingHome) renderHome();
         else if (mTermuxService != null) mTermuxService.markSessionSeen(getCurrentSession());
         refreshSessionTabActivity();
+        if (mSysInfo != null) mSysInfo.refresh();
 
         mIsOnResumeAfterOnCreate = false;
     }
@@ -469,6 +473,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         mIsVisible = false;
         mSshIdle.onAppHidden();
+        if (mSysInfo != null) mSysInfo.refresh();
         mKeyboardTogglePending = false;
         if (mQuickSessions != null) mQuickSessions.dismiss();
         if (mRemoteMuxTabs != null) mRemoteMuxTabs.dismiss();
@@ -492,6 +497,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mExternalDisplayController = null;
         if (controller != null) controller.onDestroy();
         if (mQuickSessions != null) mQuickSessions.destroy();
+        if (mSysInfo != null) mSysInfo.onDestroy();
         if (mRemoteMuxTabs != null) mRemoteMuxTabs.destroy();
         if (mSuggestionBar != null) mSuggestionBar.destroy();
         if (mTerminalStatusBar != null) mTerminalStatusBar.dismissDetails();
@@ -618,6 +624,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mTermuxActivityRootView.setBackgroundColor(ContextCompat.getColor(this, R.color.terminal_ui_surface));
         renderHome();
         mHome.scrollToTop();
+        if (mSysInfo != null) mSysInfo.refresh();
     }
 
     @Override
@@ -641,6 +648,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         findViewById(R.id.activity_termux_root_relative_layout).setVisibility(View.VISIBLE);
         mTermuxTerminalViewClient.onResume();
         requestTerminalFocus();
+        if (mSysInfo != null) mSysInfo.refresh();
     }
 
     public void openSession(TerminalSession session) {
@@ -710,6 +718,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     public void onTerminalSessionSelected(TerminalSession session) {
         if (mSuggestionBar != null) mSuggestionBar.update();
+        if (mSysInfo != null) mSysInfo.refresh();
         if (mShowingHome || mTermuxService == null) return;
         TerminalSessionTabs tabs = findViewById(R.id.terminal_tabs_scroll);
         if (!tabs.selectSession(session)) updateSessionTabs();
@@ -718,6 +727,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         requestTerminalFocus();
         mTermuxTerminalSessionActivityClient.setCurrentStoredSession();
         refreshQuickSessions();
+    }
+
+    public com.termux.app.sysinfo.SysInfoController getSysInfo() {
+        return mSysInfo;
     }
 
     public void showQuickSessions() {

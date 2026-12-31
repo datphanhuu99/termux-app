@@ -119,6 +119,10 @@ public final class QuickSessionSheet {
         divider(content);
         TermuxConfigMenu.forEachSecondaryAction(activity, (id, order, title, icon, callback) ->
             menuRow(sheet, content, title, icon, callback));
+        if (activity.getSysInfo() != null && activity.getSysInfo().isHiddenForCurrent()) {
+            menuRow(sheet, content, R.string.sysinfo_show_button, R.drawable.ic_terminal_session,
+                () -> activity.getSysInfo().showForCurrent());
+        }
 
         sheet.setContentView(surface);
         sheet.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);

@@ -524,4 +524,24 @@
     <string name="extra_key_attach">Attach file</string>
     <string name="extra_key_gesture">Navigation gestures</string>
     <string name="extra_key_keyboard">Keyboard</string>
+
+    <!-- TMX-109: machine info button and sheet -->
+    <string name="sysinfo_button_description">Machine info</string>
+    <string name="sysinfo_button_temp">🌡 %1$d°</string>
+    <string name="sysinfo_button_cpu">CPU %1$d%%</string>
+    <string name="sysinfo_hidden_toast">Machine info button hidden for this host. Show it again from the terminal menu.</string>
+    <string name="sysinfo_show_button">Show machine info button</string>
+    <string name="sysinfo_cpu">CPU</string>
+    <string name="sysinfo_load">load %1$s</string>
+    <string name="sysinfo_cpu_temp">CPU temperature</string>
+    <string name="sysinfo_gpu_temp">GPU temperature</string>
+    <string name="sysinfo_fan">Fans</string>
+    <string name="sysinfo_power">Power mode</string>
+    <string name="sysinfo_ram">RAM</string>
+    <string name="sysinfo_disk">Disk /</string>
+    <string name="sysinfo_disk_io">Disk I/O</string>
+    <string name="sysinfo_net">Network</string>
+    <string name="sysinfo_top">Top processes</string>
+    <string name="sysinfo_source_qkit">Source: QKit</string>
+    <string name="sysinfo_source_proc">Source: /proc and /sys</string>
 </resources>

@@ -39,4 +39,24 @@
     <string name="action_tap_to_copy">Chạm để copy</string>
     <string name="msg_clipboard_still_blocked">Vẫn bị chặn. Hãy cho phép DTerm truy cập clipboard trong cài đặt quyền riêng tư.</string>
     <string name="msg_clipboard_blocked_hint">Hệ thống đã chặn DTerm ghi vào clipboard nên nội dung chỉ dán được trong app. Trên ColorOS/Oppo: Cài đặt → Quyền riêng tư → Trình quản lý quyền (hoặc Quản lý ứng dụng → DTerm → Quyền) và cho phép Clipboard / "Đọc và ghi bộ nhớ tạm" cho DTerm. Trong lúc chờ, chạm "Chạm để copy" khi nó hiện ra.</string>
+
+    <!-- TMX-109: machine info button and sheet -->
+    <string name="sysinfo_button_description">Thông tin máy</string>
+    <string name="sysinfo_button_temp">🌡 %1$d°</string>
+    <string name="sysinfo_button_cpu">CPU %1$d%%</string>
+    <string name="sysinfo_hidden_toast">Đã ẩn nút thông tin máy cho máy này. Bật lại trong menu terminal.</string>
+    <string name="sysinfo_show_button">Hiện nút thông tin máy</string>
+    <string name="sysinfo_cpu">CPU</string>
+    <string name="sysinfo_load">tải %1$s</string>
+    <string name="sysinfo_cpu_temp">Nhiệt độ CPU</string>
+    <string name="sysinfo_gpu_temp">Nhiệt độ GPU</string>
+    <string name="sysinfo_fan">Quạt</string>
+    <string name="sysinfo_power">Chế độ nguồn</string>
+    <string name="sysinfo_ram">RAM</string>
+    <string name="sysinfo_disk">Ổ đĩa /</string>
+    <string name="sysinfo_disk_io">Đọc/ghi đĩa</string>
+    <string name="sysinfo_net">Mạng</string>
+    <string name="sysinfo_top">Tiến trình nặng nhất</string>
+    <string name="sysinfo_source_qkit">Nguồn: QKit</string>
+    <string name="sysinfo_source_proc">Nguồn: /proc và /sys</string>
 </resources>

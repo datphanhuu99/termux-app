@@ -10,6 +10,11 @@
     <color name="terminal_ui_on_accent">#162640</color>
     <color name="terminal_ui_ripple">#30C8DDFF</color>
 
+    <!-- TMX-109: temperature levels, tokens.json dark success/warning/error -->
+    <color name="terminal_ui_temp_ok">#8FD3B0</color>
+    <color name="terminal_ui_temp_warn">#E8C27A</color>
+    <color name="terminal_ui_temp_hot">#F2B8B5</color>
+
     <color name="terminal_ui_error_container">#512C32</color>
     <color name="terminal_ui_error_text">#FFB4AB</color>
     <color name="terminal_ui_error_ripple">#30FFB4AB</color>

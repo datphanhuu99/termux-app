@@ -57,3 +57,11 @@ Review:
 - Sao chép lần 2 thay clip (không cộng dồn). Desktop (màn ngoài) vẫn copy/paste được cùng clip.
 - Clip chỉ mất khi phiên "Truyền tệp" thoát 0: cắt mạng giữa chừng (copy hoặc move) → clip còn, bấm Dán lại được. Ghi đè file trùng mà lỗi giữa chừng → file cũ ở đích còn nguyên, không còn `.<tên>.dterm-part`.
 - Dán máy → điện thoại (copy) vào đúng thư mục đang duyệt; thử với máy macOS/busybox (không có `find -printf`) vẫn kiểm đủ. ✕ trên thanh có "Hoàn tác"; dán vào thư mục con báo "Đã dán vào X".
+
+## E2E (tay/adb) — nút thông tin máy (TMX-109)
+- Mở phiên SSH tới máy Linux: nút nổi `🌡 62°` hiện bên phải (không có nhiệt → `CPU 23%`); phiên local và Home không có nút.
+- Màu chữ nút: xanh <70°, vàng 70–84°, đỏ ≥85° (chạy tải CPU để thử). Kéo nút → thả bám mép gần nhất, thoát/mở lại app vẫn đúng chỗ.
+- Chạm nút: sheet CPU %/load, CPU/GPU °C, quạt, chế độ nguồn, RAM, disk, MB/s đĩa, ↑↓ mạng, top 5; số cập nhật ~3s; mục thiếu hiện "—". Có QKit (`$XDG_RUNTIME_DIR/qkit/status.json` mới <10s) → "Nguồn: QKit", GPU/quạt/nguồn có số; tắt QKit >10s → quay về /proc.
+- Dừng poll: sang Home, đổi sang tab local, `exit` phiên SSH, tắt màn hình/ra nền → `ps` trên máy kia không còn `sh -c ... sysinfo` sau vài giây; mở lại thì chạy lại. Cắt mạng → nút "—", tự nối lại sau ~10s khi mạng về.
+- Giữ lâu nút → ẩn cho máy đó (toast); máy khác vẫn hiện. Bật lại: menu ⋮ terminal → "Hiện nút thông tin máy".
+- Probe: `res/raw/sysinfo_probe.sh` (sh, in `key=value`, kết thúc `end=1`); chạy thử `SYSINFO_ONCE=1 sh sysinfo_probe.sh`.
