@@ -88,8 +88,20 @@ public final class SshLauncher {
     }
 
     public static boolean runInNewSession(Context context, String sessionName, String script) {
+        if (!new java.io.File(BASH).canExecute()) {
+            // TMX-110: fresh install, bootstrap not extracted yet. Let TermuxActivity install it first.
+            context.startActivity(new Intent(context, com.termux.app.TermuxActivity.class)
+                .setAction(ACTION_RUN_SSH)
+                .putExtra(com.termux.app.activities.SshHostsActivity.EXTRA_SESSION_NAME, sessionName)
+                .putExtra(com.termux.app.activities.SshHostsActivity.EXTRA_SESSION_SCRIPT, script)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return true;
+        }
         return runInNewSession(context, sessionName, script, null, null, null, false);
     }
+
+    /** Intent action asking TermuxActivity to run an SSH script after the bootstrap is ready. */
+    public static final String ACTION_RUN_SSH = "com.termux.app.ssh.RUN_SSH";
 
     public static boolean runTransfer(Context context, String script, PendingIntent result,
                                       String transferId, String detail, boolean upload) {

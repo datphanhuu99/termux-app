@@ -119,6 +119,9 @@ final class TermuxInstaller {
         if (FileUtils.directoryFileExists(TERMUX_PREFIX_DIR_PATH, true)) {
             if (TermuxFileUtils.isTermuxPrefixDirectoryEmpty()) {
                 Logger.logInfo(LOG_TAG, "The termux prefix directory \"" + TERMUX_PREFIX_DIR_PATH + "\" exists but is empty or only contains specific unimportant files.");
+            } else if (!new File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, "bash").canExecute()) {
+                // TMX-110: SSH helpers may create $PREFIX/tmp or etc before the first install; no bash means no bootstrap.
+                Logger.logInfo(LOG_TAG, "The termux prefix directory exists but has no bash, reinstalling bootstrap.");
             } else {
                 whenDone.run();
                 return;

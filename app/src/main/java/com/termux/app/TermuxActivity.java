@@ -548,6 +548,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         final Intent intent = getIntent();
         setIntent(null);
+        if (isRunSshIntent(intent) && mPendingSshAction == null) mPendingSshAction = intent;
 
         // Update the TerminalSession and TerminalEmulator clients before opening a session.
         mTermuxService.setTermuxTerminalSessionClient(mTermuxTerminalSessionActivityClient);
@@ -574,7 +575,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (mIsInvalidState) return;
-        if (shouldShowHome(intent)) {
+        if (isRunSshIntent(intent)) {
+            if (mTermuxService == null) mPendingSshAction = intent;
+            else mSessionOpener.launchSshAction(intent);
+        } else if (shouldShowHome(intent)) {
             setIntent(null);
             showHome();
         } else if (mTermuxService == null) {
@@ -583,6 +587,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         } else {
             openTerminalFromIntent(intent, true);
         }
+    }
+
+    private static boolean isRunSshIntent(Intent intent) {
+        return intent != null && com.termux.app.ssh.SshLauncher.ACTION_RUN_SSH.equals(intent.getAction());
     }
 
     private boolean shouldShowHome(Intent intent) {
