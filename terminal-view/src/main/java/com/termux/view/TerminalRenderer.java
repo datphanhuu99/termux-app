@@ -38,6 +38,8 @@ public final class TerminalRenderer {
 
     /** Per-row display lists (API 29+); typed as Object so older runtimes never load {@link TerminalRowCache}. */
     private Object mRowCache;
+    /** Pre-shaped ASCII glyphs (API 31+), typed as Object for the same reason as {@link #mRowCache}. */
+    private final Object mAsciiGlyphs;
     private TerminalEmulator mFrameEmulator;
     private int[] mFramePalette;
     private int mFrameColumns;
@@ -74,6 +76,7 @@ public final class TerminalRenderer {
             int wc = (i >= 32 && i < 127) ? 1 : WcWidth.width(i);
             asciiWidthMismatch[i] = Math.abs(w / mFontWidth - wc) > 0.01;
         }
+        mAsciiGlyphs = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? TerminalAsciiGlyphs.create(mTextPaint, mFontWidth) : null;
     }
 
     /** Render the terminal to a canvas with at a specified row scroll, and an optional rectangular selection. */
@@ -374,7 +377,12 @@ public final class TerminalRenderer {
             mTextPaint.setColor(foreColor);
 
             // The text alignment is the default Paint.Align.LEFT.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            final Object asciiGlyphs = mAsciiGlyphs;
+            if (asciiGlyphs != null && !savedMatrix && !bold && !italic && !underline && !link && !strikeThrough
+                && runWidthChars == runWidthColumns && TerminalAsciiGlyphs.isPrintableAscii(text, startCharIndex, runWidthChars)) {
+                ((TerminalAsciiGlyphs) asciiGlyphs).draw(canvas, text, startCharIndex, runWidthChars, left,
+                    y - mFontLineSpacingAndAscent, mTextPaint);
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 canvas.drawTextRun(text, startCharIndex, runWidthChars, startCharIndex, runWidthChars, left, y - mFontLineSpacingAndAscent, false, mTextPaint);
             } else {
                 canvas.drawText(text, startCharIndex, runWidthChars, left, y - mFontLineSpacingAndAscent, mTextPaint);
