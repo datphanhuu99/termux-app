@@ -123,6 +123,31 @@ public class TerminalChatHighlightTest {
         assertFalse(TerminalChatHighlight.canTint(0xff1e1e2e, TextStyle.COLOR_INDEX_BACKGROUND, 0, false));
     }
 
+    @Test
+    public void cacheUpdatesAccuratelyWhenRowContentChanges() {
+        String first = "Run `git status` on src/Main.java";
+        scan(first);
+        assertEquals(TerminalChatHighlight.ACCENT, highlight.colorAt(first.indexOf("`git status`")));
+        assertEquals(TerminalChatHighlight.ACCENT, highlight.colorAt(first.indexOf("src/Main.java")));
+
+        // Re-scan identical row (cache hit) must return exact token offsets from 0
+        scan(first);
+        assertEquals(0, highlight.colorAt(0));
+        assertEquals(TerminalChatHighlight.ACCENT, highlight.colorAt(first.indexOf("`git status`")));
+        assertEquals(TerminalChatHighlight.ACCENT, highlight.colorAt(first.indexOf("src/Main.java")));
+
+        // Mutate content (full-screen update) must immediately reflect new classification
+        String errorRow = "Error: build failed on src/Main.java";
+        scan(errorRow);
+        assertEquals(TerminalChatHighlight.ERROR, highlight.colorAt(0));
+        assertFalse(highlight.isPrompt());
+
+        String promptRow = "❯ git diff";
+        scan(promptRow);
+        assertTrue(highlight.isPrompt());
+        assertEquals(TerminalChatHighlight.ACCENT, highlight.colorAt(2));
+    }
+
     private void scan(String row) {
         char[] buffer = (row + " ignored Error:").toCharArray();
         highlight.scan(buffer, row.length());
