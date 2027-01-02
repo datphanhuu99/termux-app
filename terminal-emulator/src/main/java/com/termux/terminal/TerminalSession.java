@@ -3,6 +3,7 @@ package com.termux.terminal;
 import android.annotation.SuppressLint;
 import android.os.Handler;
 import android.os.Message;
+import android.os.SystemClock;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
@@ -350,17 +351,31 @@ public final class TerminalSession extends TerminalOutput {
     @SuppressLint("HandlerLeak")
     class MainThreadHandler extends Handler {
 
-        final byte[] mReceiveBuffer = new byte[64 * 1024];
+        /** Bytes parsed per chunk; small enough that a vsync frame never waits long behind one. */
+        private static final int RECEIVE_CHUNK_BYTES = 4 * 1024;
+        /** Parsing time per message before yielding to the frame; the rest is re-posted, never dropped. */
+        private static final long INPUT_BUDGET_MS = 2;
+
+        final byte[] mReceiveBuffer = new byte[RECEIVE_CHUNK_BYTES];
 
         @Override
         public void handleMessage(Message msg) {
-            int bytesRead = mProcessToTerminalIOQueue.read(mReceiveBuffer, false);
-            if (bytesRead > 0) {
+            final boolean exited = msg.what == MSG_PROCESS_EXITED;
+            final long deadline = SystemClock.uptimeMillis() + INPUT_BUDGET_MS;
+            boolean appended = false;
+            int bytesRead;
+            while ((bytesRead = mProcessToTerminalIOQueue.read(mReceiveBuffer, false)) > 0) {
                 mEmulator.append(mReceiveBuffer, bytesRead);
-                notifyScreenUpdate();
+                appended = true;
+                if (bytesRead < mReceiveBuffer.length) break;
+                if (!exited && SystemClock.uptimeMillis() >= deadline) {
+                    if (!hasMessages(MSG_NEW_INPUT)) sendEmptyMessage(MSG_NEW_INPUT);
+                    break;
+                }
             }
+            if (appended) notifyScreenUpdate();
 
-            if (msg.what == MSG_PROCESS_EXITED) {
+            if (exited) {
                 int exitCode = (Integer) msg.obj;
                 cleanupResources(exitCode);
 
