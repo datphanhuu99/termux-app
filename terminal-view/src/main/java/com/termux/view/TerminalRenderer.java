@@ -36,6 +36,16 @@ public final class TerminalRenderer {
     /** The {@link #mFontLineSpacing} + {@link #mFontAscent}. */
     final int mFontLineSpacingAndAscent;
 
+    /** Per-row display lists (API 29+); typed as Object so older runtimes never load {@link TerminalRowCache}. */
+    private Object mRowCache;
+    private TerminalEmulator mFrameEmulator;
+    private int[] mFramePalette;
+    private int mFrameColumns;
+    private boolean mFrameReverseVideo;
+    private int mFrameCursorShape;
+    private boolean mFrameDetectLinks;
+    private boolean mFrameHighlightChat;
+
     private final float[] asciiMeasures = new float[127];
     private final boolean[] asciiWidthMismatch = new boolean[127];
     private static final int NON_ASCII_CACHE_SIZE = 1024;
@@ -83,14 +93,28 @@ public final class TerminalRenderer {
         final boolean cursorVisible = mEmulator.shouldCursorBeVisible();
         final TerminalBuffer screen = mEmulator.getScreen();
         final int[] palette = mEmulator.mColors.mCurrentColors;
-        final int cursorShape = mEmulator.getCursorStyle();
 
         if (reverseVideo)
             canvas.drawColor(palette[TextStyle.COLOR_INDEX_FOREGROUND], PorterDuff.Mode.SRC);
 
-        float heightOffset = mFontLineSpacingAndAscent;
-        boolean detectLinks = client != null && client.shouldDetectTerminalLinks() && !mEmulator.isMouseTrackingActive();
-        final boolean highlightChat = !reverseVideo && client != null && client.shouldHighlightTerminalChat();
+        mFrameEmulator = mEmulator;
+        mFramePalette = palette;
+        mFrameColumns = columns;
+        mFrameReverseVideo = reverseVideo;
+        mFrameCursorShape = mEmulator.getCursorStyle();
+        mFrameDetectLinks = client != null && client.shouldDetectTerminalLinks() && !mEmulator.isMouseTrackingActive();
+        mFrameHighlightChat = !reverseVideo && client != null && client.shouldHighlightTerminalChat();
+
+        // Reverse video repaints the whole background first, so it keeps the direct path.
+        final TerminalRowCache rowCache = reverseVideo ? null : rowCacheFor(canvas);
+        final int rowWidth = (int) Math.ceil(columns * mFontWidth) + 1;
+        final int rowBaseline = mFontLineSpacingAndAscent + mFontLineSpacing;
+        final int rowHeight = rowBaseline + mFontLineSpacing;
+        if (rowCache != null) {
+            rowCache.beginFrame(palette, columns, frameKey());
+        }
+
+        int heightOffset = mFontLineSpacingAndAscent;
         for (int row = topRow; row < endRow; row++) {
             heightOffset += mFontLineSpacing;
 
@@ -102,134 +126,163 @@ public final class TerminalRenderer {
             }
 
             TerminalRow lineObject = screen.allocateFullLineIfNecessary(screen.externalToInternalRow(row));
-            final char[] line = lineObject.mText;
-            final int charsUsedInLine = lineObject.getSpaceUsed();
-
-            if (highlightChat) mChatHighlight.scan(line, charsUsedInLine);
-            final boolean promptRow = highlightChat && mChatHighlight.isPrompt();
-
-            long lastRunStyle = 0;
-            int lastRunHighlight = 0;
-            boolean lastRunInsideLink = false;
-            boolean lastRunInsideCursor = false;
-            boolean lastRunInsideSelection = false;
-            int lastRunStartColumn = -1;
-            int lastRunStartIndex = 0;
-            boolean lastRunFontWidthMismatch = false;
-            int currentCharIndex = 0;
-            float measuredWidthForRun = 0.f;
-
-            for (int column = 0; column < columns; ) {
-                final char charAtIndex = line[currentCharIndex];
-                final boolean charIsHighsurrogate = Character.isHighSurrogate(charAtIndex);
-                final int charsForCodePoint = charIsHighsurrogate ? 2 : 1;
-                final int codePoint = charIsHighsurrogate ? Character.toCodePoint(charAtIndex, line[currentCharIndex + 1]) : charAtIndex;
-                final long style = lineObject.getStyle(column);
-                if (TextStyle.isTerminalBitmap(style)) {
-                    Bitmap bitmap = mEmulator.getScreen().getSixelBitmap(style);
-                    if (bitmap != null) {
-                        float left = column * mFontWidth;
-                        float top = heightOffset - mFontLineSpacing;
-                        Rect bitmapSrcRect = mEmulator.getScreen().getSixelRect(style);
-                        RectF bitmapDestRect = new RectF(left, top, left + mFontWidth, top + mFontLineSpacing);
-                        canvas.drawBitmap(bitmap, bitmapSrcRect, bitmapDestRect, null);
-                    }
-                    column += 1;
-                    measuredWidthForRun = 0.f;
-                    lastRunStyle = 0;
-                    lastRunHighlight = 0;
-                    lastRunInsideCursor = false;
-                    lastRunInsideLink = false;
-                    lastRunStartColumn = column + 1;
-                    lastRunStartIndex = currentCharIndex;
-                    lastRunFontWidthMismatch = false;
-                    currentCharIndex += charsForCodePoint;
-                    continue;
-                }
-                final boolean isPrintableAscii = codePoint >= 32 && codePoint < 127;
-                final int codePointWcWidth = isPrintableAscii ? 1 : WcWidth.width(codePoint);
-                final boolean insideCursor = (cursorX == column || (codePointWcWidth == 2 && cursorX == column + 1));
-                final boolean insideSelection = column >= selx1 && column <= selx2;
-
-                // Plain-text links are found only on tap (TerminalView); scanning every row with regexes
-                // on each frame cost CPU/battery while output streams. OSC 8 links are a cheap cell lookup.
-                final boolean insideLink = detectLinks && lineObject.getLink(column) != null;
-
-                int chatColor = highlightChat ? mChatHighlight.colorAt(currentCharIndex) : 0;
-                if (insideLink && chatColor == 0) chatColor = TerminalChatHighlight.ACCENT;
-                if (chatColor != 0 && !TerminalChatHighlight.canTint(TextStyle.decodeForeColor(style),
-                    TextStyle.COLOR_INDEX_FOREGROUND, TextStyle.decodeEffect(style),
-                    reverseVideo || insideCursor || insideSelection)) {
-                    chatColor = 0;
-                }
-
-                // Check if the measured text width for this code point is not the same as that expected by wcwidth().
-                // This could happen for some fonts which are not truly monospace, or for more exotic characters such as
-                // smileys which android font renders as wide.
-                // If this is detected, we draw this code point scaled to match what wcwidth() expects.
-                final float measuredCodePointWidth;
-                final boolean fontWidthMismatch;
-                if (codePoint < asciiMeasures.length) {
-                    measuredCodePointWidth = asciiMeasures[codePoint];
-                    fontWidthMismatch = asciiWidthMismatch[codePoint];
-                } else {
-                    measuredCodePointWidth = measureNonAsciiCodePoint(codePoint, line, currentCharIndex, charsForCodePoint);
-                    fontWidthMismatch = Math.abs(measuredCodePointWidth / mFontWidth - codePointWcWidth) > 0.01;
-                }
-
-                if (style != lastRunStyle || insideCursor != lastRunInsideCursor || insideSelection != lastRunInsideSelection || insideLink != lastRunInsideLink
-                    || chatColor != lastRunHighlight || fontWidthMismatch || lastRunFontWidthMismatch) {
-                    if (column == 0 || column == lastRunStartColumn) {
-                        // Skip first column as there is nothing to draw, just record the current style.
-                    } else {
-                        final int columnWidthSinceLastRun = column - lastRunStartColumn;
-                        final int charsSinceLastRun = currentCharIndex - lastRunStartIndex;
-                        int cursorColor = lastRunInsideCursor ? mEmulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_CURSOR] : 0;
-                        boolean invertCursorTextColor = false;
-                        if (lastRunInsideCursor && cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK) {
-                            invertCursorTextColor = true;
-                        }
-                        drawTextRun(canvas, line, palette, heightOffset, lastRunStartColumn, columnWidthSinceLastRun,
-                            lastRunStartIndex, charsSinceLastRun, measuredWidthForRun,
-                            cursorColor, cursorShape, lastRunStyle, reverseVideo || invertCursorTextColor, lastRunInsideSelection,
-                            lastRunInsideLink && !lastRunInsideCursor && !lastRunInsideSelection,
-                            lastRunHighlight, promptRow && !lastRunInsideCursor && !lastRunInsideSelection);
-                    }
-                    measuredWidthForRun = 0.f;
-                    lastRunStyle = style;
-                    lastRunHighlight = chatColor;
-                    lastRunInsideCursor = insideCursor;
-                    lastRunInsideSelection = insideSelection;
-                    lastRunInsideLink = insideLink;
-                    lastRunStartColumn = column;
-                    lastRunStartIndex = currentCharIndex;
-                    lastRunFontWidthMismatch = fontWidthMismatch;
-                }
-                measuredWidthForRun += measuredCodePointWidth;
-                column += codePointWcWidth;
-                currentCharIndex += charsForCodePoint;
-                while (currentCharIndex < charsUsedInLine) {
-                    char nextChar = line[currentCharIndex];
-                    if (nextChar >= 32 && nextChar < 127) break;
-                    if (WcWidth.width(line, currentCharIndex) > 0) break;
-                    // Eat combining chars so that they are treated as part of the last non-combining code point,
-                    // instead of e.g. being considered inside the cursor in the next run.
-                    currentCharIndex += Character.isHighSurrogate(nextChar) ? 2 : 1;
-                }
+            if (rowCache != null && !lineObject.mHasTerminalBitmap && !(mFrameDetectLinks && lineObject.hasLinks())) {
+                rowCache.drawRow(canvas, lineObject, heightOffset - rowBaseline, rowWidth, rowHeight, rowBaseline,
+                    cursorX, selx1, selx2, this::paintRow);
+            } else {
+                paintRow(canvas, lineObject, heightOffset, cursorX, selx1, selx2);
             }
-
-            final int columnWidthSinceLastRun = columns - lastRunStartColumn;
-            final int charsSinceLastRun = currentCharIndex - lastRunStartIndex;
-            int cursorColor = lastRunInsideCursor ? mEmulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_CURSOR] : 0;
-            boolean invertCursorTextColor = false;
-            if (lastRunInsideCursor && cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK) {
-                invertCursorTextColor = true;
-            }
-            drawTextRun(canvas, line, palette, heightOffset, lastRunStartColumn, columnWidthSinceLastRun, lastRunStartIndex, charsSinceLastRun,
-                measuredWidthForRun, cursorColor, cursorShape, lastRunStyle, reverseVideo || invertCursorTextColor, lastRunInsideSelection,
-                lastRunInsideLink && !lastRunInsideCursor && !lastRunInsideSelection,
-                lastRunHighlight, promptRow && !lastRunInsideCursor && !lastRunInsideSelection);
         }
+        if (rowCache != null) rowCache.endFrame(mEmulator.mRows);
+        mFrameEmulator = null;
+    }
+
+    private TerminalRowCache rowCacheFor(Canvas canvas) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !canvas.isHardwareAccelerated()) return null;
+        if (mRowCache == null) mRowCache = new TerminalRowCache();
+        return (TerminalRowCache) mRowCache;
+    }
+
+    /** Packs the per-frame flags that change how every row is painted. */
+    private int frameKey() {
+        return mFrameCursorShape | (mFrameDetectLinks ? 0x100 : 0) | (mFrameHighlightChat ? 0x200 : 0);
+    }
+
+    /** Paints one terminal row with its text baseline at {@code baseline}. */
+    private void paintRow(Canvas canvas, TerminalRow lineObject, int baseline, int cursorX, int selx1, int selx2) {
+        final int columns = mFrameColumns;
+        final int[] palette = mFramePalette;
+        final boolean reverseVideo = mFrameReverseVideo;
+        final int cursorShape = mFrameCursorShape;
+        final boolean detectLinks = mFrameDetectLinks;
+        final boolean highlightChat = mFrameHighlightChat;
+        final char[] line = lineObject.mText;
+        final int charsUsedInLine = lineObject.getSpaceUsed();
+
+        if (highlightChat) mChatHighlight.scan(line, charsUsedInLine);
+        final boolean promptRow = highlightChat && mChatHighlight.isPrompt();
+
+        long lastRunStyle = 0;
+        int lastRunHighlight = 0;
+        boolean lastRunInsideLink = false;
+        boolean lastRunInsideCursor = false;
+        boolean lastRunInsideSelection = false;
+        int lastRunStartColumn = -1;
+        int lastRunStartIndex = 0;
+        boolean lastRunFontWidthMismatch = false;
+        int currentCharIndex = 0;
+        float measuredWidthForRun = 0.f;
+
+        for (int column = 0; column < columns; ) {
+            final char charAtIndex = line[currentCharIndex];
+            final boolean charIsHighsurrogate = Character.isHighSurrogate(charAtIndex);
+            final int charsForCodePoint = charIsHighsurrogate ? 2 : 1;
+            final int codePoint = charIsHighsurrogate ? Character.toCodePoint(charAtIndex, line[currentCharIndex + 1]) : charAtIndex;
+            final long style = lineObject.getStyle(column);
+            if (TextStyle.isTerminalBitmap(style)) {
+                Bitmap bitmap = mFrameEmulator.getScreen().getSixelBitmap(style);
+                if (bitmap != null) {
+                    float left = column * mFontWidth;
+                    float top = baseline - mFontLineSpacing;
+                    Rect bitmapSrcRect = mFrameEmulator.getScreen().getSixelRect(style);
+                    RectF bitmapDestRect = new RectF(left, top, left + mFontWidth, top + mFontLineSpacing);
+                    canvas.drawBitmap(bitmap, bitmapSrcRect, bitmapDestRect, null);
+                }
+                column += 1;
+                measuredWidthForRun = 0.f;
+                lastRunStyle = 0;
+                lastRunHighlight = 0;
+                lastRunInsideCursor = false;
+                lastRunInsideLink = false;
+                lastRunStartColumn = column + 1;
+                lastRunStartIndex = currentCharIndex;
+                lastRunFontWidthMismatch = false;
+                currentCharIndex += charsForCodePoint;
+                continue;
+            }
+            final boolean isPrintableAscii = codePoint >= 32 && codePoint < 127;
+            final int codePointWcWidth = isPrintableAscii ? 1 : WcWidth.width(codePoint);
+            final boolean insideCursor = (cursorX == column || (codePointWcWidth == 2 && cursorX == column + 1));
+            final boolean insideSelection = column >= selx1 && column <= selx2;
+
+            // Plain-text links are found only on tap (TerminalView); scanning every row with regexes
+            // on each frame cost CPU/battery while output streams. OSC 8 links are a cheap cell lookup.
+            final boolean insideLink = detectLinks && lineObject.getLink(column) != null;
+
+            int chatColor = highlightChat ? mChatHighlight.colorAt(currentCharIndex) : 0;
+            if (insideLink && chatColor == 0) chatColor = TerminalChatHighlight.ACCENT;
+            if (chatColor != 0 && !TerminalChatHighlight.canTint(TextStyle.decodeForeColor(style),
+                TextStyle.COLOR_INDEX_FOREGROUND, TextStyle.decodeEffect(style),
+                reverseVideo || insideCursor || insideSelection)) {
+                chatColor = 0;
+            }
+
+            // Check if the measured text width for this code point is not the same as that expected by wcwidth().
+            // This could happen for some fonts which are not truly monospace, or for more exotic characters such as
+            // smileys which android font renders as wide.
+            // If this is detected, we draw this code point scaled to match what wcwidth() expects.
+            final float measuredCodePointWidth;
+            final boolean fontWidthMismatch;
+            if (codePoint < asciiMeasures.length) {
+                measuredCodePointWidth = asciiMeasures[codePoint];
+                fontWidthMismatch = asciiWidthMismatch[codePoint];
+            } else {
+                measuredCodePointWidth = measureNonAsciiCodePoint(codePoint, line, currentCharIndex, charsForCodePoint);
+                fontWidthMismatch = Math.abs(measuredCodePointWidth / mFontWidth - codePointWcWidth) > 0.01;
+            }
+
+            if (style != lastRunStyle || insideCursor != lastRunInsideCursor || insideSelection != lastRunInsideSelection || insideLink != lastRunInsideLink
+                || chatColor != lastRunHighlight || fontWidthMismatch || lastRunFontWidthMismatch) {
+                if (column == 0 || column == lastRunStartColumn) {
+                    // Skip first column as there is nothing to draw, just record the current style.
+                } else {
+                    final int columnWidthSinceLastRun = column - lastRunStartColumn;
+                    final int charsSinceLastRun = currentCharIndex - lastRunStartIndex;
+                    int cursorColor = lastRunInsideCursor ? palette[TextStyle.COLOR_INDEX_CURSOR] : 0;
+                    boolean invertCursorTextColor = false;
+                    if (lastRunInsideCursor && cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK) {
+                        invertCursorTextColor = true;
+                    }
+                    drawTextRun(canvas, line, palette, baseline, lastRunStartColumn, columnWidthSinceLastRun,
+                        lastRunStartIndex, charsSinceLastRun, measuredWidthForRun,
+                        cursorColor, cursorShape, lastRunStyle, reverseVideo || invertCursorTextColor, lastRunInsideSelection,
+                        lastRunInsideLink && !lastRunInsideCursor && !lastRunInsideSelection,
+                        lastRunHighlight, promptRow && !lastRunInsideCursor && !lastRunInsideSelection);
+                }
+                measuredWidthForRun = 0.f;
+                lastRunStyle = style;
+                lastRunHighlight = chatColor;
+                lastRunInsideCursor = insideCursor;
+                lastRunInsideSelection = insideSelection;
+                lastRunInsideLink = insideLink;
+                lastRunStartColumn = column;
+                lastRunStartIndex = currentCharIndex;
+                lastRunFontWidthMismatch = fontWidthMismatch;
+            }
+            measuredWidthForRun += measuredCodePointWidth;
+            column += codePointWcWidth;
+            currentCharIndex += charsForCodePoint;
+            while (currentCharIndex < charsUsedInLine) {
+                char nextChar = line[currentCharIndex];
+                if (nextChar >= 32 && nextChar < 127) break;
+                if (WcWidth.width(line, currentCharIndex) > 0) break;
+                // Eat combining chars so that they are treated as part of the last non-combining code point,
+                // instead of e.g. being considered inside the cursor in the next run.
+                currentCharIndex += Character.isHighSurrogate(nextChar) ? 2 : 1;
+            }
+        }
+
+        final int columnWidthSinceLastRun = columns - lastRunStartColumn;
+        final int charsSinceLastRun = currentCharIndex - lastRunStartIndex;
+        int cursorColor = lastRunInsideCursor ? palette[TextStyle.COLOR_INDEX_CURSOR] : 0;
+        boolean invertCursorTextColor = false;
+        if (lastRunInsideCursor && cursorShape == TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK) {
+            invertCursorTextColor = true;
+        }
+        drawTextRun(canvas, line, palette, baseline, lastRunStartColumn, columnWidthSinceLastRun, lastRunStartIndex, charsSinceLastRun,
+            measuredWidthForRun, cursorColor, cursorShape, lastRunStyle, reverseVideo || invertCursorTextColor, lastRunInsideSelection,
+            lastRunInsideLink && !lastRunInsideCursor && !lastRunInsideSelection,
+            lastRunHighlight, promptRow && !lastRunInsideCursor && !lastRunInsideSelection);
     }
 
     private void drawTextRun(Canvas canvas, char[] text, int[] palette, float y, int startColumn, int runWidthColumns,

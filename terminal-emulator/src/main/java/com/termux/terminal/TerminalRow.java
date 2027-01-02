@@ -155,6 +155,21 @@ public final class TerminalRow {
         mLinks = null;
     }
 
+    /** Whether every column style equals {@code styles} (same length as the row's columns). */
+    public boolean styleEquals(long[] styles) {
+        return Arrays.equals(mStyle, styles);
+    }
+
+    /** Copies as many column styles as fit into {@code dest}. */
+    public void copyStyleTo(long[] dest) {
+        System.arraycopy(mStyle, 0, dest, 0, Math.min(mStyle.length, dest.length));
+    }
+
+    /** Whether any column may carry an OSC 8 hyperlink. */
+    public boolean hasLinks() {
+        return mLinks != null;
+    }
+
     /** The OSC 8 hyperlink at column, or null. */
     public String getLink(int column) {
         return mLinks == null || column < 0 || column >= mColumns ? null : mLinks[column];
